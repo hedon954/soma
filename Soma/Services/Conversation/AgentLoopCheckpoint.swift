@@ -237,10 +237,12 @@ struct AgentConversationExchange: Sendable {
         } else {
             "无"
         }
+        let index = HistoricalMediaSelectionPolicy.imagePositionIndex(count: imageAttachmentCount)
+            .map { "\n" + $0 } ?? ""
         return """
         [HISTORY USER]
         \(user.isEmpty ? "无文字" : user)
-        原始附件：\(imageAttachmentCount) 张图片、\(videoAttachmentCount) 个视频；本次重新提供 \(images.count) 张图片、\(videos.count) 个完整视频。
+        原始附件：\(imageAttachmentCount) 张图片、\(videoAttachmentCount) 个视频；本次重新提供 \(images.count) 张图片、\(videos.count) 个完整视频。\(index)
         [HISTORY ASSISTANT]
         \(assistant)
         """

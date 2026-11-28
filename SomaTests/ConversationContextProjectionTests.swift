@@ -76,7 +76,12 @@ final class ConversationContextProjectionTests: XCTestCase {
             )
         }
 
-        XCTAssertTrue(HistoricalMediaSelectionPolicy.selectedTurnIDs(
+        XCTAssertEqual(HistoricalMediaSelectionPolicy.selectedTurnIDs(
+            currentText: "继续聊饮食",
+            hasCurrentMedia: false,
+            exchanges: exchanges
+        ), exchanges.map(\.turnID))
+        XCTAssertTrue(HistoricalMediaSelectionPolicy.explicitTurnIDs(
             currentText: "继续聊饮食",
             hasCurrentMedia: false,
             exchanges: exchanges
@@ -85,12 +90,12 @@ final class ConversationContextProjectionTests: XCTestCase {
             currentText: "看看上一张",
             hasCurrentMedia: false,
             exchanges: exchanges
-        ), [exchanges[2].turnID])
+        ), exchanges.map(\.turnID))
         XCTAssertEqual(HistoricalMediaSelectionPolicy.selectedTurnIDs(
             currentText: "比较这几张",
             hasCurrentMedia: false,
             exchanges: exchanges
-        ), [exchanges[1].turnID, exchanges[2].turnID])
+        ), exchanges.map(\.turnID))
         XCTAssertEqual(HistoricalMediaSelectionPolicy.selectedTurnIDs(
             currentText: "比较上一张",
             hasCurrentMedia: true,
@@ -101,6 +106,76 @@ final class ConversationContextProjectionTests: XCTestCase {
             hasCurrentMedia: true,
             exchanges: exchanges
         ).isEmpty)
+    }
+
+    func testAdjacentImageTurnStaysReadableUntilTheConversationMovesOn() {
+        let photo = ConversationContextProjection.Exchange(
+            turnID: UUID(),
+            userText: "帮我记录早餐：牛奶 185ml",
+            mediaAttachments: [
+                .init(kind: .image, path: "milk.jpg"),
+                .init(kind: .image, path: "bread.jpg")
+            ]
+        )
+        let later = ConversationContextProjection.Exchange(
+            turnID: UUID(),
+            userText: "先记下牛奶",
+            mediaAttachments: []
+        )
+
+        XCTAssertEqual(HistoricalMediaSelectionPolicy.selectedTurnIDs(
+            currentText: "那两个面包也是",
+            hasCurrentMedia: false,
+            exchanges: [photo]
+        ), [photo.turnID])
+        XCTAssertEqual(
+            HistoricalMediaSelectionPolicy.imagePositionIndex(count: photo.imageAttachmentCount),
+            "图片位置索引：第 1 张、第 2 张。"
+        )
+        XCTAssertTrue(HistoricalMediaSelectionPolicy.selectedTurnIDs(
+            currentText: "那两个面包也是",
+            hasCurrentMedia: true,
+            exchanges: [photo]
+        ).isEmpty)
+        XCTAssertEqual(HistoricalMediaSelectionPolicy.selectedTurnIDs(
+            currentText: "那两个面包也是",
+            hasCurrentMedia: false,
+            exchanges: [photo, later]
+        ), [photo.turnID])
+        XCTAssertTrue(HistoricalMediaSelectionPolicy.explicitTurnIDs(
+            currentText: "那两个面包也是",
+            hasCurrentMedia: false,
+            exchanges: [photo]
+        ).isEmpty)
+    }
+
+    @MainActor
+    func testAutomaticRereadDropsMissingMediaWithoutFailingTheTurn() async {
+        let missing = ConversationContextProjection.Exchange(
+            turnID: UUID(),
+            userText: "早餐照片",
+            mediaAttachments: [.init(kind: .image, path: "missing-fixture.jpg")]
+        )
+        let service = ConversationProcessingService()
+        let relaxed = await service.prepareAgentHistory(
+            [missing],
+            selectedTurnIDs: [missing.turnID],
+            frameLimit: 4,
+            currentText: "那两个面包也是",
+            requiredTurnIDs: []
+        )
+        XCTAssertNil(relaxed.first?.mediaPreparationFailure)
+        XCTAssertEqual(relaxed.first?.images.count, 0)
+        XCTAssertEqual(relaxed.first?.imageAttachmentCount, 1)
+
+        let required = await service.prepareAgentHistory(
+            [missing],
+            selectedTurnIDs: [missing.turnID],
+            frameLimit: 4,
+            currentText: "上一张",
+            requiredTurnIDs: [missing.turnID]
+        )
+        XCTAssertEqual(required.first?.mediaPreparationFailure, .historicalAttachmentUnavailable)
     }
 
     @MainActor

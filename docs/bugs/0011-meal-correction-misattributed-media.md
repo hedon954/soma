@@ -8,6 +8,7 @@
   - [ADR 0056](../archive/0.0.4/adr/0056-trusted-selective-multimodal-context.md)
   - [ADR 0059](../archive/0.0.4/adr/0059-precise-tools-and-reviewable-meal-items.md)
   - [PRD 025](../archive/0.0.4/prd/025-trusted-context-direct-video-and-reviewable-meals.md)
+- 后续修订：[BUG 0080](0080-image-context-lost-on-next-turn.md)（没有新附件时重新读取紧邻上一轮画面；当前消息自带附件时仍不回放历史媒体）
 
 ## 症状
 

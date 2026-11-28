@@ -185,11 +185,59 @@ enum HistoricalMediaSelectionPolicy {
             .firstIndex(of: String(ordinal)).map { $0 + 1 }
     }
 
+    /// 压缩窗口内的历史画面保持在原消息上。指定序号时只取那一张，避免把整窗画面打乱序号。
     static func selectedTurnIDs(
         currentText: String,
         hasCurrentMedia: Bool,
         exchanges: [ConversationContextProjection.Exchange],
         archived: [ConversationContextProjection.Exchange] = []
+    ) -> [UUID] {
+        let explicit = referencedTurnIDs(
+            currentText: currentText,
+            hasCurrentMedia: hasCurrentMedia,
+            exchanges: exchanges,
+            archived: archived
+        )
+        if hasCurrentMedia || imageOrdinal(in: currentText, hasCurrentMedia: hasCurrentMedia) != nil {
+            return explicit
+        }
+        let live = exchanges.filter {
+            $0.mediaAttachments.contains { $0.kind == .image || $0.kind == .video }
+        }.map(\.turnID)
+        guard !live.isEmpty else { return explicit }
+        var ids = live
+        for id in explicit where !ids.contains(id) {
+            ids.append(id)
+        }
+        return ids
+    }
+
+    /// 明确回指才必须读到原件。当前消息自带附件时也只走这里，避免把旧图写入新记录。
+    static func explicitTurnIDs(
+        currentText: String,
+        hasCurrentMedia: Bool,
+        exchanges: [ConversationContextProjection.Exchange],
+        archived: [ConversationContextProjection.Exchange] = []
+    ) -> [UUID] {
+        referencedTurnIDs(
+            currentText: currentText,
+            hasCurrentMedia: hasCurrentMedia,
+            exchanges: exchanges,
+            archived: archived
+        )
+    }
+
+    static func imagePositionIndex(count: Int) -> String? {
+        guard count > 0 else { return nil }
+        let labels = (1 ... count).map { "第 \($0) 张" }.joined(separator: "、")
+        return "图片位置索引：\(labels)。"
+    }
+
+    private static func referencedTurnIDs(
+        currentText: String,
+        hasCurrentMedia: Bool,
+        exchanges: [ConversationContextProjection.Exchange],
+        archived: [ConversationContextProjection.Exchange]
     ) -> [UUID] {
         let text = currentText.lowercased()
         let kind = mediaKind(for: text)

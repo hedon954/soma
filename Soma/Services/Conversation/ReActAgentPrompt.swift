@@ -63,13 +63,15 @@ enum ReActAgentPrompt {
         } else {
             ""
         }
+        let index = HistoricalMediaSelectionPolicy.imagePositionIndex(count: imageAttachmentCount)
+            .map { $0 + "\n" } ?? ""
         return """
         历史用户输入：
         \(text.isEmpty ? "无文字。" : text)
 
         该轮原始附件：\(imageAttachmentCount) 张图片、\(videoAttachmentCount) 个视频；
-        本次随 Session 上下文重新提供图片 \(imageCount) 张；视频以完整文件附件为准。
-        没有重新提供的历史画面不可凭文字提示臆测。
+        \(index)本次随 Session 上下文重新提供图片 \(imageCount) 张；视频以完整文件附件为准。
+        本次附带的画面按图片位置索引读取。没有附带像素的画面，只能沿用该轮回复或摘要里已经写明的内容。
         \(mediaReference)
         """
     }

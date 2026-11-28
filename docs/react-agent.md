@@ -1,5 +1,6 @@
 # ReAct Agent
 
+- 后续修订：[ADR 0156](adr/0156-session-media-stays-in-history.md)（压缩窗口内的历史图片和视频留在原消息上）
 - 后续修订：[ADR 0152](adr/0152-coach-progress-reliability.md)（完整视频门槛与本机部分保存恢复）
 - 后续修订：[ADR 0141](archive/0.0.27/adr/0141-coach-training-schedule-draft.md)（`propose_training_schedule` 只返回草稿，不写计划）
 - 后续修订：[ADR 0000](adr/0000-origin-through-0.0.11.md)（受控提问与确定性按钮承接）
@@ -190,9 +191,8 @@ Attempt。成功 mutation 由规范化签名的 `AgentMutationReceipt`（pending
 历史保留最近最多 30 个完整 Turn，或最多约 30,000 个历史文本 tokens。任一门槛超过时，Loop
 前以“已有摘要 + 实际移出窗口的完整 Turn”重写替代摘要；最新单轮不切半。小模型优先、标准模型
 回退、有界确定性摘要兜底；Loop 内不再次压缩，压缩会形成可展开 Chat 事件卡。历史 Turn 保留其
-发送时间、原生 `assistant.tool_calls` 与匹配的 `role: tool` 回执；这些帧只在其来源未被修订且媒体
-被明确重新选择时复用。
-当前媒体优先，历史媒体只在明确回指或比较时选择最多一到两个匹配 Turn。
+发送时间、原生 `assistant.tool_calls` 与匹配的 `role: tool` 回执；这些帧只在其来源未被修订且本轮重新附上同一组媒体时复用。
+当前消息自带附件时不回放旧画面，避免把历史图片写入新记录。没有新附件时，仍留在压缩窗口里的历史图片和视频按原消息继续附带，直到画面额度；额度外和已经压入摘要的附件只保留 turn 与图片序号。明确指向某一序号时只重读那一张，原件缺失才让本轮失败。
 
 ### 可选远程 Backend
 

@@ -498,6 +498,14 @@ extension ConversationProcessingService {
             ),
             canonicalTurns: ConversationContextHistory.canonicalTurns(sessionID: context.session.id, in: context.modelContext)
         )
+        let explicitTurnIDs = Set(
+            HistoricalMediaSelectionPolicy.explicitTurnIDs(
+                currentText: currentText,
+                hasCurrentMedia: hasCurrentMedia,
+                exchanges: projection.exchanges,
+                archived: projection.evictedExchanges
+            )
+        )
         let selectedTurnIDs = Set(
             selectedHistoricalTurnIDs
                 ?? HistoricalMediaSelectionPolicy.selectedTurnIDs(
@@ -519,7 +527,8 @@ extension ConversationProcessingService {
             selectedTurnIDs: selectedTurnIDs,
             frameLimit: max(0, Self.maximumAnalysisImageCount - currentFrameCount),
             currentText: currentText,
-            hasCurrentMedia: hasCurrentMedia
+            hasCurrentMedia: hasCurrentMedia,
+            requiredTurnIDs: explicitTurnIDs
         )
         return PreparedAgentHistory(
             projection: projection,
@@ -536,7 +545,8 @@ extension ConversationProcessingService {
         selectedTurnIDs: Set<UUID>,
         frameLimit: Int,
         currentText: String,
-        hasCurrentMedia: Bool = false
+        hasCurrentMedia: Bool = false,
+        requiredTurnIDs: Set<UUID>? = nil
     ) async -> [AgentConversationExchange] {
         var remainingFrameCount = max(0, frameLimit)
         var mediaByTurnID: [UUID: PreparedConversationMedia] = [:]
@@ -559,15 +569,20 @@ extension ConversationProcessingService {
             } else {
                 attachments = exchange.mediaAttachments.filter { kind == nil || $0.kind == kind }
             }
+            let mediaIsRequired = requiredTurnIDs?.contains(exchange.turnID) ?? true
             guard !attachments.isEmpty else {
-                failures[exchange.turnID] = .historicalAttachmentUnavailable
+                if mediaIsRequired {
+                    failures[exchange.turnID] = .historicalAttachmentUnavailable
+                }
                 continue
             }
             let media = await prepareStoredMedia(attachments, frameLimit: remainingFrameCount)
-            switch media.preparationFailure {
-            case .attachmentUnavailable: failures[exchange.turnID] = .historicalAttachmentUnavailable
-            case .imageLimitExceeded: failures[exchange.turnID] = .historicalImageLimitExceeded
-            default: failures[exchange.turnID] = media.preparationFailure
+            if mediaIsRequired {
+                switch media.preparationFailure {
+                case .attachmentUnavailable: failures[exchange.turnID] = .historicalAttachmentUnavailable
+                case .imageLimitExceeded: failures[exchange.turnID] = .historicalImageLimitExceeded
+                default: failures[exchange.turnID] = media.preparationFailure
+                }
             }
             mediaByTurnID[exchange.turnID] = media
             remainingFrameCount -= media.frames.count
