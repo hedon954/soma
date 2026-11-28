@@ -19,7 +19,7 @@ struct CoachTitleWithBusinessDate: View {
                 } label: {
                     HStack(spacing: 3) {
                         Image(systemName: "calendar")
-                        Text(businessDate.formatted(.dateTime.month().day()))
+                        Text(ChineseWeekday.monthDay(for: businessDate, calendar: .current))
                         Image(systemName: "chevron.down")
                             .font(.system(size: 8, weight: .medium))
                     }
@@ -29,7 +29,7 @@ struct CoachTitleWithBusinessDate: View {
                 .buttonStyle(.plain)
                 .accessibilityLabel("本次对话的记录日期")
                 .accessibilityValue(
-                    businessDate.formatted(date: .long, time: .omitted)
+                    ChineseWeekday.monthDay(for: businessDate, calendar: .current)
                 )
                 .accessibilityHint("更改后，本次对话新增的记录默认使用这个日期")
                 TimelineView(.periodic(from: .now, by: 60)) { tick in

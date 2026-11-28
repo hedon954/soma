@@ -84,14 +84,12 @@ final class ConversationSession {
     static func dateTitle(for date: Date, in timeZone: TimeZone) -> String {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = timeZone
-        let components = calendar.dateComponents([.month, .day, .weekday], from: date)
-        let weekdays = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"]
-        let weekdayIndex = max(min((components.weekday ?? 1) - 1, 6), 0)
+        let components = calendar.dateComponents([.month, .day], from: date)
         return String(
             format: "%02d月%02d日 - %@",
             components.month ?? 1,
             components.day ?? 1,
-            weekdays[weekdayIndex]
+            ChineseWeekday.name(for: date, calendar: calendar)
         )
     }
 

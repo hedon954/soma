@@ -42,8 +42,8 @@ final class ChatMessageMetaLineTests: XCTestCase {
             calendar: calendar
         )
 
-        XCTAssertEqual(content.text, "8月22日 16:35")
-        XCTAssertEqual(content.accessibilityLabel, "回复于 8月22日 16:35")
+        XCTAssertEqual(content.text, "8月22日（周六） 16:35")
+        XCTAssertEqual(content.accessibilityLabel, "回复于 8月22日（周六） 16:35")
     }
 
     func testDifferentYearIncludesYearAndLocation() throws {
@@ -69,10 +69,10 @@ final class ChatMessageMetaLineTests: XCTestCase {
             calendar: calendar
         )
 
-        XCTAssertEqual(content.text, "2025年12月31日 09:08 · 演示健身房")
+        XCTAssertEqual(content.text, "2025年12月31日（周三） 09:08 · 演示健身房")
         XCTAssertEqual(
             content.accessibilityLabel,
-            "发送于 2025年12月31日 09:08，位置 演示健身房"
+            "发送于 2025年12月31日（周三） 09:08，位置 演示健身房"
         )
     }
 
@@ -89,15 +89,23 @@ final class ChatMessageMetaLineTests: XCTestCase {
 
         XCTAssertEqual(
             ChatMessageMetaLine.timeText(for: date, now: now, calendar: shanghai),
-            "1月1日 01:08"
+            "1月1日（周四） 01:08"
         )
         XCTAssertEqual(
             ChatMessageMetaLine.timeText(for: date, now: now, calendar: utc),
-            "2025年12月31日 17:08"
+            "2025年12月31日（周三） 17:08"
+        )
+        XCTAssertEqual(
+            ChineseWeekday.monthDay(for: date, calendar: shanghai),
+            "1月1日（周四）"
+        )
+        XCTAssertEqual(
+            ChineseWeekday.monthDay(for: date, calendar: utc),
+            "12月31日（周三）"
         )
         XCTAssertEqual(
             ChatMessageMetaLine.timeText(for: date, now: now, calendar: shanghai),
-            "1月1日 01:08",
+            "1月1日（周四） 01:08",
             "切换时区不能污染后续格式化"
         )
     }

@@ -5,6 +5,10 @@ Soma 使用 [Semantic Versioning](https://semver.org/)。这里只记录可发�
 
 ## [Unreleased]
 
+### Changed
+
+- 教练消息时间和记录日期旁显示对应的中文星期，例如 11月28日（周六）。
+
 ### Fixed
 
 - 教练逐回复反馈在键盘打开和输入多行文字时，会将发送按钮保持在快捷按钮上方。
