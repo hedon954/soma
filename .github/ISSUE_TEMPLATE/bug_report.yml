@@ -35,7 +35,7 @@ body:
     id: version
     attributes:
       label: Soma 版本
-      placeholder: 例如 1.0.0 (1)
+      placeholder: 例如 0.0.38 (42)
     validations:
       required: true
   - type: input

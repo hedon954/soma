@@ -177,9 +177,21 @@ struct SettingsView: View {
         }
     }
 
+    private var appVersionText: String {
+        let marketing = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
+        let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? ""
+        if marketing.isEmpty {
+            return build
+        }
+        if build.isEmpty {
+            return marketing
+        }
+        return "\(marketing) (\(build))"
+    }
+
     private var aboutSection: some View {
         Section {
-            LabeledContent("Soma", value: "1.0.0 (1)")
+            LabeledContent("Soma", value: appVersionText)
             Text("Your body, understood.")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)

@@ -42,4 +42,4 @@ iPhone 17 Pro 模拟器实拍，普通字号，使用虚构的演示和测试数
 - [设置下半屏的外观、关于和反馈](settings-lower-light.webp)、[模型服务配置](model-settings.webp)、[后台持续处理的开关和数据边界](remote-settings.webp)、[健身房列表](gym.webp)、[器械详情](gym-equipment.webp)。
 - [Apple 健康同步说明与历史入口](apple-health-lower.webp)、[数据与备份](backup.webp)、[崩溃诊断](crash-diagnostics.webp)。
 
-本批截图的 App 构建号为 42。设置下半屏保留了 App「关于」分组当前显示的 `1.0.0 (1)` 文案。
+本批截图的 App 构建号为 42。关于分组在截图时仍是占位版本，应用内改为读取营销版本和构建号。
