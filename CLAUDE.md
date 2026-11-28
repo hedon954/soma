@@ -250,6 +250,7 @@ App → Views → Services → Models
 - 摘要使用中文动词、无句号、尽量不超过 72 字符。
 - 正文说明动机、关键行为和影响；不要机械重复摘要。
 - 一个提交表达一个逻辑目的；格式化、重构与功能不要无关混合。
+- 每个独立的小功能或 bug 修复各自提交。不要把多项特性或互不依赖的修复放进同一个提交。
 - breaking change 使用 `type(scope)!:` 和 `BREAKING CHANGE:` footer。
 
 PR 使用 `.github/pull_request_template.md`，必须说明用户结果、隐私影响、数据迁移、
