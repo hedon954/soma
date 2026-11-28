@@ -42,10 +42,9 @@
 - ADR 0014：Agent Turn 使用有序异构 Event Cards
 - ADR 0015：在进入前台时按自然日解析当前对话 Session
 - ADR 0016：Turn、Attempt 与足迹成功投影
-- ADR 0017：位置与天气作为受控的 Turn 上下文
+- ADR 0017：位置作为受控的 Turn 上下文
 - ADR 0018：业务记录使用来源与多维证据确定性合并
 - ADR 0019：GitHub Actions 按成本分层执行质量门禁
-- ADR 0020：使用 Open-Meteo 提供临时天气上下文
 - ADR 0021：分离开放导出、加密备份与个人数据清除
 - ADR 0022：由用户控制可继续的对话 Session
 - ADR 0023：训练以有序逐组证据为事实来源
@@ -106,10 +105,9 @@
 - [ADR 0014：Agent Turn 使用有序异构 Event Cards](adr/0014-agent-turn-ordered-event-cards.md)
 - [ADR 0015：在进入前台时按自然日解析当前对话 Session](adr/0015-daily-conversation-session-lifecycle.md)
 - [ADR 0016：Turn、Attempt 与足迹成功投影](adr/0016-conversation-turn-attempt-and-footprint-projection.md)
-- [ADR 0017：位置与天气作为受控的 Turn 上下文](adr/0017-location-and-weather-context.md)
+- [ADR 0017：位置作为受控的 Turn 上下文](adr/0017-location-context.md)
 - [ADR 0018：业务记录使用来源与多维证据确定性合并](adr/0018-provenance-aware-record-merge.md)
 - [ADR 0019：GitHub Actions 按成本分层执行质量门禁](adr/0019-cost-aware-github-actions-gates.md)
-- [ADR 0020：使用 Open-Meteo 提供临时天气上下文](adr/0020-open-meteo-transient-weather-provider.md)
 - [ADR 0021：分离开放导出、加密备份与个人数据清除](adr/0021-portable-export-encrypted-backup-and-erasure.md)
 - [ADR 0022：由用户控制可继续的对话 Session](adr/0022-user-controlled-conversation-sessions.md)
 - [ADR 0023：训练以有序逐组证据为事实来源](adr/0023-ordered-workout-set-evidence.md)

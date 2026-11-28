@@ -1,7 +1,7 @@
-# 足迹、位置、天气与 Agent 重试技术调研
+# 足迹、位置与 Agent 重试技术调研
 
 - 日期：2026-07-30
-- 结论：采用聊天事实投影、一次性前台定位、按需 Open-Meteo 和持久化跨 Attempt 幂等。
+- 结论：采用聊天事实投影、一次性前台定位和持久化跨 Attempt 幂等。
 
 ## 现状
 
@@ -27,17 +27,6 @@ Apple 的 `requestLocation()` 只运行到返回一次位置或错误，符合�
 匹配使用 Haversine 距离和用户为场馆保存的半径。只有一个候选场馆且位置精度可接受时才
 自动作为本次 Turn 的有效场馆；多个候选或精度差时使用手动当前场馆。匹配不写
 `GymProfile.isCurrent`，避免定位误差制造隐藏状态。
-
-## Open-Meteo
-
-Open-Meteo Forecast API 无需 API Key，可返回体感温度、相对湿度、紫外线和降水等当前
-条件。非商业免费端点限制每天 10,000 次调用、没有 SLA，并要求按 CC BY 4.0 提供归属；
-商业使用需要切换到付费端点。
-
-直接从移动端调用时，服务方会看到 IP 和请求坐标，故障排查日志可能保留坐标最多 90 天。
-因此 Soma 把坐标降到小数点后两位，只在文本命中户外/天气语义时调用，并在内存中转换为
-高温、严寒、高湿、高紫外线或降水等一般风险提示。提示被注入本次 Agent 请求，但不进入
-Trace 上下文快照；服务失败时返回空上下文。
 
 ## 重试与幂等
 
@@ -74,7 +63,6 @@ JSON 编码的 Tool Call 组成；相同调用返回首次 `AgentToolResult`。
 - 最终回复失败前已经完成的 Tool 写入不重复；
 - 旧消息 Turn 迁移；
 - 健身房唯一命中、歧义和精度拒绝；
-- 天气相关文本判断与失败降级；
 - 位置权限拒绝、模糊位置和真机一次性定位；
 - 图片与视频重试。
 
@@ -83,7 +71,3 @@ JSON 编码的 Tool Call 组成；相同调用返回首次 `AgentToolResult`。
 - [Core Location](https://developer.apple.com/documentation/corelocation)
 - [CLLocationManager.requestLocation](https://developer.apple.com/documentation/corelocation/cllocationmanager/requestlocation())
 - [MapKit reverse geocoding](https://developer.apple.com/documentation/mapkit/mkreversegeocodingrequest)
-- [Open-Meteo Forecast API](https://open-meteo.com/en/docs)
-- [Open-Meteo Pricing](https://open-meteo.com/en/pricing)
-- [Open-Meteo Terms & Privacy](https://open-meteo.com/en/terms)
-- [Open-Meteo Licence](https://open-meteo.com/en/licence)

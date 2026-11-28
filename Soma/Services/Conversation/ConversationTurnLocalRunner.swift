@@ -82,16 +82,8 @@ extension ConversationProcessingService {
             resolution: resolution,
             context: context
         )
-        let weatherGuidance: String? = if let location = userMessage.location {
-            await WeatherContextProvider.transientGuidance(
-                for: location,
-                text: userMessage.text
-            )
-        } else {
-            nil
-        }
         let labelEvidence = await NutritionLabelRecognition.context(for: media.frames, history: history)
-        let agentContext = [persistentContext, weatherGuidance, labelEvidence]
+        let agentContext = [persistentContext, labelEvidence]
             .compactMap { $0?.trimmingCharacters(in: .whitespacesAndNewlines) }
             .filter { !$0.isEmpty }
             .joined(separator: "\n")

@@ -390,7 +390,7 @@ struct CoachSessionView: View {
                 submitCurrentDraft()
             }
         } message: {
-            Text("Soma 只在发送消息时获取一次位置，用于识别训练场馆和相关天气；不会持续或后台定位。之后可在设置中更改。")
+            Text("Soma 只在发送消息时获取一次位置，用于识别训练场馆；不会持续或后台定位。之后可在设置中更改。")
         }
         .navigationDestination(isPresented: $showsGyms) {
             GymLibraryView()

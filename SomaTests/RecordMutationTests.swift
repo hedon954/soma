@@ -528,11 +528,6 @@ final class RecordMutationTests: XCTestCase {
         )
     }
 
-    func testWeatherContextIsOnlyRequestedForRelevantActivity() {
-        XCTAssertTrue(WeatherContextProvider.isRelevant(to: "今晚适合户外跑步吗？"))
-        XCTAssertFalse(WeatherContextProvider.isRelevant(to: "午餐吃了荞麦面"))
-    }
-
     @MainActor
     func testSameDayMealsRemainIndependentWhileWorkoutAndBodyDeduplicate() throws {
         // ADR 0059：新餐不再按同日标题/热量猜测；其他既有业务键规则保持兼容。

@@ -183,11 +183,6 @@ struct SettingsView: View {
             Text("Your body, understood.")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
-            if let attributionURL = URL(string: "https://open-meteo.com/") {
-                LabeledContent("天气数据") {
-                    Link("Open-Meteo", destination: attributionURL)
-                }
-            }
         } header: {
             settingsHomeSectionHeader("关于")
         }
@@ -237,7 +232,7 @@ struct SettingsView: View {
         } header: {
             Text("隐私")
         } footer: {
-            Text("开启后仅在发送时获取一次位置并保存在本机；天气或户外消息会向 Open-Meteo 发送约 1 公里精度的位置。Soma 无账户，数据与 API Key 只保存在本机。")
+            Text("开启后仅在发送时获取一次位置并保存在本机。Soma 无账户，数据与 API Key 只保存在本机。")
         }
     }
 
