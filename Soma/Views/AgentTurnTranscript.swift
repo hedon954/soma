@@ -309,6 +309,8 @@ private struct AgentTurnItemCard: View {
             reasoningCard
         case .skill, .tool:
             operationCard
+        case .compaction:
+            AgentCompactionCardView(item: item)
         case .error:
             errorCard
         }

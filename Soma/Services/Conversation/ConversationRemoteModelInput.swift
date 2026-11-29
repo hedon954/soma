@@ -5,8 +5,6 @@ struct PreparedRemoteAgentSubmission {
     var modelInput: PreparedAgentModelInput
     var mediaMode: AgentMediaMode
     var historyExchangeCount: Int
-    var compactionSummary: String?
-    var compactionStrategy: ConversationCompactionStrategy?
 }
 
 @MainActor
@@ -16,7 +14,8 @@ extension ConversationProcessingService {
         userMessage: CoachMessage,
         turnID: UUID,
         context: ConversationProcessingContext,
-        client: RemoteAgentClient
+        client: RemoteAgentClient,
+        onCompactionEvent: (@MainActor (AgentTraceEvent) -> Void)? = nil
     ) async throws -> PreparedRemoteAgentSubmission {
         let hasVideo = job.mediaAttachments.contains { $0.kind == .video }
         var capabilities = hasVideo ? try await client.capabilities() : nil
@@ -76,8 +75,10 @@ extension ConversationProcessingService {
                 sessionID: job.sessionID,
                 excludingTurnID: turnID,
                 projection: preparedHistory.projection,
+                trigger: .rollingWindow,
                 ai: context.ai,
-                in: context.modelContext
+                in: context.modelContext,
+                onEvent: onCompactionEvent
             )
         }
         let persistentContext = composePersistentContext(
@@ -163,9 +164,7 @@ extension ConversationProcessingService {
         return PreparedRemoteAgentSubmission(
             modelInput: modelInput,
             mediaMode: resolvedMediaMode,
-            historyExchangeCount: preparedHistory.history.count,
-            compactionSummary: compaction.didUpdate ? compaction.summary : nil,
-            compactionStrategy: compaction.strategy
+            historyExchangeCount: preparedHistory.history.count
         )
     }
 }

@@ -143,6 +143,9 @@ struct AgentTraceSpanRow: View {
             return span.status.title
         case .tool:
             return span.status == .succeeded ? "调用成功" : span.status.title
+        case .compaction:
+            let subtitle = AgentCompactionPresentation.make(for: span).subtitle
+            return subtitle.isEmpty ? span.status.title : subtitle
         case .output:
             return span.status.title
         }
@@ -160,7 +163,7 @@ struct AgentTraceSpanRow: View {
             }
         case .skill:
             parts.insert(span.status.title, at: 0)
-        case .tool, .output:
+        case .compaction, .tool, .output:
             return parts.first
         }
         return parts.joined(separator: " · ")

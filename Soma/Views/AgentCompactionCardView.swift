@@ -1,0 +1,298 @@
+import SwiftUI
+
+/// 教练页独立的「上下文压缩结果卡片」。
+/// 压缩进行中实时展示触发原因与范围；完成后默认收起为一行紧凑摘要，
+/// 点击展开即可用原生 Markdown 阅读并复制本次压缩结果，方便排查异常。
+struct AgentCompactionCardView: View {
+    let item: AgentTurnItem
+    @State private var isExpanded = false
+
+    private var presentation: AgentCompactionPresentation {
+        AgentCompactionPresentation.make(for: item)
+    }
+
+    private var secondaryInk: Color {
+        AppTheme.accent.opacity(0.68)
+    }
+
+    private var accentColor: Color {
+        switch item.status {
+        case .failed, .cancelled:
+            AppTheme.vitalAccent
+        case .running, .succeeded:
+            AppTheme.trendAccent
+        }
+    }
+
+    private var badgeBackground: Color {
+        switch item.status {
+        case .failed, .cancelled:
+            AppTheme.vitalSoftTint
+        case .running, .succeeded:
+            AppTheme.trendSoftTint
+        }
+    }
+
+    var body: some View {
+        let model = presentation
+        VStack(alignment: .leading, spacing: 0) {
+            if model.hasExpandableContent {
+                Button {
+                    withAnimation(.easeInOut(duration: 0.2)) {
+                        isExpanded.toggle()
+                    }
+                } label: {
+                    header(model, showsChevron: true)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(model.accessibilityLabel)
+                .accessibilityValue(isExpanded ? "已展开" : "已收起")
+                .accessibilityHint(isExpanded ? "收起压缩结果详情" : "展开查看压缩结果详情")
+            } else {
+                header(model, showsChevron: false)
+                    .accessibilityElement(children: .combine)
+                    .accessibilityLabel(model.accessibilityLabel)
+            }
+
+            if isExpanded, model.hasExpandableContent {
+                expandedBody(model)
+                    .transition(.opacity.combined(with: .move(edge: .top)))
+            }
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 10)
+        .background(
+            AppTheme.insetBackground,
+            in: RoundedRectangle(cornerRadius: 14, style: .continuous)
+        )
+        .overlay {
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .stroke(AppTheme.separator.opacity(0.75), lineWidth: 0.75)
+        }
+        .accessibilityIdentifier("agent-compaction-\(item.status.rawValue)")
+        .accessibilityElement(children: .contain)
+    }
+
+    private func header(
+        _ model: AgentCompactionPresentation,
+        showsChevron: Bool
+    ) -> some View {
+        HStack(alignment: .center, spacing: 10) {
+            ZStack {
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .fill(badgeBackground)
+                if item.status == .running {
+                    ProgressView()
+                        .controlSize(.small)
+                        .tint(accentColor)
+                } else {
+                    Image(systemName: model.systemImage)
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(accentColor)
+                }
+            }
+            .frame(width: 28, height: 28)
+
+            VStack(alignment: .leading, spacing: 2) {
+                Text(model.title)
+                    .font(.subheadline.weight(.medium))
+                    .foregroundStyle(AppTheme.accent)
+                    .multilineTextAlignment(.leading)
+                    .lineLimit(2)
+
+                if !model.subtitle.isEmpty {
+                    Text(model.subtitle)
+                        .font(.caption)
+                        .foregroundStyle(item.status == .failed ? AppTheme.vitalAccent : secondaryInk)
+                        .multilineTextAlignment(.leading)
+                        .lineLimit(2)
+                }
+            }
+
+            Spacer(minLength: 8)
+
+            if showsChevron {
+                HStack(spacing: 4) {
+                    Text(isExpanded ? "收起" : "查看")
+                        .font(.caption.weight(.medium))
+                        .foregroundStyle(secondaryInk)
+                    Image(systemName: "chevron.down")
+                        .font(.caption2.weight(.semibold))
+                        .foregroundStyle(secondaryInk)
+                        .rotationEffect(.degrees(isExpanded ? 180 : 0))
+                }
+            }
+        }
+        .frame(minHeight: 32)
+        .contentShape(Rectangle())
+    }
+
+    private func expandedBody(_ model: AgentCompactionPresentation) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Divider()
+                .padding(.top, 10)
+
+            if !model.detailBadges.isEmpty {
+                CompactionBadgeWrapLayout(spacing: 6, lineSpacing: 6) {
+                    ForEach(model.detailBadges) { badge in
+                        HStack(spacing: 4) {
+                            Text(badge.label)
+                                .font(.caption2)
+                                .foregroundStyle(secondaryInk)
+                            Text(badge.value)
+                                .font(.caption2.weight(.medium))
+                                .foregroundStyle(AppTheme.accent)
+                        }
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 4)
+                        .background(
+                            AppTheme.cardBackground,
+                            in: Capsule()
+                        )
+                        .overlay {
+                            Capsule()
+                                .stroke(AppTheme.separator.opacity(0.7), lineWidth: 0.5)
+                        }
+                    }
+                }
+            }
+
+            if let summaryMarkdown = model.summaryMarkdown {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(model.mode == .mediaPrune ? "裁减说明" : "当前压缩摘要")
+                        .font(.caption.weight(.medium))
+                        .foregroundStyle(secondaryInk)
+
+                    CoachResponseView(summaryMarkdown)
+                }
+                .padding(12)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(
+                    AppTheme.cardBackground,
+                    in: RoundedRectangle(cornerRadius: 10, style: .continuous)
+                )
+                .overlay {
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .stroke(AppTheme.separator.opacity(0.6), lineWidth: 0.5)
+                }
+                .accessibilityIdentifier("agent-compaction-summary-body")
+            }
+
+            Text(model.footerNote)
+                .font(.caption2)
+                .foregroundStyle(secondaryInk)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+}
+
+private struct CompactionBadgeWrapLayout: Layout {
+    var spacing: CGFloat = 6
+    var lineSpacing: CGFloat = 6
+
+    func sizeThatFits(
+        proposal: ProposedViewSize,
+        subviews: Subviews,
+        cache _: inout ()
+    ) -> CGSize {
+        let maxWidth = proposal.width ?? .infinity
+        var currentX: CGFloat = 0
+        var currentY: CGFloat = 0
+        var lineHeight: CGFloat = 0
+        var totalWidth: CGFloat = 0
+
+        for subview in subviews {
+            let size = subview.sizeThatFits(.unspecified)
+            if currentX > 0, currentX + size.width > maxWidth {
+                currentX = 0
+                currentY += lineHeight + lineSpacing
+                lineHeight = 0
+            }
+            currentX += size.width + spacing
+            totalWidth = max(totalWidth, currentX - spacing)
+            lineHeight = max(lineHeight, size.height)
+        }
+        return CGSize(
+            width: maxWidth.isFinite ? maxWidth : totalWidth,
+            height: currentY + lineHeight
+        )
+    }
+
+    func placeSubviews(
+        in bounds: CGRect,
+        proposal _: ProposedViewSize,
+        subviews: Subviews,
+        cache _: inout ()
+    ) {
+        var currentX = bounds.minX
+        var currentY = bounds.minY
+        var lineHeight: CGFloat = 0
+
+        for subview in subviews {
+            let size = subview.sizeThatFits(.unspecified)
+            if currentX > bounds.minX, currentX + size.width > bounds.maxX {
+                currentX = bounds.minX
+                currentY += lineHeight + lineSpacing
+                lineHeight = 0
+            }
+            subview.place(
+                at: CGPoint(x: currentX, y: currentY),
+                anchor: .topLeading,
+                proposal: ProposedViewSize(size)
+            )
+            currentX += size.width + spacing
+            lineHeight = max(lineHeight, size.height)
+        }
+    }
+}
+
+#Preview("压缩结果卡片") {
+    ScrollView {
+        VStack(spacing: 12) {
+            AgentCompactionCardView(
+                item: AgentTurnItem(
+                    kind: .compaction,
+                    status: .running,
+                    operationID: "preview-running",
+                    phase: .running,
+                    title: "正在压缩更早对话…",
+                    metadata: AgentCompactionMetadata(
+                        trigger: .contextOverflow,
+                        mode: .summary,
+                        coveredTurnCount: 16,
+                        newlyCompactedCount: 6,
+                        remainingHistoryCount: 10
+                    ).jsonString
+                )
+            )
+            AgentCompactionCardView(
+                item: AgentTurnItem(
+                    kind: .compaction,
+                    status: .succeeded,
+                    operationID: "preview-succeeded",
+                    phase: .completed,
+                    title: "已压缩更早对话",
+                    output: """
+                    ## 1. 用户目标与近期诉求
+                    - 减脂并保持力量训练。
+
+                    ## 3. 用户纠错与偏好修订
+                    - 用户纠正午餐米饭份量：「米饭只吃了一半」。
+                    """,
+                    metadata: AgentCompactionMetadata(
+                        trigger: .rollingWindow,
+                        mode: .summary,
+                        strategy: .standardModel,
+                        coveredTurnCount: 18,
+                        newlyCompactedCount: 4,
+                        remainingHistoryCount: 100,
+                        summaryCharacters: 1420,
+                        durationMilliseconds: 2350
+                    ).jsonString
+                )
+            )
+        }
+        .padding()
+    }
+    .appPageBackground()
+}

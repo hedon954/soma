@@ -6,6 +6,7 @@ enum AgentTurnItemKind: String, Codable, Hashable, Sendable {
     case reasoning
     case skill
     case tool
+    case compaction
     case error
 }
 
@@ -69,10 +70,18 @@ struct AgentTurnItem: Codable, Identifiable, Equatable, Sendable {
     }
 
     init(span: AgentTraceSpan, sequence: Int) {
+        let itemKind: AgentTurnItemKind = switch span.kind {
+        case .skill:
+            .skill
+        case .compaction:
+            .compaction
+        case .tool, .model, .output:
+            .tool
+        }
         self.init(
             id: span.id,
             sequence: sequence,
-            kind: span.kind == .skill ? .skill : .tool,
+            kind: itemKind,
             status: span.status,
             operationID: span.operationID,
             phase: span.phase,

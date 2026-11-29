@@ -191,7 +191,7 @@ Attempt。成功 mutation 由规范化签名的 `AgentMutationReceipt`（pending
 供应商侧允许并行 `tool_calls`，本机仍顺序执行。`AgentContextPackBuilder` 提供确定性上下文包；
 历史保留最近最多 100 个完整 Turn，或最多约 200,000 个历史文本 tokens（[ADR 0157](adr/0157-context-window-and-prefix-dedup.md)）。任一门槛超过时，Loop
 前以“已有摘要 + 实际移出窗口的完整 Turn”重写替代摘要；最新单轮不切半。为兼顾长窗口与供应商 Prefix Cache 命中率，已完成轮次的 `canonicalTurn` 逐字节保留不改写；本轮仅在人格、Skill 目录或本机业务快照较前文有效 canonical 历史有变化（或原输出轮退出 canonical 前缀）时才重新完整注入，其余轮次只发简短沿用占位。小模型优先、标准模型
-回退、有界确定性摘要兜底；Loop 内不再次压缩，压缩会形成可展开 Chat 事件卡。历史 Turn 保留其发送时间、原生 `assistant.tool_calls` 与匹配的 `role: tool` 回执；这些帧只在其来源未被修订且本轮重新附上同一组媒体时复用。
+回退、有界确定性摘要兜底；压缩提示词采用 `<analysis>` 自检草稿与 8 节 `<summary>` 结构化中文交接模板，落盘前自动剥离 `<analysis>`。每次实际触发滚动摘要或超限裁减都会通过统一事件链发出 `compaction` Span（按稳定 `operationID` 从 `.running` 原位推进到 `.succeeded` / `.cancelled` / `.failed`），持久化到 `PersistentAgentEvent` 与 `AgentTrace`，并在教练页独立渲染为可展开审查的「压缩结果卡片」。历史 Turn 保留其发送时间、原生 `assistant.tool_calls` 与匹配的 `role: tool` 回执；这些帧只在其来源未被修订且本轮重新附上同一组媒体时复用。
 压缩窗口内的历史图片和视频无论本轮是否自带新附件均保持在原消息上，不再做 `hasCurrentMedia` 抑制或固定 12 张前置截断，避免跨轮 Prefix Cache 抖动；工具写入仍仅归属本轮附件。仅当模型 API 明确返回上下文 / token 超限或多媒体数量 / 请求体超限报错时，自动将前一半历史轮次压入摘要或裁减前一半历史媒体像素、持久化水位并重试；被裁减或进入摘要的附件保留 turn 与图片序号，仍可由本机直连模型调用 `read_session_media` 按需重读。明确指向某一序号时只重读那一张，原件缺失才让本轮失败。
 
 ### 可选远程 Backend

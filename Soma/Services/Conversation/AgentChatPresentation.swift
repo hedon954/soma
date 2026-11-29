@@ -184,7 +184,7 @@ enum AgentTurnTranscriptSegments {
         switch item.kind {
         case .skill, .tool:
             item.status != .failed && item.status != .cancelled
-        case .activity, .reasoning, .text, .error:
+        case .activity, .reasoning, .text, .compaction, .error:
             false
         }
     }

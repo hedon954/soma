@@ -61,7 +61,6 @@ struct AgentAttemptTraceRequest {
     var historicalFrameCount: Int
     var preparationMilliseconds: Int
     var media: PreparedConversationMedia
-    var compaction: ConversationCompactionResult
     var turnID: UUID
     var attemptNumber: Int
 }
@@ -90,7 +89,7 @@ extension ConversationProcessingService {
 
     func recoverFromModelLimitOverflow(
         action: AgentReactiveOverflowAction,
-        attemptNumber: Int,
+        attemptNumber _: Int,
         job: AgentJob,
         userMessage: CoachMessage,
         turnID: UUID,
@@ -99,23 +98,54 @@ extension ConversationProcessingService {
         trace: AgentTrace,
         context: ConversationProcessingContext
     ) async throws -> AgentOverflowRecoveryOutcome {
-        let recoveryAt = Date.now
-        let recoveryTitle: String
+        let emitCompactionEvent: @MainActor (AgentTraceEvent) -> Void = { [weak self] event in
+            PersistentAgentEventProjection.persistAndProject(
+                event,
+                job: job,
+                responseMessage: responseMessage,
+                trace: trace,
+                in: context.modelContext
+            )
+            self?.applyLiveAgentEvent(event)
+        }
+
+        let startedAt = Date.now
+        var mediaPruneOperationID: String?
+        var prunedTurnCount = 0
+        let compactionTrigger: ConversationCompactionTrigger
+
         switch action {
         case let .pruneMedia(turnIDs):
+            let operationID = "compaction-media-\(UUID().uuidString.lowercased())"
+            mediaPruneOperationID = operationID
+            prunedTurnCount = turnIDs.count
+            compactionTrigger = .mediaOverflow
+            emitCompactionEvent(.span(AgentTraceSpan(
+                kind: .compaction,
+                title: "正在裁减历史媒体…",
+                status: .running,
+                operationID: operationID,
+                phase: .running,
+                startedAt: startedAt,
+                endedAt: startedAt,
+                metadata: AgentCompactionMetadata(
+                    trigger: .mediaOverflow,
+                    mode: .mediaPrune,
+                    prunedMediaTurnCount: turnIDs.count
+                ).jsonString
+            )))
             ConversationCompactionMiddleware.recordPrunedMedia(
                 sessionID: job.sessionID,
                 turnIDs: turnIDs,
                 in: context.modelContext
             )
-            recoveryTitle = "历史附件超出模型限制，已裁减前 \(turnIDs.count) 轮历史媒体并重试"
         case let .compactTurns(turnIDs):
+            compactionTrigger = .contextOverflow
             ConversationCompactionMiddleware.recordForcedEviction(
                 sessionID: job.sessionID,
                 turnIDs: turnIDs,
                 in: context.modelContext
             )
-            recoveryTitle = "上下文超出模型限制，已压缩前 \(turnIDs.count) 轮历史并重试"
         }
 
         let refreshed = await prepareHistory(
@@ -129,6 +159,25 @@ extension ConversationProcessingService {
             suppressPrunedMedia: true
         )
         if let failure = refreshed.mediaPreparationFailure {
+            if let mediaPruneOperationID {
+                let failedAt = Date.now
+                emitCompactionEvent(.span(AgentTraceSpan(
+                    kind: .compaction,
+                    title: "历史媒体裁减未完成",
+                    status: .failed,
+                    operationID: mediaPruneOperationID,
+                    phase: .failed,
+                    startedAt: startedAt,
+                    endedAt: failedAt,
+                    metadata: AgentCompactionMetadata(
+                        trigger: .mediaOverflow,
+                        mode: .mediaPrune,
+                        prunedMediaTurnCount: prunedTurnCount,
+                        durationMilliseconds: Int((failedAt.timeIntervalSince(startedAt) * 1000).rounded())
+                    ).jsonString,
+                    errorMessage: failure.localizedDescription
+                )))
+            }
             throw failure
         }
 
@@ -140,12 +189,40 @@ extension ConversationProcessingService {
             projection: projection,
             history: history
         )
+        if let mediaPruneOperationID {
+            let endedAt = Date.now
+            let note = """
+            本次请求携带的历史图片或视频超出模型上限，已将前 \(prunedTurnCount) 轮历史媒体移出当前请求并自动重试（当前保留 \(historicalFrameCount) 张历史图片）。
+
+            原始图片与视频仍完整保存在本机，后续如提及对应画面或需要核对细节，教练会自动按需调用工具重看。
+            """
+            emitCompactionEvent(.span(AgentTraceSpan(
+                kind: .compaction,
+                title: "已裁减更早历史媒体",
+                status: .succeeded,
+                operationID: mediaPruneOperationID,
+                phase: .completed,
+                startedAt: startedAt,
+                endedAt: endedAt,
+                output: note,
+                metadata: AgentCompactionMetadata(
+                    trigger: .mediaOverflow,
+                    mode: .mediaPrune,
+                    prunedMediaTurnCount: prunedTurnCount,
+                    remainingHistoryCount: history.count,
+                    remainingHistoricalFrames: historicalFrameCount,
+                    durationMilliseconds: Int((endedAt.timeIntervalSince(startedAt) * 1000).rounded())
+                ).jsonString
+            )))
+        }
         let compaction = await ConversationCompactionMiddleware.prepare(
             sessionID: job.sessionID,
             excludingTurnID: turnID,
             projection: projection,
+            trigger: compactionTrigger,
             ai: context.ai,
-            in: context.modelContext
+            in: context.modelContext,
+            onEvent: emitCompactionEvent
         )
 
         let resumeCheckpoint: AgentLoopCheckpoint?
@@ -164,26 +241,6 @@ extension ConversationProcessingService {
             job.contextSnapshot = snapshot
         }
 
-        let recoverySpan = AgentTraceSpan(
-            kind: .output,
-            title: recoveryTitle,
-            status: .succeeded,
-            startedAt: recoveryAt,
-            endedAt: Date.now,
-            metadata: AgentTraceText.jsonObject([
-                "overflow_recovery_attempt": attemptNumber,
-                "remaining_history_exchanges": history.count,
-                "remaining_historical_frames": historicalFrameCount
-            ])
-        )
-        trace.apply(.span(recoverySpan))
-        responseMessage.applyAgentEvent(.span(recoverySpan))
-        ConversationCompactionProjection.apply(
-            compaction,
-            at: Date.now,
-            trace: trace,
-            responseMessage: responseMessage
-        )
         try? context.modelContext.save()
 
         return AgentOverflowRecoveryOutcome(
@@ -261,12 +318,6 @@ extension ConversationProcessingService {
         trace.apply(.span(mediaSpan))
         trace.apply(.span(contextSpan))
         responseMessage.applyAgentEvent(.span(mediaSpan))
-        ConversationCompactionProjection.apply(
-            request.compaction,
-            at: traceNow,
-            trace: trace,
-            responseMessage: responseMessage
-        )
         responseMessage.applyAgentEvent(.span(contextSpan))
         try? context.modelContext.save()
         return trace

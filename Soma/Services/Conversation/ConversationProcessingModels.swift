@@ -202,27 +202,3 @@ enum ConversationResumeProjection {
         }
     }
 }
-
-enum ConversationCompactionProjection {
-    static func apply(
-        _ result: ConversationCompactionResult,
-        at date: Date,
-        trace: AgentTrace,
-        responseMessage: CoachMessage
-    ) {
-        guard result.didUpdate, let summary = result.summary else { return }
-        let span = AgentTraceSpan(
-            kind: .output,
-            title: "已压缩更早对话",
-            status: .succeeded,
-            startedAt: date,
-            endedAt: date,
-            output: summary,
-            metadata: AgentTraceText.jsonObject([
-                "strategy": result.strategy?.rawValue ?? "unknown"
-            ])
-        )
-        trace.apply(.span(span))
-        responseMessage.applyAgentEvent(.span(span))
-    }
-}

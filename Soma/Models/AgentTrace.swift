@@ -21,6 +21,7 @@ enum AgentTraceSpanKind: String, Codable, Hashable, Sendable {
     case model
     case skill
     case tool
+    case compaction
     case output
 
     var title: String {
@@ -28,6 +29,7 @@ enum AgentTraceSpanKind: String, Codable, Hashable, Sendable {
         case .model: "模型"
         case .skill: "Skill"
         case .tool: "工具"
+        case .compaction: "上下文压缩"
         case .output: "结果"
         }
     }

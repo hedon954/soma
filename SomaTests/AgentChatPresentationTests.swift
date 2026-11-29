@@ -615,6 +615,98 @@ final class AgentChatPresentationTests: XCTestCase {
         }
     }
 
+    func testCompactionSpanProjectsInPlaceAndStaysStandaloneInTranscript() throws {
+        let message = CoachMessage(isFromCoach: true, text: "")
+        let startedAt = Date(timeIntervalSince1970: 1_800_000_000)
+        let opID = "compaction-op-1"
+        message.setAgentActivity(phase: .queued, message: "准备中", at: startedAt)
+
+        message.applyAgentEvent(.span(AgentTraceSpan(
+            kind: .compaction,
+            title: "正在压缩更早对话…",
+            status: .running,
+            operationID: opID,
+            phase: .running,
+            startedAt: startedAt,
+            endedAt: startedAt,
+            metadata: AgentCompactionMetadata(
+                trigger: .contextOverflow,
+                mode: .summary,
+                coveredTurnCount: 12,
+                newlyCompactedCount: 4,
+                remainingHistoryCount: 8
+            ).jsonString
+        )))
+
+        XCTAssertFalse(message.agentTurnItems.contains { $0.kind == .activity })
+        let runningItem = try XCTUnwrap(message.agentTurnItems.first { $0.kind == .compaction })
+        XCTAssertEqual(runningItem.status, .running)
+        XCTAssertEqual(runningItem.operationID, opID)
+
+        let endedAt = startedAt.addingTimeInterval(1.8)
+        let summaryBody = "## 1. 用户目标与近期诉求\n- 稳步减脂。"
+        message.applyAgentEvent(.span(AgentTraceSpan(
+            kind: .compaction,
+            title: "已压缩更早对话",
+            status: .succeeded,
+            operationID: opID,
+            phase: .completed,
+            startedAt: startedAt,
+            endedAt: endedAt,
+            output: summaryBody,
+            metadata: AgentCompactionMetadata(
+                trigger: .contextOverflow,
+                mode: .summary,
+                strategy: .standardModel,
+                coveredTurnCount: 12,
+                newlyCompactedCount: 4,
+                remainingHistoryCount: 8,
+                summaryCharacters: summaryBody.count,
+                durationMilliseconds: 1800
+            ).jsonString
+        )))
+
+        let compactionItems = message.agentTurnItems.filter { $0.kind == .compaction }
+        XCTAssertEqual(compactionItems.count, 1)
+        let completedItem = try XCTUnwrap(compactionItems.first)
+        XCTAssertEqual(completedItem.id, runningItem.id)
+        XCTAssertEqual(completedItem.sequence, runningItem.sequence)
+        XCTAssertEqual(completedItem.status, .succeeded)
+        XCTAssertEqual(completedItem.output, summaryBody)
+
+        let decodedMeta = try XCTUnwrap(AgentCompactionMetadata.decode(from: completedItem.metadata))
+        XCTAssertEqual(decodedMeta.trigger, .contextOverflow)
+        XCTAssertEqual(decodedMeta.mode, .summary)
+        XCTAssertEqual(decodedMeta.strategy, .standardModel)
+        XCTAssertEqual(decodedMeta.coveredTurnCount, 12)
+        XCTAssertEqual(decodedMeta.newlyCompactedCount, 4)
+
+        let presentation = AgentCompactionPresentation.make(for: completedItem)
+        XCTAssertEqual(presentation.mode, .summary)
+        XCTAssertEqual(presentation.status, .succeeded)
+        XCTAssertTrue(presentation.hasExpandableContent)
+        XCTAssertEqual(presentation.summaryMarkdown, summaryBody)
+
+        // Completed turns must retain compaction cards and keep them out of tool process groups.
+        message.applyAgentEvent(.completed(answer: "已完成", at: endedAt.addingTimeInterval(1)))
+        let tool = toolItem(title: "读取动作库", name: "search_exercises", observation: "[]")
+        let segments = AgentTurnTranscriptSegments.make(
+            from: [completedItem, tool],
+            turnSucceeded: true
+        )
+        XCTAssertEqual(segments.count, 2)
+        if case let .item(standalone) = segments[0] {
+            XCTAssertEqual(standalone.kind, .compaction)
+        } else {
+            XCTFail("compaction item must stay standalone rather than grouped into process")
+        }
+        if case .process = segments[1] {
+            // Expected tool process segment
+        } else {
+            XCTFail("tool should remain a process segment")
+        }
+    }
+
     private func toolItem(
         title: String,
         name: String,

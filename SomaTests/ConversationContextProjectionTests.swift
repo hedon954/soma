@@ -708,6 +708,22 @@ final class ConversationContextProjectionTests: XCTestCase {
         )
         XCTAssertEqual(watermarks.prunedMediaTurnIDs, Set(historicalTurnIDs.prefix(2)))
         XCTAssertEqual(watermarks.forcedEvictedTurnIDs, Set(historicalTurnIDs.prefix(2)))
+
+        let responseMessage = try XCTUnwrap(
+            try context.fetch(FetchDescriptor<CoachMessage>())
+                .first { $0.isFromCoach && $0.turnID == currentTurnID }
+        )
+        let compactionItems = responseMessage.agentTurnItems.filter { $0.kind == .compaction }
+        XCTAssertEqual(compactionItems.count, 2)
+        let modes = compactionItems.compactMap { AgentCompactionMetadata.decode(from: $0.metadata)?.mode }
+        XCTAssertEqual(modes, [.mediaPrune, .summary])
+        let triggers = compactionItems.compactMap { AgentCompactionMetadata.decode(from: $0.metadata)?.trigger }
+        XCTAssertEqual(triggers, [.mediaOverflow, .contextOverflow])
+        XCTAssertTrue(compactionItems.allSatisfy { $0.status == .succeeded })
+        XCTAssertTrue(compactionItems.allSatisfy { !($0.output?.isEmpty ?? true) })
+
+        let trace = try XCTUnwrap(try context.fetch(FetchDescriptor<AgentTrace>()).first)
+        XCTAssertEqual(trace.spans.filter { $0.kind == .compaction }.count, 2)
     }
 
     func testCompactionSummaryExtractorStripsAnalysisAndHandlesFallbacks() {

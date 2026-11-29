@@ -58,8 +58,10 @@ enum ConversationCompactionMiddleware {
         sessionID: UUID,
         excludingTurnID: UUID,
         projection: ConversationContextProjection? = nil,
+        trigger: ConversationCompactionTrigger = .rollingWindow,
         ai: AIService,
-        in context: ModelContext
+        in context: ModelContext,
+        onEvent: (@MainActor (AgentTraceEvent) -> Void)? = nil
     ) async -> ConversationCompactionResult {
         let stored = fetchSummary(sessionID: sessionID, in: context)
         let currentWatermarks = ConversationCompactionWatermarks(
@@ -112,6 +114,29 @@ enum ConversationCompactionMiddleware {
             && old?.turnIDs == Array(coverage.turnIDs.prefix(oldCount))
             && old?.fingerprints == Array(coverage.fingerprints.prefix(oldCount))
         let sources = canExtend ? Array(evicted.dropFirst(oldCount)) : evicted
+        let operationID = "compaction-\(UUID().uuidString.lowercased())"
+        let startedAt = Date.now
+        let coveredTurnCount = evicted.count
+        let newlyCompactedCount = sources.count
+        let remainingHistoryCount = plan.exchanges.count
+
+        onEvent?(.span(AgentTraceSpan(
+            kind: .compaction,
+            title: "正在压缩更早对话…",
+            status: .running,
+            operationID: operationID,
+            phase: .running,
+            startedAt: startedAt,
+            endedAt: startedAt,
+            metadata: AgentCompactionMetadata(
+                trigger: trigger,
+                mode: .summary,
+                coveredTurnCount: coveredTurnCount,
+                newlyCompactedCount: newlyCompactedCount,
+                remainingHistoryCount: remainingHistoryCount
+            ).jsonString
+        )))
+
         var summary = canExtend ? stored?.summary : nil
         var strategy = ConversationCompactionStrategy.deterministic
         for batch in ConversationSummarySource.batches(sources) {
@@ -132,10 +157,47 @@ enum ConversationCompactionMiddleware {
                 strategy = .deterministic
             }
             if Task.isCancelled {
+                let cancelledAt = Date.now
+                onEvent?(.span(AgentTraceSpan(
+                    kind: .compaction,
+                    title: "已取消上下文压缩",
+                    status: .cancelled,
+                    operationID: operationID,
+                    phase: .cancelled,
+                    startedAt: startedAt,
+                    endedAt: cancelledAt,
+                    metadata: AgentCompactionMetadata(
+                        trigger: trigger,
+                        mode: .summary,
+                        coveredTurnCount: coveredTurnCount,
+                        newlyCompactedCount: newlyCompactedCount,
+                        remainingHistoryCount: remainingHistoryCount,
+                        durationMilliseconds: Int((cancelledAt.timeIntervalSince(startedAt) * 1000).rounded())
+                    ).jsonString
+                )))
                 return ConversationCompactionResult(summary: nil, didUpdate: false, strategy: nil)
             }
         }
         guard let summary else {
+            let failedAt = Date.now
+            onEvent?(.span(AgentTraceSpan(
+                kind: .compaction,
+                title: "上下文压缩未完成",
+                status: .failed,
+                operationID: operationID,
+                phase: .failed,
+                startedAt: startedAt,
+                endedAt: failedAt,
+                metadata: AgentCompactionMetadata(
+                    trigger: trigger,
+                    mode: .summary,
+                    coveredTurnCount: coveredTurnCount,
+                    newlyCompactedCount: newlyCompactedCount,
+                    remainingHistoryCount: remainingHistoryCount,
+                    durationMilliseconds: Int((failedAt.timeIntervalSince(startedAt) * 1000).rounded())
+                ).jsonString,
+                errorMessage: "未能生成有效的对话摘要。"
+            )))
             return ConversationCompactionResult(summary: nil, didUpdate: false, strategy: nil)
         }
         let value = stored ?? ConversationCompactionSummary(
@@ -149,6 +211,27 @@ enum ConversationCompactionMiddleware {
             context.insert(value)
         }
         try? context.save()
+        let endedAt = Date.now
+        onEvent?(.span(AgentTraceSpan(
+            kind: .compaction,
+            title: "已压缩更早对话",
+            status: .succeeded,
+            operationID: operationID,
+            phase: .completed,
+            startedAt: startedAt,
+            endedAt: endedAt,
+            output: summary,
+            metadata: AgentCompactionMetadata(
+                trigger: trigger,
+                mode: .summary,
+                strategy: strategy,
+                coveredTurnCount: coveredTurnCount,
+                newlyCompactedCount: newlyCompactedCount,
+                remainingHistoryCount: remainingHistoryCount,
+                summaryCharacters: summary.count,
+                durationMilliseconds: Int((endedAt.timeIntervalSince(startedAt) * 1000).rounded())
+            ).jsonString
+        )))
         return ConversationCompactionResult(summary: summary, didUpdate: true, strategy: strategy)
     }
 

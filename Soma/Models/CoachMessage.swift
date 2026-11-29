@@ -195,9 +195,13 @@ final class CoachMessage {
                 )
                 break
             }
-            guard span.kind == .skill || span.kind == .tool else { break }
+            guard span.kind == .skill || span.kind == .tool || span.kind == .compaction else { break }
             items.removeAll { $0.kind == .activity }
-            upsertToolOrSkillSpan(span, into: &items)
+            if span.kind == .compaction {
+                upsertCompactionSpan(span, into: &items)
+            } else {
+                upsertToolOrSkillSpan(span, into: &items)
+            }
             applyLegacyAgentEvent(span)
         case let .completed(_, date):
             items.removeAll { $0.kind == .activity || $0.kind == .error }
@@ -276,6 +280,28 @@ final class CoachMessage {
                 text: message,
                 startedAt: date
             ))
+        }
+    }
+
+    /// 压缩事件按 `operationID` 原位推进（触发/开始 → 完成/取消），不同压缩批次各自保留以便回查。
+    private func upsertCompactionSpan(
+        _ span: AgentTraceSpan,
+        into items: inout [AgentTurnItem]
+    ) {
+        if let index = items.firstIndex(where: {
+            if let operationID = span.operationID {
+                return $0.operationID == operationID
+            }
+            return $0.id == span.id
+        }) {
+            let existingID = items[index].id
+            items[index] = AgentTurnItem(
+                span: span,
+                sequence: items[index].sequence
+            )
+            items[index].id = existingID
+        } else {
+            items.append(AgentTurnItem(span: span, sequence: items.count + 1))
         }
     }
 

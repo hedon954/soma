@@ -78,28 +78,19 @@ extension ConversationProcessingService {
                     userMessage: userMessage,
                     turnID: turnID,
                     context: context,
-                    client: client
+                    client: client,
+                    onCompactionEvent: { [weak self] event in
+                        guard let self else { return }
+                        PersistentAgentEventProjection.persistAndProject(
+                            event,
+                            job: job,
+                            responseMessage: responseMessage,
+                            trace: trace,
+                            in: context.modelContext
+                        )
+                        applyLiveAgentEvent(event)
+                    }
                 )
-                if let summary = prepared.compactionSummary {
-                    projectRemoteSpan(
-                        AgentTraceSpan(
-                            kind: .output,
-                            title: "已压缩更早对话",
-                            status: .succeeded,
-                            startedAt: submissionStartedAt,
-                            endedAt: .now,
-                            output: summary,
-                            metadata: AgentTraceText.jsonObject([
-                                "strategy": prepared.compactionStrategy?.rawValue
-                                    ?? "unknown"
-                            ])
-                        ),
-                        job: job,
-                        responseMessage: responseMessage,
-                        trace: trace,
-                        context: context
-                    )
-                }
                 let submitted = try await client.submit(job: AgentJobSubmission(
                     clientJobID: remoteClientJobID(for: job),
                     turnID: turnID,

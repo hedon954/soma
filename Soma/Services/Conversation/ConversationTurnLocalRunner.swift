@@ -68,17 +68,6 @@ extension ConversationProcessingService {
             projection: projection,
             history: history
         )
-        var compaction = if isPerformanceReview {
-            ConversationCompactionResult(summary: nil, didUpdate: false, strategy: nil)
-        } else {
-            await ConversationCompactionMiddleware.prepare(
-                sessionID: job.sessionID,
-                excludingTurnID: turnID,
-                projection: projection,
-                ai: context.ai,
-                in: context.modelContext
-            )
-        }
         let persistentContext = composePersistentContext(
             job: job,
             userMessage: userMessage,
@@ -87,6 +76,49 @@ extension ConversationProcessingService {
             resolution: resolution,
             context: context
         )
+        let route = context.ai.route(
+            text: userMessage.text,
+            hasMedia: !media.attachments.isEmpty || history.contains { !$0.images.isEmpty || !$0.videos.isEmpty },
+            hasVideo: media.hasVideo || history.contains { !$0.videos.isEmpty }
+        )
+        let trace = beginAttemptTrace(
+            AgentAttemptTraceRequest(
+                route: route,
+                displayText: displayText,
+                persistentContext: persistentContext,
+                historyCount: history.count,
+                historicalFrameCount: historicalFrameCount,
+                preparationMilliseconds: prepared.preparationMilliseconds,
+                media: media,
+                turnID: turnID,
+                attemptNumber: attemptNumber
+            ),
+            responseMessage: responseMessage,
+            context: context
+        )
+        let emitCompactionEvent: @MainActor (AgentTraceEvent) -> Void = { [weak self] event in
+            PersistentAgentEventProjection.persistAndProject(
+                event,
+                job: job,
+                responseMessage: responseMessage,
+                trace: trace,
+                in: context.modelContext
+            )
+            self?.applyLiveAgentEvent(event)
+        }
+        var compaction = if isPerformanceReview {
+            ConversationCompactionResult(summary: nil, didUpdate: false, strategy: nil)
+        } else {
+            await ConversationCompactionMiddleware.prepare(
+                sessionID: job.sessionID,
+                excludingTurnID: turnID,
+                projection: projection,
+                trigger: .rollingWindow,
+                ai: context.ai,
+                in: context.modelContext,
+                onEvent: emitCompactionEvent
+            )
+        }
         let labelEvidence = await NutritionLabelRecognition.context(for: media.frames, history: history)
         let agentContext = [persistentContext, labelEvidence]
             .compactMap { $0?.trimmingCharacters(in: .whitespacesAndNewlines) }
@@ -94,31 +126,9 @@ extension ConversationProcessingService {
             .joined(separator: "\n")
 
         var performedRecordType: ConversationIntent?
-        var activeTrace: AgentTrace?
+        let activeTrace: AgentTrace? = trace
         do {
-            let route = context.ai.route(
-                text: userMessage.text,
-                hasMedia: !media.attachments.isEmpty || history.contains { !$0.images.isEmpty || !$0.videos.isEmpty },
-                hasVideo: media.hasVideo || history.contains { !$0.videos.isEmpty }
-            )
             let directVideos = media.videos
-            let trace = beginAttemptTrace(
-                AgentAttemptTraceRequest(
-                    route: route,
-                    displayText: displayText,
-                    persistentContext: persistentContext,
-                    historyCount: history.count,
-                    historicalFrameCount: historicalFrameCount,
-                    preparationMilliseconds: prepared.preparationMilliseconds,
-                    media: media,
-                    compaction: compaction,
-                    turnID: turnID,
-                    attemptNumber: attemptNumber
-                ),
-                responseMessage: responseMessage,
-                context: context
-            )
-            activeTrace = trace
 
             var resumeCheckpoint = resumable ? job.loopCheckpoint : nil
             let firstStepDeadlineEnabled = !job.firstStepDeadlineConsumed

@@ -15,6 +15,7 @@ enum TraceStyle {
         case .model: AppTheme.trendAccent
         case .skill: AppTheme.bodyAccent
         case .tool: AppTheme.trainingAccent
+        case .compaction: AppTheme.trendAccent
         case .output: AppTheme.mealAccent
         }
     }
@@ -33,6 +34,7 @@ enum TraceStyle {
         case .model: "brain.head.profile"
         case .skill: "books.vertical.fill"
         case .tool: "wrench.and.screwdriver.fill"
+        case .compaction: "rectangle.compress.vertical"
         case .output: "arrow.turn.down.right"
         }
     }
@@ -54,7 +56,7 @@ enum TraceStyle {
             "Skill: \(span.title)"
         case .tool:
             "工具: \(span.title)"
-        case .output:
+        case .compaction, .output:
             span.title
         }
     }
