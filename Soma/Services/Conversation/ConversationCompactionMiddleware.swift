@@ -116,7 +116,10 @@ enum ConversationCompactionMiddleware {
         var strategy = ConversationCompactionStrategy.deterministic
         for batch in ConversationSummarySource.batches(sources) {
             let input = ConversationSummarySource.input(existing: summary, exchanges: batch)
-            if let small = try? await ai.compactConversation(input, tier: .small), valid(small) {
+            if ai.isTierEnabled(.small),
+               let small = try? await ai.compactConversation(input, tier: .small),
+               valid(small)
+            {
                 summary = small
                 strategy = .smallModel
             } else if let standard = try? await ai.compactConversation(input, tier: .standard), valid(standard) {

@@ -2,8 +2,8 @@ import CryptoKit
 import Foundation
 
 enum ConversationSummarySource {
-    static let maximumSummaryCharacters = 3000
-    static let maximumBatchTokens = 8000
+    static let maximumSummaryCharacters = 6000
+    static let maximumBatchTokens = 40000
 
     static func text(_ exchange: ConversationContextProjection.Exchange) -> String {
         """
@@ -44,8 +44,8 @@ enum ConversationSummarySource {
 
     static func boundedText(_ exchange: ConversationContextProjection.Exchange) -> String {
         let value = text(exchange)
-        guard value.count > 6000 else { return value }
-        return String(value.prefix(4000)) + "\n[原文过长，仅保留首尾；精确信息须按来源回查]\n" + value.suffix(1800)
+        guard value.count > 12000 else { return value }
+        return String(value.prefix(8000)) + "\n[原文过长，仅保留首尾；精确信息须按来源回查]\n" + value.suffix(3600)
     }
 
     static func input(existing: String?, exchanges: [ConversationContextProjection.Exchange]) -> String {
