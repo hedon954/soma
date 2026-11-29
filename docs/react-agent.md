@@ -14,36 +14,42 @@
 
 Soma 的教练对话采用 **OpenAI-compatible 原生流式 Tool Calling**，不要求模型输出自定义决策 JSON；业务数据库（SwiftData）、API Key 与全部业务工具始终留在设备上。
 
-```text
-用户发送文字 / 图片 / 视频
-   │
-   ▼ 1. 原子落盘（主线程）
-CoachMessage + MediaAttachment + TrustedTurnContext + AgentJob + jobQueued Event
-   │
-   ▼ 2. 上下文投影与滚动压缩（Loop 前）
-ConversationContextProjection（100 轮 / 200k tokens + 持久化水位）
-   └─ 有移出窗口的旧轮？→ ConversationCompactionMiddleware（.compaction 事件链）
-   │
-   ▼ 3. 构建版本化模型输入（本机 / 远程共用）
-AgentPromptPrefixDeduplicator（追加式样板去重）→ AgentModelInputEnvelope（v3）
-   │
-   ▼ 4. 流式 ReAct Loop（最多 maxSteps 步，默认 100）
-┌──────────────────────────────────────────────────────────┐
-│  Step N: 流式调用 LLM（messages + 固定 tools Schema）      │
-│     ├─ 文本 delta → 实时 Event → 内存合批后更新 UI         │
-│     ├─ 命中上下文/媒体超限 → AgentReactiveOverflowPolicy   │
-│     │     减半压缩/裁减 + 持久化水位 + 自动重试（最多 4 次） │
-│     └─ 返回 tool_calls → 顺序在设备上执行确定性本地 Tool   │
-│           ├─ 写入类走 AgentMutationReceipt 幂等回执       │
-│           ├─ 追加 role: tool 回执（及 read_session_media） │
-│           ├─ 落 AgentLoopCheckpoint                       │
-│           └─ 若为 ask_user_questions 成功 → 直接结束本轮   │
-└──────────────────────────────────────────────────────────┘
-   │
-   ▼ 5. 终态收口与可审查沉淀
-保存 AgentCanonicalTurn（供后续轮次逐字节复用）+ 终态 Event
-   ├─ 教练页投影：文本卡 / 工具操作卡 / 压缩结果卡 / 受控提问卡
-   └─ 开发者 Trace：AgentTrace + Span 详情（含压缩请求与用量）
+```mermaid
+flowchart TD
+    Input["用户输入（文字 / 图片 / 视频）"]
+    Persist["1. 主线程原子落盘<br/>CoachMessage + MediaAttachment + TrustedTurnContext<br/>+ AgentJob + jobQueued Event"]
+    Project["2. 上下文投影与滚动压缩<br/>ConversationContextProjection（100 轮 / 200k tokens + 水位）"]
+    Compact["ConversationCompactionMiddleware<br/>生成结构化摘要并发出 .compaction 事件"]
+    Envelope["3. 构建版本化模型输入（本机 / 远程共用）<br/>AgentPromptPrefixDeduplicator → AgentModelInputEnvelope v3"]
+
+    Input --> Persist --> Project
+    Project -->|"存在移出窗口的旧轮"| Compact --> Envelope
+    Project -->|"窗口内全部保留"| Envelope
+
+    subgraph loop["4. 流式 ReAct Loop（默认最多 100 步）"]
+        direction TB
+        Step["Step N: 流式调用 LLM<br/>（messages + 固定 tools Schema）"]
+        Delta["文本 delta 实时流转<br/>主线程内存合批更新 UI"]
+        Overflow["ModelRequestLimitClassifier +<br/>AgentReactiveOverflowPolicy<br/>减半压缩 / 裁减并持久化水位（最多 4 次）"]
+        ToolExec["本机顺序执行确定性 Tool<br/>AgentMutationReceipt 幂等去重<br/>追加 role: tool（及 read_session_media）"]
+        Checkpoint["落盘 AgentLoopCheckpoint"]
+        AskCheck{"ask_user_questions<br/>调用成功？"}
+
+        Step -.->|"流式增量"| Delta
+        Step -->|"命中 Token / 媒体超限"| Overflow --> Step
+        Step -->|"返回 tool_calls"| ToolExec --> Checkpoint --> AskCheck
+        AskCheck -->|"否，进入下一步"| Step
+    end
+
+    Finalize["5. 终态收口与可审查沉淀<br/>保存 AgentCanonicalTurn（供后续轮逐字节复用）+ 终态 Event"]
+    CoachUI["教练页投影<br/>文本卡 / 工具操作卡 / 压缩结果卡 / 受控提问卡"]
+    TraceUI["开发者 Trace<br/>AgentTrace + Span 详情（含压缩请求与用量）"]
+
+    Envelope --> Step
+    Step -->|"输出最终自然语言回复"| Finalize
+    AskCheck -->|"是，结束本轮推理"| Finalize
+    Finalize --> CoachUI
+    Finalize --> TraceUI
 ```
 
 ### 1.1 持久 Job 与双执行后端
@@ -53,6 +59,28 @@ AgentPromptPrefixDeduplicator（追加式样板去重）→ AgentModelInputEnvel
   - **Local Direct（默认）**：由设备上的 `SwiftOpenAI 4.5.0` 直连用户配置的 OpenAI-compatible 接口完成流式请求与 SSE 解析；本地运行拥有约 45 秒后台租约，每个 ReAct step 边界落盘检查点，到期前转为 `waitingForForeground`。
   - **Optional Remote Worker**：需用户显式开启；设备将版本化 `AgentModelInputEnvelope` 和短期媒体以匿名设备身份提交至 `Server/` 持久 Worker。服务器不能访问 SwiftData 或 Keychain，遇到工具调用时发出 `tool_request` 并进入 `waitingForDevice`，待设备恢复后在本地校验 Schema、执行工具并幂等回传 `tool_result`。
 - **缺 Key 暂存补偿**：本机标准档未配置 API Key 时，消息照常落盘并进入暂存，首次遇到时打开「LLM 配置」，配置恢复后按发送顺序自动补偿消费。
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant Device as iOS 设备（SwiftData / Keychain / 本地 Tool）
+    participant Server as 可选 Soma Server（持久 Worker）
+    participant LLM as LLM API
+
+    Device->>Server: 幂等提交 AgentJob（AgentModelInputEnvelope + 短期媒体）
+    loop 远程推理步骤（App 挂起时可持续）
+        Server->>LLM: 流式请求（messages + 固定 tools Schema）
+        LLM-->>Server: SSE 文本增量 / tool_calls
+        Server-->>Device: 推送语义 AgentEvent（持久化事件流）
+        opt 模型请求执行业务 Tool
+            Server-->>Device: 追加 tool_request，Job 进入 waitingForDevice
+            Note over Device: 设备恢复前台后校验固定 Schema<br/>在本地 SwiftData 执行工具并记录幂等回执
+            Device->>Server: 幂等回传 tool_result
+        end
+    end
+    Server-->>Device: 终态 Event（completed / failed / cancelled）
+    Note over Device: 设备保存 AgentCanonicalTurn 并完成最终投影
+```
 
 ### 1.2 单轮 ReAct 执行与检查点
 
@@ -70,20 +98,31 @@ AgentPromptPrefixDeduplicator（追加式样板去重）→ AgentModelInputEnvel
 
 长会话的延迟与 API 费用主要由输入前缀的 **KV / Prefix Cache 命中率** 决定。只要请求前缀与前一次调用逐字节一致，供应商即可复用已计算的注意力状态，只按未命中增量计费与推理。Soma 在**同轮多步**与**跨轮追问**两个维度都围绕「前缀严格只增不改」设计。
 
-### 2.1 `messages` 帧结构
+### 2.1 `messages` 帧结构与缓存边界
 
-`AgentModelInputBuilder.build(...)` 构造出本机与远程共用的 `AgentModelInputEnvelope`（Schema v3），消息严格按如下顺序排列：
+`AgentModelInputBuilder.build(...)` 构造出本机与远程共用的 `AgentModelInputEnvelope`（Schema v3），消息按「跨轮稳定前缀 → 同轮只追加区」严格分段：
 
-```text
-[0]   system   : 固定静态系统提示词（无动态参数，见 ADR 0155）
-[1?]  user     : [较早历史摘要：资料，不是当前状态或授权]\n<8 节结构化摘要>（仅当有移出窗口的旧轮时存在）
-[2..k]         : 窗口内已完成的每一轮历史（优先逐字节复用 canonicalTurn，含其历史媒体与原生 tool 往返）
-[k+1] user     : 本轮 coach_user_prompt（经追加式去重后的教练人格 + 可信上下文/业务快照 + Skill + 当前用户输入 + 本轮媒体）
-─────────────────────────────────── 以下在同轮 ReAct 中只追加 ───────────────────────────────────
-[k+2] assistant: 第 1 步文本（可空）+ 原生 tool_calls
-[k+3] tool     : 对应 tool_call_id 的确定性结果（多条顺序追加）
-[k+4?] user    : 若调用了 read_session_media，在同批 tool 结果后追加载入的历史原图帧
-[k+5] assistant: 第 2 步推理或最终回复 ...
+```mermaid
+flowchart TD
+    subgraph cross_turn["跨轮稳定前缀（逐字节不变 → 跨轮命中 Prefix Cache）"]
+        direction TB
+        M0["[0] system<br/>固定静态系统提示词（无动态参数，ADR 0155）"]
+        M1["[1?] user（按需）<br/>较早历史摘要（8 节结构化交接，仅在存在移出旧轮时出现）"]
+        M2["[2..k] 窗口内已完成历史（Turn 1 .. Turn N-1）<br/>逐字节复用不可变 canonicalTurn（含原历史媒体与原生 tool 往返）"]
+        M0 --> M1 --> M2
+    end
+
+    subgraph same_turn["本轮严格只追加区（同轮多步命中 Prefix Cache）"]
+        direction TB
+        CurUser["[k+1] user（本轮 Turn N）<br/>经追加式去重后的教练人格 + 可信上下文/业务快照 + Skill + 用户输入 + 本轮媒体"]
+        Asst1["[k+2] assistant<br/>Step 1 文本（可空）+ 原生 tool_calls"]
+        Tool1["[k+3] tool<br/>对应 tool_call_id 的确定性结果（顺序追加）"]
+        Media1["[k+4?] user（按需）<br/>调用 read_session_media 后追加载入的历史原图帧"]
+        Asst2["[k+5] assistant<br/>Step 2 推理或最终自然语言回复"]
+        CurUser --> Asst1 --> Tool1 --> Media1 --> Asst2
+    end
+
+    M2 --> CurUser
 ```
 
 ### 2.2 同轮（Same-Turn）Prefix Cache 保护
@@ -96,20 +135,36 @@ AgentPromptPrefixDeduplicator（追加式样板去重）→ AgentModelInputEnvel
 
 跨轮命中面临三个天然破坏源：**事后改写旧消息**、**每轮重复大段样板**、**历史图片随本轮是否发图反复开关**。Soma 分别用三项机制消除它们：
 
+```mermaid
+flowchart LR
+    subgraph history["已落盘历史（绝不回写修改）"]
+        direction TB
+        H1["Turn 1..N-1 的 canonicalMessages<br/>原样保留完整人格 / Skill / 业务快照 / 历史媒体"]
+    end
+
+    Scan["AgentPromptPrefixDeduplicator<br/>仅扫描当前进入请求的 canonical 历史<br/>提取最近一次完整人格 / Skill / 业务快照正文<br/>（忽略 observed_at 时间戳）"]
+
+    Check{"本轮 Turn N 对应区块<br/>与前文最近一次完全一致？"}
+
+    Placeholder["仅在 Turn N 输出单行沿用占位<br/>（前文 Turn 1..N-1 零字节改动）"]
+    FullEmit["在 Turn N 重新输出完整区块<br/>（内容变化或旧输出轮已移出窗口时自动触发）"]
+    AlwaysKeep["[TURN] / 权威本地时间 / 场馆位置 / 营养表识别<br/>始终留在快照边界外，每轮完整保留"]
+
+    H1 --> Scan --> Check
+    Check -->|"一致"| Placeholder
+    Check -->|"变更或已退出前缀"| FullEmit
+    Placeholder --> Out["组装 Turn N 的 user 消息"]
+    FullEmit --> Out
+    AlwaysKeep --> Out
+```
+
 1. **不可变 `canonicalTurn` 逐字节复用**
    - 每轮正常结束后，将本轮实际发送的原生消息序列（`user` → `assistant(tool_calls)` → `tool` → 最终 `assistant`）连同 `sourceFingerprint` 持久化为 `AgentCanonicalTurn`。
    - 只要该轮用户输入、助手回复和卡片手动修订未被修改，且附带的 `mediaIDs` 一致，后续所有轮次直接原样拼回 `canonicalMessages`，**绝不回过头编辑已完成轮次的正文**。
    - 若某轮因卡片编辑、媒体裁减或旧数据缺失导致指纹/媒体列表变化，才退回到基于摘要文案重建历史帧。
-
 2. **追加式样板去重（`AgentPromptPrefixDeduplicator`）**
-   - 本机与远程执行共用同一确定性去重器。在组装第 `N` 轮 `coach_user_prompt` 时，仅扫描当前实际以 `canonicalMessages` 进入请求的历史轮次，找出其中**最近一次**完整输出的三个区块：
-     - `## 用户教练人格`
-     - `## 可信本机上下文` 中由 `[执行前本机业务快照 observed_at=...]` 与 `[/本机业务快照]` 界定的业务快照正文（比较时忽略 `observed_at` 时间戳）
-     - `## 本轮 Skill`
-   - 若第 `N` 轮对应区块正文与前文最近一次完全一致，**只在当前第 `N` 轮**替换为单行沿用占位（如「沿用本会话前文已提供的教练人格。」），前文已落盘的 `Turn 1 .. Turn N-1` 一个字节也不改。
-   - 一旦人格修改、切换快捷 Skill、本机业务记录（训练/饮食/体重/计划/健身房）变化，或最早完整输出该区块的历史轮因滚动压缩/裁减退出 canonical 前缀，第 `N` 轮自动重新输出完整区块。
-   - `[TURN <id>]`、权威本地时间（`TrustedTurnContext`）、场馆位置上下文与营养成分表识别结果均位于快照边界之外，保证每轮时点与识别证据永远不被去重误删。
-
+   - 本机与远程执行共用同一确定性去重器，覆盖 `## 用户教练人格`、`[执行前本机业务快照 observed_at=...][/本机业务快照]` 内的业务快照正文，以及 `## 本轮 Skill`。
+   - 常规连续追问的当轮未命中样板大幅缩减，同时保持 `[system, Turn 1 .. Turn N-1]` 前缀 100% 逐字节稳定。
 3. **历史媒体留在原消息，不抖动前缀（[ADR 0156](adr/0156-session-media-stays-in-history.md) / [ADR 0157](adr/0157-context-window-and-prefix-dedup.md)）**
    - 压缩窗口内的历史图片与视频默认持续附着在原 `canonicalTurn` 上，**无论本轮是否自带新附件**，也不再做固定 12 张前置截断，消除「发图 → 追问 → 再发图」引起的前缀缓存抖动。
    - 业务记录的媒体归属由 `AgentToolMediaAttribution` 硬隔离，创建/更新记录时只归属本轮新附件，绝不误把历史旧图挂到新记录上。
@@ -117,6 +172,54 @@ AgentPromptPrefixDeduplicator（追加式样板去重）→ AgentModelInputEnvel
 ---
 
 ## 三、上下文窗口、滚动压缩与超限自愈
+
+```mermaid
+flowchart TD
+    Start["准备本轮请求前<br/>ConversationContextProjection"]
+    Window{"超出 100 轮 / 200k tokens<br/>或命中持久化 forcedEvicted 水位？"}
+    Pass["直接保留全部窗口历史"]
+
+    subgraph compact_flow["Loop 前滚动压缩（ConversationCompactionMiddleware）"]
+        direction TB
+        EmitStart["发出 .compaction Span（.running）<br/>教练页实时显示「正在压缩更早对话…」"]
+        Diff{"已有摘要前缀指纹<br/>完全匹配？"}
+        Extend["增量更新：已有摘要 + 新增移出轮<br/>（单批 ≤ 40k tokens）"]
+        Rebuild["从原文全量重建<br/>（单轮超 12k 字留首 8k + 尾 3.6k）"]
+        Tier{"小模型档已启用？"}
+        Small["尝试 .small 模型<br/>两段式核对 + 8 节中文摘要"]
+        Standard["回退 .standard 标准模型"]
+        Deterministic["兜底本地有界确定性摘要"]
+        Extract["剥离 analysis 草稿，提取 summary 正文<br/>（上限 6,000 字）"]
+        SaveSummary["落盘 ConversationCompactionSummary<br/>发出 .compaction 终态 Span（含入参 / 模型 / 用量）"]
+
+        EmitStart --> Diff
+        Diff -->|"是"| Extend --> Tier
+        Diff -->|"否"| Rebuild --> Tier
+        Tier -->|"是"| Small
+        Tier -->|"否"| Standard
+        Small -->|"失败或校验不通过"| Standard
+        Standard -->|"失败或校验不通过"| Deterministic
+        Small -->|"通过"| Extract
+        Standard -->|"通过"| Extract
+        Deterministic --> SaveSummary
+        Extract --> SaveSummary
+    end
+
+    CallLLM["发起 ReAct 模型请求"]
+    ErrCheck{"供应商返回明确超限错误？<br/>（单轮最多自动重试 4 次）"}
+    MediaPrune["媒体 / 请求体超限（.mediaLimit）<br/>裁减前一半历史媒体像素<br/>写入 prunedMediaTurnIDs 水位<br/>发出 .compaction 媒体裁减卡片"]
+    ContextHalve["上下文 / Token 超限（.contextLength）<br/>将前一半窗口历史写入 forcedEvictedTurnIDs<br/>立即重新执行滚动压缩"]
+    Done["正常进入流式响应与工具循环"]
+
+    Start --> Window
+    Window -->|"否"| Pass --> CallLLM
+    Window -->|"是"| EmitStart
+    SaveSummary --> CallLLM
+    CallLLM --> ErrCheck
+    ErrCheck -->|"否"| Done
+    ErrCheck -->|"是：多媒体超限"| MediaPrune --> CallLLM
+    ErrCheck -->|"是：Token 超限"| ContextHalve --> EmitStart
+```
 
 ### 3.1 默认软窗口与边界规则
 
@@ -207,7 +310,31 @@ AgentPromptPrefixDeduplicator（追加式样板去重）→ AgentModelInputEnvel
 
 ## 五、Trace、Span、Event 投影与诊断日志
 
-每次远程/本地 Attempt 对应一条完整 `AgentTrace`（成功、失败、取消均落盘）；执行中的每次状态跃迁都是一条带递增序号的 `PersistentAgentEvent`。
+每次远程/本地 Attempt 对应一条完整 `AgentTrace`（成功、失败、取消均落盘）；执行中的每次状态跃迁都是一条带递增序号的 `PersistentAgentEvent`，并由主线程确定性 reducer 同时投影到教练页卡片与开发者 Trace：
+
+```mermaid
+flowchart LR
+    Stream["运行时统一事件流<br/>PersistentAgentEvent（有序 sequence）"]
+    Reducer["@MainActor 确定性 Reducer<br/>PersistentAgentEventProjection<br/>（流式文本内存合批落盘）"]
+
+    subgraph chat["教练页投影（CoachMessage.turnItems）"]
+        direction TB
+        C1["文本卡（按 itemID 合并增量）"]
+        C2["工具 / Skill 操作折叠组 + 业务记录卡"]
+        C3["独立压缩结果卡（不并入工具组，直达调用详情）"]
+        C4["受控提问卡 / 错误提示卡"]
+    end
+
+    subgraph trace["开发者 Trace（AgentTrace.spans）"]
+        direction TB
+        T1["model / skill / tool / compaction / output"]
+        T2["完整入参、输出、耗时、provider/model 与 Token 用量<br/>（严禁保存 API Key / Authorization / 媒体 Base64）"]
+    end
+
+    Stream --> Reducer
+    Reducer --> chat
+    Reducer --> trace
+```
 
 ### 5.1 五类 Span 与统一事件流
 
