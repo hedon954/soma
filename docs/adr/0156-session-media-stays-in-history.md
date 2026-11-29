@@ -2,7 +2,8 @@
 
 - 状态：已采纳
 - 日期：2026-11-29
-- 上游依据：[BUG 0080](../bugs/0080-image-context-lost-on-next-turn.md)
+- 版本：0.0.39
+- 上游依据：[BUG 0080](../bugs/0080-image-context-lost-on-next-turn.md)、[PRD 084](../prd/084-coach-context-and-weekday.md)
 - 后续修订：[ADR 0157](0157-context-window-and-prefix-dedup.md)（移除 `hasCurrentMedia` 与固定 12 张前置截断，改为供应商超限后按前半自动压缩）
 - 下游落地：[ReAct 协议](../react-agent.md)
 

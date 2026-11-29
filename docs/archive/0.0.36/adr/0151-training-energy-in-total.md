@@ -4,10 +4,10 @@
 - 日期：2026-11-12
 - 版本：0.0.36
 - 维护者：Soma maintainers
-- 部分替代：[ADR 0000](0000-origin-through-0.0.11.md)（总消耗中的训练计量）
+- 部分替代：[ADR 0000](../../../adr/0000-origin-through-0.0.11.md)（总消耗中的训练计量）
 - 后续替代：暂无
 - 上游依据：[PRD 081](../prd/081-training-energy-in-total.md)
-- 下游落地：[验收](../acceptance.md)、[BUG 0068](../bugs/0068-health-activity-cancels-lifestyle-baseline.md)、[工程契约](../../CLAUDE.md)
+- 下游落地：[验收](../../../acceptance.md)、[BUG 0068](../../../bugs/0068-health-activity-cancels-lifestyle-baseline.md)、[工程契约](../../../../CLAUDE.md)
 
 ## 背景
 
@@ -74,4 +74,4 @@ HealthKit 授权的写入集合为空，Soma 不把训练或活动能量写回 A
 
 - `Soma/Services/Health/DailyEnergyTotal.swift`
 - `Soma/Services/Settings/ProgressEnergyBreakdown.swift`
-- [ADR 0147](../archive/0.0.32/adr/0147-residual-energy-coefficient.md)
+- [ADR 0147](../../0.0.32/adr/0147-residual-energy-coefficient.md)

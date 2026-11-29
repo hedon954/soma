@@ -3,7 +3,7 @@
 - 后续修订：[ADR 0152](adr/0152-coach-progress-reliability.md)（教练回今天、原片视频及部分保存恢复）
 - 后续修订：[PRD 080](archive/0.0.35/prd/080-healthkit-body-mass.md)、[ADR 0149](archive/0.0.33/adr/0149-healthkit-body-mass.md)、[ADR 0150](archive/0.0.35/adr/0150-healthkit-body-daily-records.md)（Apple 健康体重导入、每日一条记录与身体曲线）
 - 后续修订：[PRD 079](archive/0.0.32/prd/079-daily-target-deficit.md)、[ADR 0148](archive/0.0.32/adr/0148-daily-target-deficit.md)（每日目标热量缺口）
-- 后续修订：[PRD 078](archive/0.0.32/prd/078-residual-energy-coefficient.md)、[ADR 0147](archive/0.0.32/adr/0147-residual-energy-coefficient.md)、[PRD 081](prd/081-training-energy-in-total.md)、[ADR 0151](adr/0151-training-energy-in-total.md)（总消耗再加入训练列表消耗）
+- 后续修订：[PRD 078](archive/0.0.32/prd/078-residual-energy-coefficient.md)、[ADR 0147](archive/0.0.32/adr/0147-residual-energy-coefficient.md)、[PRD 081](archive/0.0.36/prd/081-training-energy-in-total.md)、[ADR 0151](archive/0.0.36/adr/0151-training-energy-in-total.md)（总消耗再加入训练列表消耗）
 - 后续修订：[PRD 076](archive/0.0.30/prd/076-adaptive-energy-system.md)、[ADR 0145](archive/0.0.30/adr/0145-adaptive-energy-system.md)（动态消耗、完整性与本地校准）
 - 后续修订：[PRD 072](archive/0.0.27/prd/072-coach-training-schedule-draft.md)、[ADR 0141](archive/0.0.27/adr/0141-coach-training-schedule-draft.md)（教练起草训练计划，确认后才保存）
 - 后续修订：[PRD 074](archive/0.0.27/prd/074-composable-training.md)、[ADR 0143](archive/0.0.27/adr/0143-composable-training.md)（直接动作、组合内容与最近参数推荐）
@@ -247,11 +247,11 @@
 | --- | --- |
 | 确定性上下文包 | `AgentContextPackBuilder` 生成有预算摘要；缺失字段不写、超预算确定性截断（`AgentReliabilityTests` 空态用例）。 |
 | 领域查询 | 训练、饮食、身体与计划分别使用 list/get Tool；上下文已预加载的当日事实不再重复查询，趋势仍由 `AgentUserDataAggregator` 本地确定性聚合后注入。 |
-| 跨轮事实 | 最近最多 30 个完整 Turn 或 30k 历史文本保持原生帧；`ConversationCompactionMiddleware` 将已有摘要与实际移出窗口重写为替代摘要，来源内容指纹变化即重建，小模型、标准模型、有界确定性摘要三级回退；`AgentJobStore.events` 带谓词拉取。 |
+| 跨轮事实 | 最近最多 100 个完整 Turn 或 200,000 历史文本保持原生帧；超出后 `ConversationCompactionMiddleware` 用已有摘要加实际移出的来回重写替代摘要，来源指纹变化即重建。小模型、标准模型和有界确定性摘要三级回退。供应商明确返回上下文或多媒体超限时，前一半历史轮次或历史附件自动减半并记住水位。教练页展示可展开的压缩结果，并可打开该次调用详情。模拟器单测与压缩卡片 UI 回归已通过；真机追问历史照片尚未复验，见 [BUG 0080](bugs/0080-image-context-lost-on-next-turn.md)。 |
 | 规范化幂等 | `AgentToolCallSignature` 归一 trim/同义字段/数值/nil；`set_entries` 保序；失败 receipt 可重试（`AgentReliabilityTests`）。 |
 | 业务级疑似重复 | 同日同动作同组指纹命中返回既有 ID +「疑似重复」，不静默合并（`AgentBusinessKeyDeduper`）。 |
 | 同气泡续跑 | Job 持久化 `lastCompletedStep`/`loopCheckpoint`；有检查点时复用 `responseMessageID` 且不递增 `attemptNumber`；`DataIntegrityRepair` 不把可恢复中断标为 failed。 |
-| 工具曝光与并行 | `AgentToolExposurePolicy`：未选快捷按钮注册当前协议 32 个 Tool；选中按钮使用该按钮 `toolNames` 与协议的交集，恢复时沿用 checkpoint 的 `exposedToolNames`。`parallelToolCalls=true` 且本机顺序执行。 |
+| 工具曝光与并行 | `AgentToolExposurePolicy`：未选快捷按钮注册当前协议全部 Tool；选中按钮使用该按钮 `toolNames` 与协议的交集，恢复时沿用 checkpoint 的 `exposedToolNames`。`parallelToolCalls=true` 且本机顺序执行。 |
 | 延迟辅助 | 流式滚动约 10Hz 非动画节流，后续步骤保留已提供图片。瞬态重试保留完整媒体，视频能力拒绝由用户更换支持完整视频的模型。Trace 可观测首增量、投影与缓存 token。 |
 | 红线不破坏 | LLM 摘要只替换更早对话且有确定性兜底，不静默跨轮合并业务记录；Tool Schema 仍固定；本地/远程共用版本化 Envelope。 |
 
@@ -486,7 +486,7 @@ LLM 配置在模拟器补充验收：在模型输入框手输一个不在 `/mode
 
 ## 日消耗去重训练增量（PRD 061）
 
-按 [PRD 081](prd/081-training-energy-in-total.md)、[ADR 0151](adr/0151-training-energy-in-total.md)：预估总消耗 = 静息 × 残差系数 + 所选日活动能量 + Soma 已记录训练消耗。训练消耗与进展页训练列表的合法估算之和一致，无训练为 0；不按训练时长从基线里扣减，也不猜测与日活动能量去重。记录卡、聊天卡与详情仍显示完整热量。
+按 [PRD 081](archive/0.0.36/prd/081-training-energy-in-total.md)、[ADR 0151](archive/0.0.36/adr/0151-training-energy-in-total.md)：预估总消耗 = 静息 × 残差系数 + 所选日活动能量 + Soma 已记录训练消耗。训练消耗与进展页训练列表的合法估算之和一致，无训练为 0；不按训练时长从基线里扣减，也不猜测与日活动能量去重。记录卡、聊天卡与详情仍显示完整热量。
 
 - [x] 已存校准评审中的历史 `presentedTotal`（`EnergyInputCoding` 关联值字典，而非手写纯 Double）以及当前四项编码均可解码；合成旧格式打开进展日页不得出现「与当前版本不兼容」整页错误。总量仍按训练列表消耗直接加入。
 

@@ -2,7 +2,8 @@
 
 - 状态：已采纳
 - 日期：2026-11-20
-- 版本：未发布
+- 版本：0.0.39
+- 上游依据：[PRD 084](../prd/084-coach-context-and-weekday.md)
 - 修订自：[ADR 0000](0000-origin-through-0.0.11.md)（模型输入前缀与任务快照）
 - 后续修订：[ADR 0157](0157-context-window-and-prefix-dedup.md)（保持 Prefix Cache 的追加式样板去重）
 

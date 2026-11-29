@@ -2,11 +2,12 @@
 
 - 状态：已采纳
 - 日期：2026-11-29
-- 版本：未发布
+- 版本：0.0.39
 - 修订自：
   - [ADR 0000](0000-origin-through-0.0.11.md)（滚动压缩门槛）
   - [ADR 0155](0155-fixed-system-prompts.md)（动态 User 注入与历史前缀）
   - [ADR 0156](0156-session-media-stays-in-history.md)（历史图片保持在原消息上，移除前置截断并引入超限自动压缩）
+- 上游依据：[PRD 084](../prd/084-coach-context-and-weekday.md)
 - 下游落地：
   - [ReAct 协议](../react-agent.md)
   - [数据库结构与 ER 图](../engineering/database-schema.md)
