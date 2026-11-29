@@ -104,6 +104,7 @@ extension AIService {
             historicalImageCount: historicalImageCount,
             historicalVideoCount: historicalVideoCount,
             unattachedSessionMediaSummary: request.unattachedSessionMediaSummary,
+            history: request.history,
             configuration: configuration
         )
         let historyForPrompt = request.history

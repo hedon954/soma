@@ -226,20 +226,21 @@ final class ConversationContextProjectionTests: XCTestCase {
     }
 
     @MainActor
-    func testProjectionKeepsThirtyLatestExchangesAndLatestAssistantAttempt() {
+    func testProjectionKeepsOneHundredLatestExchangesAndLatestAssistantAttempt() {
         let sessionID = UUID()
         let otherSessionID = UUID()
         let baseDate = Date(timeIntervalSince1970: 1_800_000_000)
         var messages: [CoachMessage] = []
+        let totalExchanges = ConversationContextProjection.defaultMaximumExchangeCount + 2
 
-        for index in 1 ... 32 {
+        for index in 1 ... totalExchanges {
             let turnID = UUID()
             let attachments: [MediaAttachmentReference] = switch index {
             case 2:
                 [.init(kind: .image, path: "outside-window.jpg")]
-            case 31:
+            case totalExchanges - 1:
                 [.init(kind: .image, path: "recent.jpg")]
-            case 32:
+            case totalExchanges:
                 [.init(kind: .video, path: "recent.mov")]
             default:
                 []
@@ -261,12 +262,12 @@ final class ConversationContextProjectionTests: XCTestCase {
                 turnID: turnID,
                 attemptNumber: 1
             ))
-            if index == 32 {
+            if index == totalExchanges {
                 messages.append(CoachMessage(
                     date: baseDate.addingTimeInterval(Double(index * 10 + 2)),
                     sessionID: sessionID,
                     isFromCoach: true,
-                    text: "最终回复 32",
+                    text: "最终回复 \(totalExchanges)",
                     agentStatus: .succeeded,
                     turnID: turnID,
                     attemptNumber: 2
@@ -274,7 +275,7 @@ final class ConversationContextProjectionTests: XCTestCase {
             }
         }
         messages.append(CoachMessage(
-            date: baseDate.addingTimeInterval(1000),
+            date: baseDate.addingTimeInterval(Double((totalExchanges + 10) * 10)),
             sessionID: otherSessionID,
             isFromCoach: false,
             text: "其他 Session",
@@ -288,10 +289,10 @@ final class ConversationContextProjectionTests: XCTestCase {
             excludingTurnID: nil
         )
 
-        XCTAssertEqual(projection.exchanges.count, 30)
+        XCTAssertEqual(projection.exchanges.count, ConversationContextProjection.defaultMaximumExchangeCount)
         XCTAssertEqual(projection.exchanges.first?.userText, "用户 3")
-        XCTAssertEqual(projection.exchanges.last?.userText, "用户 32")
-        XCTAssertEqual(projection.exchanges.last?.assistantText, "最终回复 32")
+        XCTAssertEqual(projection.exchanges.last?.userText, "用户 \(totalExchanges)")
+        XCTAssertEqual(projection.exchanges.last?.assistantText, "最终回复 \(totalExchanges)")
         XCTAssertEqual(
             projection.exchanges.flatMap(\.mediaAttachments).map(\.path),
             ["recent.jpg", "recent.mov"]

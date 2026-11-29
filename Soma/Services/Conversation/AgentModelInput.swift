@@ -101,6 +101,19 @@ struct PreparedAgentModelInput: Equatable, @unchecked Sendable {
 }
 
 enum AgentModelInputBuilder {
+    static func historicalMediaIDs(
+        for exchange: AgentConversationExchange,
+        at exchangeIndex: Int
+    ) -> [String] {
+        let scope = exchange.turnID.map { "turn-" + $0.uuidString.lowercased() } ?? "history-\(exchangeIndex)"
+        let imageIDs = exchange.images.indices.map { index in
+            let originalIndex = exchange.referencedImageOrdinal.map { $0 - 1 } ?? index
+            return "\(scope)-image-\(originalIndex)"
+        }
+        let videoIDs = exchange.videos.indices.map { "\(scope)-video-\($0)" }
+        return imageIDs + videoIDs
+    }
+
     static func build(
         systemPrompt: String,
         currentTurnID: UUID? = nil,
@@ -122,17 +135,13 @@ enum AgentModelInputBuilder {
         var media: [AgentModelMediaPayload] = []
 
         for (exchangeIndex, exchange) in history.enumerated() {
-            let scope = exchange.turnID.map { "turn-" + $0.uuidString.lowercased() } ?? "history-\(exchangeIndex)"
-            var mediaIDs = exchange.images.indices.map { index in
-                let originalIndex = exchange.referencedImageOrdinal.map { $0 - 1 } ?? index
-                return "\(scope)-image-\(originalIndex)"
-            }
-            media.append(contentsOf: zip(mediaIDs, exchange.images).map {
+            let mediaIDs = historicalMediaIDs(for: exchange, at: exchangeIndex)
+            let imageIDs = Array(mediaIDs.prefix(exchange.images.count))
+            let videoIDs = Array(mediaIDs.dropFirst(exchange.images.count))
+            media.append(contentsOf: zip(imageIDs, exchange.images).map {
                 .image(id: $0.0, data: $0.1)
             })
-            let videoIDs = exchange.videos.indices.map { "\(scope)-video-\($0)" }
             media.append(contentsOf: zip(videoIDs, exchange.videos).map { .video(id: $0.0, input: $0.1) })
-            mediaIDs += videoIDs
             if let canonical = exchange.canonicalMessages,
                canonical.flatMap(\.mediaIDs) == mediaIDs
             {

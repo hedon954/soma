@@ -123,6 +123,7 @@ extension ConversationProcessingService {
             historicalImageCount: historicalImageCount,
             historicalVideoCount: historicalVideoCount,
             unattachedSessionMediaSummary: unattachedSessionMediaSummary,
+            history: preparedHistory.history,
             configuration: configuration
         )
         var modelInput = try AgentModelInputBuilder.build(

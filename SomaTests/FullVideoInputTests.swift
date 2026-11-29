@@ -194,7 +194,7 @@ final class FullVideoInputTests: XCTestCase {
         let other = CoachMessage(date: date, sessionID: otherSession.id, isFromCoach: false, text: "另一会话的虚构媒体", turnID: UUID())
         other.mediaAttachments = [.init(kind: .image, path: unrelatedPhoto.path)]
         modelContext.insert(other)
-        for offset in 1 ... 31 {
+        for offset in 1 ... (ConversationContextProjection.defaultMaximumExchangeCount + 1) {
             modelContext.insert(CoachMessage(date: date.addingTimeInterval(Double(offset)), sessionID: session.id,
                                              isFromCoach: false, text: "第 \(offset) 轮", turnID: UUID()))
         }

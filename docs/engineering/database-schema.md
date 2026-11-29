@@ -1,5 +1,6 @@
 # 数据库结构与 ER 图
 
+- 后续修订：[ADR 0157](../adr/0157-context-window-and-prefix-dedup.md)（滚动摘要窗口扩大至 100 轮 / 200k tokens）
 - 后续修订：[PRD 080](../archive/0.0.35/prd/080-healthkit-body-mass.md)、[ADR 0149](../archive/0.0.33/adr/0149-healthkit-body-mass.md)、[ADR 0150](../archive/0.0.35/adr/0150-healthkit-body-daily-records.md)（体重健康导入、每日一条记录与最初来源字段）
 - 后续修订：[PRD 075](../archive/0.0.30/prd/075-healthkit-daily-activity.md)、[ADR 0144](../archive/0.0.30/adr/0144-healthkit-daily-activity.md)（日常活动运动记录与统计）
 
@@ -121,7 +122,7 @@ WorkoutEntry.calorieScopeRaw 为新增可空字符串，明确 active / gross / 
 | <!-- schema-model: AgentMutationReceipt | key,turnID,signature,resultData,createdAt,statusRaw --> `AgentMutationReceipt` | `key: String [unique]`、`turnID: UUID`、`signature: String`、`resultData: Data`、`createdAt: Date`、`statusRaw: String` | 本地业务 Tool 写入的幂等回执。 |
 | <!-- schema-model: AgentJob | clientJobKey,id,turnID,sessionID,userMessageID,responseMessageID,dataSpaceRaw,backendRaw,stateRaw,userText,mediaAttachmentsData,contextSnapshotData,createdAt,updatedAt,completedAt,activeAttemptNumber,submissionAttemptCount,nextRetryAt,lastError,remoteJobID,remoteEventCursor,remoteRequestAttempt,leaseOwner,leaseExpiresAt,leaseEpoch,lastEventSequence,chatProjectionCursor,traceProjectionCursor,liveActivityProjectionCursor,notificationProjectionCursor,responseTextSnapshot,lastCompletedStep,loopCheckpointData,loopStartedAt,loopActiveDuration,loopActiveStartedAt,firstStepDeadlineConsumed,executionKindRaw,deterministicPayloadData,turnSentAt,effectiveBusinessDate,businessTimeZoneIdentifier,defaultOccurredAt,selectedSkillID,selectedShortcutID --> `AgentJob` | durable ReAct Job 字段，以及冻结的 `turnSentAt`、`effectiveBusinessDate`、时区、`defaultOccurredAt`、`selectedSkillID` 与 `selectedShortcutID` | `responseMessageID` 在入队事务中绑定唯一响应；排队、恢复、失败和人工重试原位更新。跨午夜重试复用原始 Turn 默认发生时间；快捷按钮决定本 Turn 的工具曝光。 |
 | <!-- schema-model: PersistentAgentEvent | eventKey,id,jobID,turnID,sequence,attemptNumber,kindRaw,payloadData,createdAt --> `PersistentAgentEvent` | `eventKey: String [unique]`、`id: UUID`、`jobID: UUID`、`turnID: UUID`、`sequence: Int`、`attemptNumber: Int`、`kindRaw: String`、`payloadData: Data`、`createdAt: Date` | Job 的语义事件日志；`jobID + sequence` 形成消费顺序，`eventKey` 负责幂等。 |
-| <!-- schema-model: ConversationCompactionSummary | sessionKey,id,sessionID,summary,coveredTurnIDsData,strategyRaw,updatedAt --> `ConversationCompactionSummary` | `sessionKey: String [unique]`、摘要、版本化覆盖 Turn / 内容指纹和策略 | Loop 前滚动替代超出最近 30 个完整来回或 30k 历史文本的内容；原生帧仍在 Job 上下文编码字段中。 |
+| <!-- schema-model: ConversationCompactionSummary | sessionKey,id,sessionID,summary,coveredTurnIDsData,strategyRaw,updatedAt --> `ConversationCompactionSummary` | `sessionKey: String [unique]`、摘要、版本化覆盖 Turn / 内容指纹和策略 | Loop 前滚动替代超出最近 100 个完整来回或 200k 历史文本的内容；原生帧仍在 Job 上下文编码字段中。 |
 | <!-- schema-model: DataMigrationMarker | key,schemaVersion,completedAt --> `DataMigrationMarker` | `key: String [unique]`、`schemaVersion: Int`、`completedAt: Date` | 每个数据空间独立的启动迁移完成证明。 |
 | <!-- schema-model: BusinessIDSequence | namespace,nextValue,updatedAt --> `BusinessIDSequence` | `namespace: String [unique]`、`nextValue: Int64`、`updatedAt: Date` | 每实体、每数据空间独立分配 Int64 业务 ID。 |
 

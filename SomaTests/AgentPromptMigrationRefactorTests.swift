@@ -370,14 +370,15 @@ final class AgentPromptMigrationRefactorTests: XCTestCase {
     }
 
     @MainActor
-    func testRollingCompactionKeepsNewestThirtyPairsAndReplacesOlderSummary() async throws {
+    func testRollingCompactionKeepsNewestOneHundredPairsAndReplacesOlderSummary() async throws {
         let (context, container, defaults, suiteName) = try makeContext()
         defer { defaults.removePersistentDomain(forName: suiteName) }
         defer { withExtendedLifetime(container) {} }
         let session = ConversationSession()
         context.insert(session)
+        let firstBatchCount = ConversationContextProjection.defaultMaximumExchangeCount + 1
         var turnIDs: [UUID] = []
-        for index in 1 ... 31 {
+        for index in 1 ... firstBatchCount {
             let turnID = UUID()
             turnIDs.append(turnID)
             context.insert(CoachMessage(
@@ -410,19 +411,20 @@ final class AgentPromptMigrationRefactorTests: XCTestCase {
         XCTAssertTrue(first.summary?.contains(turnIDs[0].uuidString.lowercased()) == true)
         XCTAssertFalse(first.summary?.contains(turnIDs[1].uuidString.lowercased()) == true)
 
+        let nextIndex = firstBatchCount + 1
         let nextTurnID = UUID()
         context.insert(CoachMessage(
-            date: Date(timeIntervalSince1970: 64),
+            date: Date(timeIntervalSince1970: Double(nextIndex * 2)),
             sessionID: session.id,
             isFromCoach: false,
-            text: "用户事实 32",
+            text: "用户事实 \(nextIndex)",
             turnID: nextTurnID
         ))
         context.insert(CoachMessage(
-            date: Date(timeIntervalSince1970: 65),
+            date: Date(timeIntervalSince1970: Double(nextIndex * 2 + 1)),
             sessionID: session.id,
             isFromCoach: true,
-            text: "教练回复 32",
+            text: "教练回复 \(nextIndex)",
             agentStatus: .succeeded,
             turnID: nextTurnID
         ))

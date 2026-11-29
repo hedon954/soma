@@ -11,6 +11,7 @@ Soma 使用 [Semantic Versioning](https://semver.org/)。这里只记录可发�
 
 ### Changed
 
+- 教练对话滚动压缩窗口扩大到最近 100 个完整来回与 200,000 估算历史 tokens，同时在保持历史前缀不变以利用 Prefix Cache 的前提下，对未变更的教练人格、Skill 目录与本机业务快照采用追加式去重，降低多轮对话 token 消耗。
 - 教练消息时间和记录日期旁显示对应的中文星期，例如 11月28日（周六）。
 
 ### Fixed

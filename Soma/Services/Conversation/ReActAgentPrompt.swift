@@ -14,6 +14,7 @@ enum ReActAgentPrompt {
         historicalImageCount: Int = 0,
         historicalVideoCount: Int = 0,
         unattachedSessionMediaSummary: String? = nil,
+        history: [AgentConversationExchange] = [],
         configuration: AgentPromptConfiguration
     ) -> String {
         if configuration.scene == .performanceReview {
@@ -61,10 +62,18 @@ enum ReActAgentPrompt {
         }
         let media = mediaLines.joined(separator: "\n")
         let normalizedContext = context.trimmingCharacters(in: .whitespacesAndNewlines)
+        let rawPersona = configuration.coachPersona ?? "沿用本次任务已冻结的偏好。"
+        let rawContext = normalizedContext.isEmpty ? "无本机上下文。" : normalizedContext
+        let deduped = AgentPromptPrefixDeduplicator.deduplicate(
+            persona: rawPersona,
+            context: rawContext,
+            skills: skills,
+            against: history
+        )
         return SomaPrompt.text("coach_user_prompt", [
-            "persona": configuration.coachPersona ?? "沿用本次任务已冻结的偏好。",
-            "context": normalizedContext.isEmpty ? "无本机上下文。" : normalizedContext,
-            "skills": skills,
+            "persona": deduped.persona,
+            "context": deduped.context,
+            "skills": deduped.skills,
             "text": text.isEmpty ? "无文字。" : text,
             "media": media
         ])

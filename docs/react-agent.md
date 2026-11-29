@@ -1,5 +1,6 @@
 # ReAct Agent
 
+- 后续修订：[ADR 0157](adr/0157-context-window-and-prefix-dedup.md)（100 轮 / 200k 上下文窗口与 Prefix Cache 追加式去重）
 - 后续修订：[ADR 0156](adr/0156-session-media-stays-in-history.md)（压缩窗口内的历史图片和视频留在原消息上）
 - 后续修订：[ADR 0152](adr/0152-coach-progress-reliability.md)（完整视频门槛与本机部分保存恢复）
 - 后续修订：[ADR 0141](archive/0.0.27/adr/0141-coach-training-schedule-draft.md)（`propose_training_schedule` 只返回草稿，不写计划）
@@ -188,8 +189,8 @@ Attempt。成功 mutation 由规范化签名的 `AgentMutationReceipt`（pending
 
 每轮请求只暴露 Loop 开始时确定的 Tool 集，整轮固定。未选 Skill 时是当前协议全部工具；选中快捷 Skill 时只注册该 Skill 绑定的子集。
 供应商侧允许并行 `tool_calls`，本机仍顺序执行。`AgentContextPackBuilder` 提供确定性上下文包；
-历史保留最近最多 30 个完整 Turn，或最多约 30,000 个历史文本 tokens。任一门槛超过时，Loop
-前以“已有摘要 + 实际移出窗口的完整 Turn”重写替代摘要；最新单轮不切半。小模型优先、标准模型
+历史保留最近最多 100 个完整 Turn，或最多约 200,000 个历史文本 tokens（[ADR 0157](adr/0157-context-window-and-prefix-dedup.md)）。任一门槛超过时，Loop
+前以“已有摘要 + 实际移出窗口的完整 Turn”重写替代摘要；最新单轮不切半。为兼顾长窗口与供应商 Prefix Cache 命中率，已完成轮次的 `canonicalTurn` 逐字节保留不改写；本轮仅在人格、Skill 目录或本机业务快照较前文有效 canonical 历史有变化（或原输出轮退出 canonical 前缀）时才重新完整注入，其余轮次只发简短沿用占位。小模型优先、标准模型
 回退、有界确定性摘要兜底；Loop 内不再次压缩，压缩会形成可展开 Chat 事件卡。历史 Turn 保留其
 发送时间、原生 `assistant.tool_calls` 与匹配的 `role: tool` 回执；这些帧只在其来源未被修订且本轮重新附上同一组媒体时复用。
 当前消息自带附件时不回放旧画面，避免把历史图片写入新记录。没有新附件时，仍留在压缩窗口里的历史图片和视频按原消息继续附带，直到画面额度；额度外和已经压入摘要的附件只保留 turn 与图片序号。明确指向某一序号时只重读那一张，原件缺失才让本轮失败。

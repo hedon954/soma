@@ -1,8 +1,8 @@
 import Foundation
 
 struct ConversationContextProjection {
-    static let defaultMaximumExchangeCount = 30
-    static let defaultMaximumEstimatedTokens = 30000
+    static let defaultMaximumExchangeCount = 100
+    static let defaultMaximumEstimatedTokens = 200_000
 
     struct Exchange {
         var turnID: UUID
