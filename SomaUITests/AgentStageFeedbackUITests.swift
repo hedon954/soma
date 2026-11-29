@@ -66,12 +66,68 @@ final class AgentStageFeedbackUITests: XCTestCase {
         keepScreenshot(of: completed, named: "agent-reasoning-completed-expanded")
     }
 
-    private func launch(stage: String) -> XCUIApplication {
+    func testCompactionCardsRenderRunningCollapsedAndExpandedInBothThemes() throws {
+        let outputDir = URL(fileURLWithPath: "/tmp/soma-compaction-qa", isDirectory: true)
+        try FileManager.default.createDirectory(at: outputDir, withIntermediateDirectories: true)
+
+        for appearance in ["light", "dark"] {
+            let running = launch(stage: "compaction-running", appearance: appearance)
+            XCTAssertTrue(
+                running.descendants(matching: .any)["agent-compaction-running"]
+                    .waitForExistence(timeout: 15)
+            )
+            XCTAssertTrue(running.staticTexts["正在压缩更早对话…"].exists)
+            try saveScreenshot(of: running, to: outputDir.appendingPathComponent("compaction-running-\(appearance).png"))
+            running.terminate()
+
+            let completed = launch(stage: "compaction-completed", appearance: appearance)
+            XCTAssertTrue(
+                completed.descendants(matching: .any)["agent-compaction-succeeded"]
+                    .waitForExistence(timeout: 15)
+            )
+            XCTAssertFalse(completed.descendants(matching: .any)["agent-compaction-summary-body"].exists)
+            try saveScreenshot(of: completed, to: outputDir.appendingPathComponent("compaction-collapsed-\(appearance).png"))
+
+            let expandButton = completed.buttons.matching(
+                NSPredicate(format: "label BEGINSWITH %@", "已压缩更早对话")
+            ).firstMatch
+            XCTAssertTrue(expandButton.waitForExistence(timeout: 5))
+            XCTAssertEqual(expandButton.value as? String, "已收起")
+            expandButton.tap()
+
+            XCTAssertTrue(
+                completed.staticTexts["当前压缩摘要"]
+                    .waitForExistence(timeout: 5)
+            )
+            XCTAssertEqual(expandButton.value as? String, "已展开")
+            try saveScreenshot(of: completed, to: outputDir.appendingPathComponent("compaction-expanded-\(appearance).png"))
+            completed.terminate()
+        }
+
+        let mediaPrune = launch(stage: "compaction-media-prune", appearance: "light")
+        XCTAssertTrue(
+            mediaPrune.descendants(matching: .any)["agent-compaction-succeeded"]
+                .waitForExistence(timeout: 15)
+        )
+        let mediaExpandButton = mediaPrune.buttons.matching(
+            NSPredicate(format: "label BEGINSWITH %@", "已裁减更早历史媒体")
+        ).firstMatch
+        XCTAssertTrue(mediaExpandButton.waitForExistence(timeout: 5))
+        mediaExpandButton.tap()
+        XCTAssertTrue(
+            mediaPrune.staticTexts["裁减说明"]
+                .waitForExistence(timeout: 5)
+        )
+        try saveScreenshot(of: mediaPrune, to: outputDir.appendingPathComponent("compaction-media-prune-light.png"))
+        mediaPrune.terminate()
+    }
+
+    private func launch(stage: String, appearance: String = "dark") -> XCUIApplication {
         let app = XCUIApplication()
         app.launchEnvironment["SOMA_UI_TEST_PROCESS"] = "1"
         app.launchEnvironment["SOMA_UI_PERFORMANCE_FIXTURE"] = "agent-stages"
         app.launchEnvironment["SOMA_UI_AGENT_STAGE"] = stage
-        app.launchEnvironment["SOMA_UI_TEST_APPEARANCE"] = "dark"
+        app.launchEnvironment["SOMA_UI_TEST_APPEARANCE"] = appearance
         app.launch()
         XCTAssertTrue(app.wait(for: .runningForeground, timeout: 15))
         return app
@@ -80,6 +136,15 @@ final class AgentStageFeedbackUITests: XCTestCase {
     private func keepScreenshot(of app: XCUIApplication, named name: String) {
         let attachment = XCTAttachment(screenshot: app.screenshot())
         attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+
+    private func saveScreenshot(of app: XCUIApplication, to url: URL) throws {
+        let screenshot = app.screenshot()
+        try screenshot.pngRepresentation.write(to: url)
+        let attachment = XCTAttachment(screenshot: screenshot)
+        attachment.name = url.deletingPathExtension().lastPathComponent
         attachment.lifetime = .keepAlways
         add(attachment)
     }

@@ -158,12 +158,15 @@ struct AgentCompactionCardView: View {
             }
 
             if let summaryMarkdown = model.summaryMarkdown {
-                VStack(alignment: .leading, spacing: 6) {
+                VStack(alignment: .leading, spacing: 8) {
                     Text(model.mode == .mediaPrune ? "裁减说明" : "当前压缩摘要")
                         .font(.caption.weight(.medium))
                         .foregroundStyle(secondaryInk)
 
-                    CoachResponseView(summaryMarkdown)
+                    CompactionSummaryMarkdownView(
+                        markdown: summaryMarkdown,
+                        secondaryInk: secondaryInk
+                    )
                 }
                 .padding(12)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -175,6 +178,7 @@ struct AgentCompactionCardView: View {
                     RoundedRectangle(cornerRadius: 10, style: .continuous)
                         .stroke(AppTheme.separator.opacity(0.6), lineWidth: 0.5)
                 }
+                .accessibilityElement(children: .contain)
                 .accessibilityIdentifier("agent-compaction-summary-body")
             }
 
@@ -183,6 +187,83 @@ struct AgentCompactionCardView: View {
                 .foregroundStyle(secondaryInk)
                 .fixedSize(horizontal: false, vertical: true)
         }
+    }
+}
+
+/// 卡片内紧凑版受控 Markdown 排版：复用 `CoachResponseDocument.parse`，
+/// 使用原生 `Divider()` 和更紧凑的字号，避免窄卡宽度下折行分隔线断行并提升同屏可读性。
+private struct CompactionSummaryMarkdownView: View {
+    let markdown: String
+    let secondaryInk: Color
+
+    private var document: CoachResponseDocument {
+        CoachResponseDocument.parse(markdown)
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            ForEach(Array(document.blocks.enumerated()), id: \.offset) { index, block in
+                switch block {
+                case let .heading(_, text):
+                    if index > 0 {
+                        Divider()
+                            .padding(.vertical, 2)
+                    }
+                    Text(text)
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(AppTheme.accent)
+                        .fixedSize(horizontal: false, vertical: true)
+                case let .paragraph(text):
+                    Text(inlineAttributed(text))
+                        .font(.footnote)
+                        .foregroundStyle(AppTheme.accent)
+                        .lineSpacing(2)
+                        .fixedSize(horizontal: false, vertical: true)
+                case let .unorderedList(items):
+                    VStack(alignment: .leading, spacing: 4) {
+                        ForEach(Array(items.enumerated()), id: \.offset) { _, item in
+                            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                                Text("•")
+                                    .font(.footnote)
+                                    .foregroundStyle(secondaryInk)
+                                Text(inlineAttributed(item))
+                                    .font(.footnote)
+                                    .foregroundStyle(AppTheme.accent)
+                                    .lineSpacing(2)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                        }
+                    }
+                case let .orderedList(items):
+                    VStack(alignment: .leading, spacing: 4) {
+                        ForEach(Array(items.enumerated()), id: \.offset) { itemIndex, item in
+                            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                                Text("\(itemIndex + 1).")
+                                    .font(.footnote.monospacedDigit())
+                                    .foregroundStyle(secondaryInk)
+                                Text(inlineAttributed(item))
+                                    .font(.footnote)
+                                    .foregroundStyle(AppTheme.accent)
+                                    .lineSpacing(2)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                        }
+                    }
+                case .divider:
+                    Divider()
+                        .padding(.vertical, 2)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .textSelection(.enabled)
+    }
+
+    private func inlineAttributed(_ content: String) -> AttributedString {
+        (try? AttributedString(
+            markdown: content,
+            options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace)
+        )) ?? AttributedString(content)
     }
 }
 

@@ -191,11 +191,7 @@ extension ConversationProcessingService {
         )
         if let mediaPruneOperationID {
             let endedAt = Date.now
-            let note = """
-            本次请求携带的历史图片或视频超出模型上限，已将前 \(prunedTurnCount) 轮历史媒体移出当前请求并自动重试（当前保留 \(historicalFrameCount) 张历史图片）。
-
-            原始图片与视频仍完整保存在本机，后续如提及对应画面或需要核对细节，教练会自动按需调用工具重看。
-            """
+            let note = "本次请求携带的历史图片或视频超出模型上限，已将前 \(prunedTurnCount) 轮历史媒体移出当前请求并自动重试（当前保留 \(historicalFrameCount) 张历史图片）。"
             emitCompactionEvent(.span(AgentTraceSpan(
                 kind: .compaction,
                 title: "已裁减更早历史媒体",

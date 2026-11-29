@@ -375,7 +375,8 @@ enum PerformanceTestFixture {
 
     private static var agentStageStatus: AgentTraceStatus {
         switch requestedAgentStage {
-        case "completed", "reasoning-completed", "questions", "questions-long": .succeeded
+        case "completed", "reasoning-completed", "questions", "questions-long",
+             "compaction-completed", "compaction-media-prune": .succeeded
         case "failed": .failed
         default: .running
         }
@@ -442,6 +443,112 @@ enum PerformanceTestFixture {
                 startedAt: startedAt,
                 endedAt: completed ? startedAt.addingTimeInterval(1) : nil
             )]
+        case "compaction-running":
+            return [AgentTurnItem(
+                kind: .compaction,
+                status: .running,
+                operationID: "fixture-compaction-running",
+                phase: .running,
+                title: "正在压缩更早对话…",
+                startedAt: startedAt,
+                metadata: AgentCompactionMetadata(
+                    trigger: .contextOverflow,
+                    mode: .summary,
+                    coveredTurnCount: 18,
+                    newlyCompactedCount: 6,
+                    remainingHistoryCount: 12
+                ).jsonString
+            )]
+        case "compaction-completed":
+            let summary = """
+            ## 1. 用户目标与近期诉求
+            - 当前目标是稳步减脂并维持上肢力量，每日目标缺口约 400 kcal。（2026-08-01，turn_id: 11111111-1111-1111-1111-111111111111）
+
+            ## 2. 身体、伤病与长期限制
+            - 用户陈述：右肩过顶外展轻微不适，避免颈后推举类动作。
+
+            ## 3. 用户纠错与偏好修订
+            - 用户纠正午餐米饭份量，原话：「米饭只吃了一半，别按整碗算」。（2026-08-02，turn_id: 22222222-2222-2222-2222-222222222222）
+
+            ## 4. 已确认的业务记录与引用
+            - 工具已写入（饮食）：2026-08-02 午餐鸡胸肉沙拉 + 半碗米饭，520 kcal（record_id: 102）。
+
+            ## 5. 未附带像素的历史媒体线索
+            - 2026-08-02（turn_id: 22222222-2222-2222-2222-222222222222）：2 张图片（第 1 张餐盘，第 2 张饮料营养成分表）；需要复核配料时可用 `read_session_media` 重读。
+
+            ## 6. 关键讨论结论与已采纳建议
+            - 推类动作改用哑铃上斜卧推并观察肩部感受（尚未落库）。
+
+            ## 7. 未解决与待跟进事项
+            - 下次推类训练后跟进右肩反馈。
+
+            ## 8. 当前对话落点
+            - 正在核算 2026-08-02 晚餐剩余可摄入热量与蛋白质安排。
+            """
+            return [
+                AgentTurnItem(
+                    sequence: 1,
+                    kind: .compaction,
+                    status: .succeeded,
+                    operationID: "fixture-compaction-done",
+                    phase: .completed,
+                    title: "已压缩更早对话",
+                    startedAt: startedAt,
+                    endedAt: startedAt.addingTimeInterval(2.4),
+                    output: summary,
+                    metadata: AgentCompactionMetadata(
+                        trigger: .contextOverflow,
+                        mode: .summary,
+                        strategy: .standardModel,
+                        coveredTurnCount: 18,
+                        newlyCompactedCount: 6,
+                        remainingHistoryCount: 12,
+                        summaryCharacters: summary.count,
+                        durationMilliseconds: 2400
+                    ).jsonString
+                ),
+                AgentTurnItem(
+                    sequence: 2,
+                    kind: .text,
+                    status: .succeeded,
+                    phase: .completed,
+                    text: "已结合压缩后的上下文核对完今日记录：晚餐建议优先补充约 35g 优质蛋白（如清蒸鱼或鸡胸肉），主食控制在半碗左右，即可稳步留在目标缺口内。",
+                    startedAt: startedAt.addingTimeInterval(2.5),
+                    endedAt: startedAt.addingTimeInterval(4.0)
+                )
+            ]
+        case "compaction-media-prune":
+            let note = "本次请求携带的历史图片或视频超出模型上限，已将前 4 轮历史媒体移出当前请求并自动重试（当前保留 3 张历史图片）。"
+            return [
+                AgentTurnItem(
+                    sequence: 1,
+                    kind: .compaction,
+                    status: .succeeded,
+                    operationID: "fixture-compaction-media",
+                    phase: .completed,
+                    title: "已裁减更早历史媒体",
+                    startedAt: startedAt,
+                    endedAt: startedAt.addingTimeInterval(0.3),
+                    output: note,
+                    metadata: AgentCompactionMetadata(
+                        trigger: .mediaOverflow,
+                        mode: .mediaPrune,
+                        prunedMediaTurnCount: 4,
+                        remainingHistoryCount: 12,
+                        remainingHistoricalFrames: 3,
+                        durationMilliseconds: 310
+                    ).jsonString
+                ),
+                AgentTurnItem(
+                    sequence: 2,
+                    kind: .text,
+                    status: .succeeded,
+                    phase: .completed,
+                    text: "已为你汇总本餐照片估算，如需再核对前面发过的旧小票图片，直接告诉我即可重新查看。",
+                    startedAt: startedAt.addingTimeInterval(0.4),
+                    endedAt: startedAt.addingTimeInterval(1.6)
+                )
+            ]
         default:
             return [AgentTurnItem(
                 kind: .activity,
