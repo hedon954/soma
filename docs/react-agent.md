@@ -1,233 +1,242 @@
-# ReAct Agent
+# Soma ReAct Agent 运行时与上下文管理
 
-- 后续修订：[ADR 0157](adr/0157-context-window-and-prefix-dedup.md)（100 轮 / 200k 上下文窗口与 Prefix Cache 追加式去重）
-- 后续修订：[ADR 0156](adr/0156-session-media-stays-in-history.md)（压缩窗口内的历史图片和视频留在原消息上）
-- 后续修订：[ADR 0152](adr/0152-coach-progress-reliability.md)（完整视频门槛与本机部分保存恢复）
-- 后续修订：[ADR 0141](archive/0.0.27/adr/0141-coach-training-schedule-draft.md)（`propose_training_schedule` 只返回草稿，不写计划）
-- 后续修订：[ADR 0000](adr/0000-origin-through-0.0.11.md)（受控提问与确定性按钮承接）
+- 后续修订：[ADR 0157](adr/0157-context-window-and-prefix-dedup.md)（100 轮 / 200k 上下文窗口、追加式 Prefix Cache 去重与超限自动减半恢复）
+- 后续修订：[ADR 0156](adr/0156-session-media-stays-in-history.md)（压缩窗口内的历史图片和视频留在原消息上，配合 `read_session_media` 按需重读）
+- 后续修订：[ADR 0152](adr/0152-coach-progress-reliability.md)（完整视频门槛与本机部分保存检查点恢复）
+- 后续修订：[ADR 0000](adr/0000-origin-through-0.0.11.md)（完整视频输入、受控提问与确定性按钮承接）
+- 关联协议：[Agent Job 与远程执行协议](engineering/agent-job-protocol.md) · [Agent Tool 目录](engineering/agent-tool-catalog.md) · [LLM 提示词来源](engineering/prompt-source-catalog.md) · [训练领域模型与运行时协议](engineering/training-domain-model.md)
 
-- 后续修订：[ADR 0131](archive/0.0.23/adr/0131-explicit-video-rejection-frame-fallback.md)（明确视频拒绝后单次画面回退）
+本文只描述当前生效的 ReAct 运行时、Prefix Cache 保持机制、上下文滚动压缩与超限自愈、固定本地 Tool 协议以及可观测事件投影。
 
-- 后续修订：[ADR 0000](adr/0000-origin-through-0.0.11.md)（完整视频输入，禁止关键帧降级）
+---
 
-本文描述当前持久 Job、本地 ReAct 与可选远程 Backend 运行时。产品范围
-见 [PRD 003](archive/0.0.1/prd/003-streaming-react-agent.md)、
-[PRD 011](archive/0.0.1/prd/011-durable-agent-jobs-remote-continuity.md) 和
-[PRD 022](archive/0.0.3/prd/022-react-reliability-and-context-awareness.md) 和
-[PRD 025](archive/0.0.4/prd/025-trusted-context-direct-video-and-reviewable-meals.md)、
-[PRD 030](archive/0.0.6/prd/030-agent-prompt-skill-context-and-tool-v3.md)，详细协议见
-[Agent Job 与远程执行协议](engineering/agent-job-protocol.md)。
+## 一、整体架构与基本 ReAct 机制
 
-## 当前运行时
+Soma 的教练对话采用 **OpenAI-compatible 原生流式 Tool Calling**，不要求模型输出自定义决策 JSON；业务数据库（SwiftData）、API Key 与全部业务工具始终留在设备上。
 
-Soma 的聊天采用 OpenAI-compatible 原生 Tool Calling。本地 Backend 的网络与 SSE 解析由
-`SwiftOpenAI 4.5.0` 提供；可选远程 Backend 由 `Server/` 的持久 Worker 编排。两种模式的
-业务 Tool 都在设备执行，结果进入同一 Turn、Job、Event 与 Trace 投影。
+```text
+用户发送文字 / 图片 / 视频
+   │
+   ▼ 1. 原子落盘（主线程）
+CoachMessage + MediaAttachment + TrustedTurnContext + AgentJob + jobQueued Event
+   │
+   ▼ 2. 上下文投影与滚动压缩（Loop 前）
+ConversationContextProjection（100 轮 / 200k tokens + 持久化水位）
+   └─ 有移出窗口的旧轮？→ ConversationCompactionMiddleware（.compaction 事件链）
+   │
+   ▼ 3. 构建版本化模型输入（本机 / 远程共用）
+AgentPromptPrefixDeduplicator（追加式样板去重）→ AgentModelInputEnvelope（v3）
+   │
+   ▼ 4. 流式 ReAct Loop（最多 maxSteps 步，默认 100）
+┌──────────────────────────────────────────────────────────┐
+│  Step N: 流式调用 LLM（messages + 固定 tools Schema）      │
+│     ├─ 文本 delta → 实时 Event → 内存合批后更新 UI         │
+│     ├─ 命中上下文/媒体超限 → AgentReactiveOverflowPolicy   │
+│     │     减半压缩/裁减 + 持久化水位 + 自动重试（最多 4 次） │
+│     └─ 返回 tool_calls → 顺序在设备上执行确定性本地 Tool   │
+│           ├─ 写入类走 AgentMutationReceipt 幂等回执       │
+│           ├─ 追加 role: tool 回执（及 read_session_media） │
+│           ├─ 落 AgentLoopCheckpoint                       │
+│           └─ 若为 ask_user_questions 成功 → 直接结束本轮   │
+└──────────────────────────────────────────────────────────┘
+   │
+   ▼ 5. 终态收口与可审查沉淀
+保存 AgentCanonicalTurn（供后续轮次逐字节复用）+ 终态 Event
+   ├─ 教练页投影：文本卡 / 工具操作卡 / 压缩结果卡 / 受控提问卡
+   └─ 开发者 Trace：AgentTrace + Span 详情（含压缩请求与用量）
+```
 
-## 运行方式
+### 1.1 持久 Job 与双执行后端
 
-每次用户发送消息、图片或视频后，Agent 最多执行可配置步数的循环（默认 100，高级设置可改）：
+- **先落盘后执行**：用户发送消息后，先原子写入用户 Turn、媒体引用、上下文快照、`AgentJob`、预绑定回复消息和 `jobQueued` Event。模型尚未返回任何 token 时，聊天气泡与排队状态已持久化可见。
+- **双后端统一边界（`AgentExecutionBackend`）**：
+  - **Local Direct（默认）**：由设备上的 `SwiftOpenAI 4.5.0` 直连用户配置的 OpenAI-compatible 接口完成流式请求与 SSE 解析；本地运行拥有约 45 秒后台租约，每个 ReAct step 边界落盘检查点，到期前转为 `waitingForForeground`。
+  - **Optional Remote Worker**：需用户显式开启；设备将版本化 `AgentModelInputEnvelope` 和短期媒体以匿名设备身份提交至 `Server/` 持久 Worker。服务器不能访问 SwiftData 或 Keychain，遇到工具调用时发出 `tool_request` 并进入 `waitingForDevice`，待设备恢复后在本地校验 Schema、执行工具并幂等回传 `tool_result`。
+- **缺 Key 暂存补偿**：本机标准档未配置 API Key 时，消息照常落盘并进入暂存，首次遇到时打开「LLM 配置」，配置恢复后按发送顺序自动补偿消费。
 
-1. App 把系统提示词、用户输入和媒体作为 `messages` 发送，并通过 API 的 `tools` 字段注册固定 JSON Schema。
-2. 模型可以先输出自然语言，也可以返回一个或多个 `tool_calls`；不要求模型输出自定义决策 JSON。
-3. App 在本机执行工具，把确定性结果以 `role: tool` 和对应 `tool_call_id` 写回消息历史。
-4. 模型继续说话或调用工具，直到产生不含工具调用的最终回复。
+### 1.2 单轮 ReAct 执行与检查点
 
-每轮模型调用都使用流式接口。文本增量和 Span 生命周期会立刻作为 Event 发送给 UI；模型返回的 `reasoning_content` 当前不展示、不持久化，也不参与工具执行。
+- **循环上限与超时档位**：单轮最多执行 `maxSteps` 步（默认 `100`，高级设置可改）。每步按文字、图片、视频三种媒体档位分别施加首字时间（TTFT）、流空闲与循环总时限；仅首个非空文本或 `tool_calls` delta 计作响应，HTTP headers、heartbeat 与 `reasoning_content` 不计入响应。
+- **思考链隔离**：模型返回的 `reasoning_content` 当前不展示、不持久化，也不参与工具执行。
+- **瞬态重试与视频门槛**：步骤内瞬态网络/服务端错误按 `1s / 2s / 4s` 退避重试 3 次，保持当前媒体模式不变。完整视频只在模型能力确认支持时发送；能力不支持或被供应商明确拒绝且尚无输出时，保留原媒体并引导切换模型，不做静默关键帧降级。
+- **确定性检查点恢复**：
+  - 每次模型步或工具批边界保存 `AgentLoopCheckpoint`（包含 `initialInput`、`route`、已完成工具批次与结果）。
+  - 恢复时复用同一条回复消息，不递增 `attemptNumber`，丢弃中断步骤的半截文本（不续接半条 SSE），从下一步继续执行；无有效检查点或用户手动重试时才开启新的 Attempt。
+  - 若同一批并行调用中已有训练/饮食记录保存成功，另一项独立创建遇到可重试的保存错误，Job 会落检查点等待用户重试，复用已有成功记录卡，只继续未保存的调用。
 
-请求发出后按当前 ReAct 配置执行文字、图片、视频各自首增量、流空闲和总时限。首个非空文字
-或 Tool delta 才算响应，headers、heartbeat 与 reasoning 不算。瞬态失败在模型步骤内使用
-1/2/4 秒三次退避，保持当前媒体模式。明确视频能力拒绝且尚未输出时，用户可更换支持完整视频的模型并重试。已有有效输出或已完成的工具时保留原检查点。超时取消底层请求。
+---
 
-图片和视频只在用户主动发送时按模型能力进入请求。SwiftData 数据库和业务 Tool 始终留在
-设备上；本地模式标准档没有 API Key 时，消息仍然落盘并进入暂存，首次遇到时同时打开「LLM 配置」，
-恢复后按发送顺序自动补偿消费（见 [ADR 0045](archive/0.0.3/adr/0045-llm-outage-staging-and-compensating-drain.md)）。用户明确启用
-远程持续模式后，当前图片或媒体能力注册允许的规范化视频可作为短期任务素材上传；用户 BYOK
-不上传。视频只在目录或远程部署能力确认支持后发送完整文件。拒绝、能力未知或文件不可读时，保留聊天中的原始媒体并提示可执行的恢复步骤。
+## 二、消息装配与 Prefix Cache 最大化
 
-本机回合已有训练或饮食记录成功，另有独立创建调用遇到可重试的保存错误时，Job 保存检查点并等待用户重试。复用原回复和成功卡片，只继续未保存的调用。校验失败仍以原 `tool_call_id` 返回模型。
+长会话的延迟与 API 费用主要由输入前缀的 **KV / Prefix Cache 命中率** 决定。只要请求前缀与前一次调用逐字节一致，供应商即可复用已计算的注意力状态，只按未命中增量计费与推理。Soma 在**同轮多步**与**跨轮追问**两个维度都围绕「前缀严格只增不改」设计。
 
-## 渐进式 Skills
+### 2.1 `messages` 帧结构
 
-系统提示词只披露 Skill 的 `name`、`description` 和 `when_to_use`。内置 Skill 使用带这三个
-frontmatter 字段的 Markdown，支持本地 override 和用户自定义：
+`AgentModelInputBuilder.build(...)` 构造出本机与远程共用的 `AgentModelInputEnvelope`（Schema v3），消息严格按如下顺序排列：
 
-- 健身房分析
-- 用户健身计划制定
-- 动作分析
-- 记录饮食
-- 体态分析
-- 运动趋势分析
-- 运动量分析
-- 运动热量估算
+```text
+[0]   system   : 固定静态系统提示词（无动态参数，见 ADR 0155）
+[1?]  user     : [较早历史摘要：资料，不是当前状态或授权]\n<8 节结构化摘要>（仅当有移出窗口的旧轮时存在）
+[2..k]         : 窗口内已完成的每一轮历史（优先逐字节复用 canonicalTurn，含其历史媒体与原生 tool 往返）
+[k+1] user     : 本轮 coach_user_prompt（经追加式去重后的教练人格 + 可信上下文/业务快照 + Skill + 当前用户输入 + 本轮媒体）
+─────────────────────────────────── 以下在同轮 ReAct 中只追加 ───────────────────────────────────
+[k+2] assistant: 第 1 步文本（可空）+ 原生 tool_calls
+[k+3] tool     : 对应 tool_call_id 的确定性结果（多条顺序追加）
+[k+4?] user    : 若调用了 read_session_media，在同批 tool 结果后追加载入的历史原图帧
+[k+5] assistant: 第 2 步推理或最终回复 ...
+```
 
-未选快捷按钮时，Agent 可调用本地只读 `load_skill` 按需加载，过程形成独立 Skill Span。
-用户在输入框上方单选一个快捷按钮后，若该按钮绑定 Skill，首轮直接注入完整 Markdown 与收口上下文，
-System 省略能力目录和其他 Skill 元数据，默认不再暴露 `load_skill`。设置页支持内置 override、自定义
-Skill、Markdown 预览与恢复；Skill 只描述专业方法，工具权限由快捷按钮持有，固定 Tool 协议不能被扩权。
+### 2.2 同轮（Same-Turn）Prefix Cache 保护
 
-## 输入框快捷按钮
+1. **静态 `system` 与冻结 `tools`**：`system` 提示词不含日期、用户状态或动态计数；`tools` 列表与 JSON Schema 在 Loop 开始时依据当前快捷按钮确定并冻结，整轮所有步保持完全一致的顺序和定义。
+2. **严格只追加（Append-Only）**：每完成一步 `assistant(tool_calls)` 与设备端 `role: tool` 执行，只在 `messages` 末尾追加新消息，绝不回头修改 `[0..k+1]` 或之前步骤的工具回执。
+3. **检查点冻结首帧**：中断续跑直接还原 `checkpoint.initialInput` 与 `checkpoint.route`，避免重算当前时间戳或业务快照导致同轮续跑前缀失配。
 
-快捷按钮是可完整增删改的本机实体：名称、图标、绑定 Skill（可为空）、工具白名单、是否显示与排序，
-以 JSON 存 UserDefaults，不进入 SwiftData。默认可见三个：记录饮食、训练记录、近期分析；聊天输入区
-最多显示六个。点选且输入框为空时，「近期分析」填入建议句，「记录饮食」和「训练记录」不预填。工具默认全选，可按分组删减，也可让小模型推荐一份
-清单与理由后一键采纳。详见
-[ADR 0082](archive/0.0.7/adr/0082-shortcut-owned-tool-bindings-and-method-only-skills.md) 与
-[ADR 0000](adr/0000-origin-through-0.0.11.md)。
+### 2.3 跨轮（Cross-Turn）Prefix Cache 保护
 
-## 本地工具
+跨轮命中面临三个天然破坏源：**事后改写旧消息**、**每轮重复大段样板**、**历史图片随本轮是否发图反复开关**。Soma 分别用三项机制消除它们：
 
-当前协议使用 35 个单一职责 Tool：动作 5 个，训练、饮食、身体各 5 个，计划 8 个，另有
-`load_skill`、`read_session_media`（本机直连）、`ask_user_questions`、健身房 2 个、复盘和反馈各 1 个。未选快捷按钮时，本轮全部放入 API
-`tools` 参数；选中按钮时注册其工具白名单与当前协议的交集，并始终包含提问工具与历史图片读取工具。未知名称解码失败。
-每次调用的工具名同时写入 Trace model span 与本机诊断日志。
+1. **不可变 `canonicalTurn` 逐字节复用**
+   - 每轮正常结束后，将本轮实际发送的原生消息序列（`user` → `assistant(tool_calls)` → `tool` → 最终 `assistant`）连同 `sourceFingerprint` 持久化为 `AgentCanonicalTurn`。
+   - 只要该轮用户输入、助手回复和卡片手动修订未被修改，且附带的 `mediaIDs` 一致，后续所有轮次直接原样拼回 `canonicalMessages`，**绝不回过头编辑已完成轮次的正文**。
+   - 若某轮因卡片编辑、媒体裁减或旧数据缺失导致指纹/媒体列表变化，才退回到基于摘要文案重建历史帧。
 
-`ask_user_questions` 成功后结束本轮推理，显示固定问题、选项和可选输入框。未设置 `selection` 时，普通选项和自定义回答
-产生新的用户 Turn；绑定完整工具参数的选项通过本机确定性 Job 执行，复用工具、事件与记录卡。
-带 `selection` 的提问改为点按选中，每题都有自填，整张卡片一次发送，不绑定确定性操作。
-当前 Session 发送新消息后收起旧问题，旧按钮不能再次执行。`propose_training_schedule` 只返回计划草稿，不写 `TrainingSchedule`。
+2. **追加式样板去重（`AgentPromptPrefixDeduplicator`）**
+   - 本机与远程执行共用同一确定性去重器。在组装第 `N` 轮 `coach_user_prompt` 时，仅扫描当前实际以 `canonicalMessages` 进入请求的历史轮次，找出其中**最近一次**完整输出的三个区块：
+     - `## 用户教练人格`
+     - `## 可信本机上下文` 中由 `[执行前本机业务快照 observed_at=...]` 与 `[/本机业务快照]` 界定的业务快照正文（比较时忽略 `observed_at` 时间戳）
+     - `## 本轮 Skill`
+   - 若第 `N` 轮对应区块正文与前文最近一次完全一致，**只在当前第 `N` 轮**替换为单行沿用占位（如「沿用本会话前文已提供的教练人格。」），前文已落盘的 `Turn 1 .. Turn N-1` 一个字节也不改。
+   - 一旦人格修改、切换快捷 Skill、本机业务记录（训练/饮食/体重/计划/健身房）变化，或最早完整输出该区块的历史轮因滚动压缩/裁减退出 canonical 前缀，第 `N` 轮自动重新输出完整区块。
+   - `[TURN <id>]`、权威本地时间（`TrustedTurnContext`）、场馆位置上下文与营养成分表识别结果均位于快照边界之外，保证每轮时点与识别证据永远不被去重误删。
 
-训练、饮食和身体记录都有独立 list/get/create/update/delete；动作独立搜索、创建、更新、
-归档和合并。所有业务 ID 是 Int64。动作搜索、更新和训练创建、更新使用 Schema v4。动作创建使用 v5，显式提交
-`target_kind`、`laterality` 与受力块 ID。训练创建和更新以逻辑组和 side effort 保存逐组事实。
-旧工具版本用于已持久任务的恢复。完整当前清单和出入参见
-[Agent Tool 目录](engineering/agent-tool-catalog.md)。
+3. **历史媒体留在原消息，不抖动前缀（[ADR 0156](adr/0156-session-media-stays-in-history.md) / [ADR 0157](adr/0157-context-window-and-prefix-dedup.md)）**
+   - 压缩窗口内的历史图片与视频默认持续附着在原 `canonicalTurn` 上，**无论本轮是否自带新附件**，也不再做固定 12 张前置截断，消除「发图 → 追问 → 再发图」引起的前缀缓存抖动。
+   - 业务记录的媒体归属由 `AgentToolMediaAttribution` 硬隔离，创建/更新记录时只归属本轮新附件，绝不误把历史旧图挂到新记录上。
 
-工具名称、描述和参数 Schema 由 Runtime 固定，通过 API 原生注册，不拼接进系统提示词，也不允许用户修改。工具不会向模型暴露数据库句柄、API Key 或本地文件路径。
+---
 
-## 数据真实性与安全
+## 三、上下文窗口、滚动压缩与超限自愈
 
-- 同一 Turn 的相同成功写入通过包含最终 `occurred_at` 和业务 ID 的规范化签名只执行一次；失败回执不挡同键重试。
-- 新媒体默认创建新记录；纠错必须绑定查询得到的稳定 `record_id`。同一 ReAct Loop 的多次
-  create 都新增独立记录，不能把创建当更新。
-- 未提供的重量、间歇、时长、评分等字段保持为空，不自动补默认值。
-- 工具错误作为 `role: tool` 结果返回，让模型解释或修正，不静默写入异常数据。
-- 已知工具的参数类型错误也必须先形成原生 assistant/tool 配对：无单位数字字符串可按注册 Schema
-  安全归一化，仍不合法时返回 `invalid_tool_arguments` 让下一模型步骤修正，不能在解码阶段终止 Loop。
-- Tool 错误包含稳定 `code/field/expected/retryable`；对象 Schema 关闭额外字段并继续执行本地二次校验。
-- 删除工具只处理用户明确指定的单条业务记录；Agent 仍没有账户、云同步或任意代码执行工具。
-- 已成功写入的数据不会因为后续最终回复失败而回滚。
-- 标准档未配置 API Key 时仍原子落盘 Turn 与 Job 并进入暂存，恢复后补偿消费。
-- 多模态能力能预判时在上传前提醒；无法预判时把供应商错误以用户可理解的方式展示。
+### 3.1 默认软窗口与边界规则
 
-## Trace、Span 与 Event
+`ConversationContextProjection` 在每轮 Loop 开始前计算历史投影：
 
-每次远程 Attempt 对应一条完整 Trace；同一用户 Turn 可以因失败重试拥有多个 Attempt。
-成功、失败和取消都会落盘。执行中的每一次状态变化都是 Event：
+- **默认窗口**：最近最多 **`100` 个完整来回**，且估算历史文本总计不超过 **`200,000 tokens`**。
+- **完整边界**：只按完整 Turn 切分，不切半单轮；最新一轮即使单轮估算超预算也不会被切半。
+- **持久化水位优先**：若本会话曾触发过响应式超限恢复，`forcedEvictedTurnIDs` 之前的全部历史轮次强制归入 `evictedExchanges`，`prunedMediaTurnIDs` 标记的轮次不再回传历史媒体像素。
 
-- `model`：模型调用开始、流式文本增量、完成或错误、Token 用量。
-- `skill`：Skill 准备、加载、完成或失败，以及是否使用自定义文本。
-- `tool`：工具准备、执行、等待设备、结果、写入类型和去重状态。
-- `output`：最终回复、失败或取消。
+### 3.2 滚动压缩机制（`ConversationCompactionMiddleware`）
 
-UI 收到 Event 后先经过确定性 reducer，再更新一次 Turn 内的有序 Event Cards：
+当 `evictedExchanges` 非空且摘要覆盖指纹（`ConversationSummaryCoverage`）与已存摘要不一致时，在 Loop 前执行滚动压缩：
 
-- 同一 Item ID 的文字 delta 合并到同一张文字卡；
-- 已接收和模型调用使用 Activity Item，`CoachMessage.text` 不保存临时状态；首段正文或操作卡出现时
-  隐藏重复 Activity，下一轮模型请求再原位显示“正在处理请求…”；
-- Skill/Tool 优先按原生 `toolCallID` 对应的 `operationID` 更新同一张操作卡；旧 Event 缺少该字段
-  时兼容使用 Span ID；
-- 操作阶段固定为 `preparing → running → completed/failed/cancelled`，设备交接使用
-  `waitingForDevice`；模型与排队分别使用 `modelRunning`、`queued`；
-- 操作卡之后的新文字创建新卡，不能回填到此前文字；
-- 失败保留已经完成的卡片，并追加错误卡；
-- 重新进入聊天时按持久化顺序完整重放。
+- **增量与重建判定**：仅当已存摘要的 `(turnIDs, fingerprints)` 严格等于新 `evictedExchanges` 的前导子序列且摘要非空时，才基于「已有摘要 + 新增移出轮次」增量更新；若历史消息被编辑/删除或窗口回退，则从原文全量重建。
+- **分批与长度约束（`ConversationSummarySource`）**：
+  - 单批最多 `40,000` 估算 tokens；单条超 `12,000` 字的历史轮次保留前 `8,000` 字与后 `3,600` 字并标注截断提示。
+  - 最终落盘摘要上限 `6,000` 字符（仅对提取后的正式摘要正文计数）。
+- **两段式核对 + 8 节结构化提示词**：
+  - 模板位于 `Soma/Resources/Prompts/conversation_summary_system_prompt.md` 与 `conversation_summary_user_prompt.md`，内置「禁止调用工具、禁止把摘要当对话回复」的双重护栏。
+  - 要求模型先在 `<analysis>...</analysis>` 内按时间线逐项核对事实与用户纠错，再输出 8 节 `<summary>...</summary>` 中文交接摘要：
+    1. 用户目标与近期诉求
+    2. 身体、伤病与长期限制
+    3. 用户纠错与偏好修订
+    4. 已确认的业务记录与引用（保留日期与 `record_id`）
+    5. 未附带像素的历史媒体线索（保留日期、`turn_id` 与图片序号，供 `read_session_media` 重读）
+    6. 关键讨论结论与已采纳建议
+    7. 未完事项与待跟进问题
+    8. 紧邻当前对话的续接点
+  - `ConversationSummarySource.extractSummary(from:)` 确定性剥离 `<analysis>` 草稿、提取 `<summary>` 正文，兼容未闭合 `<summary>` 或无标签小模型输出，并拒绝仅输出半截 `<analysis>` 的截断响应。
+- **三层模型降级**：
+  1. 若「设置」启用小模型档（`ai.isTierEnabled(.small)`），优先调用 `.small`；
+  2. 未启用、请求失败或输出未通过规范化校验时，回退至 `.standard` 标准模型；
+  3. 仍失败时，使用本地有界确定性摘要（`.deterministic`）兜底，保证主对话不被压缩阻断。
 
-聊天卡片与开发者 Trace 是同一事件流的两种投影：聊天强调发生了什么，Trace 保留完整参数、输出、耗时和 Token。日志不会保存 API Key、Authorization 头或媒体 Base64。
+### 3.3 响应式超限自愈（Token 超限 & 多媒体超限）
 
-Event 投影必须在主 actor 执行。流式 chunk 回调保持 `@MainActor`，文字增量在内存合批后再写入
-SwiftData；DEBUG 下投影入口断言主 actor 隔离（见
-[BUG 0024](bugs/0024-streaming-cross-actor-swiftdata-crash.md)）。
+不同供应商/模型的实际上下文窗口与多模态配额差异很大，静态预算无法覆盖所有模型。当请求模型 API 返回明确的超限错误时，`ModelRequestLimitClassifier` 与 `AgentReactiveOverflowPolicy` 自动恢复（单轮最多 **`4` 次**）：
 
-除 Trace 之外还有一条本机滚动诊断日志，记录生命周期、每次模型调用的工具清单、Tool 结果、Turn 终态
-与录像阶段，用于崩溃后复盘；边界与上报规则见
-[ADR 0083](archive/0.0.7/adr/0083-local-diagnostics-log-and-silent-crash-reporting.md)。
+| 供应商错误类型 | 识别信号示例 | 自动恢复动作 | 持久化水位 |
+| --- | --- | --- | --- |
+| **多媒体数量 / 请求体超限**（`.mediaLimit`） | `too many images`、`image limit`、HTTP `413` 等（且存在历史媒体） | 裁掉**前一半**历史媒体轮次的像素，保留文字与 `SessionMediaIndex` 线索供 `read_session_media` 按需重读 | `prunedMediaTurnIDs` |
+| **上下文 / Token 超限**（`.contextLength`） | `context_length_exceeded`、`maximum context length`、`prompt_too_long` 等 | 将**前一半**窗口内历史轮次强制移出窗口并立即重跑滚动压缩 | `forcedEvictedTurnIDs` |
 
-## 关键实现
+恢复后清除旧 `checkpoint.initialInput` 并用缩小后的上下文重新发起请求；水位写入 `ConversationCompactionSummary.coverage`，后续轮次稳定沿用，避免反复触碰同一上限。
 
-- 按场景维护的 System 与 User 模板见[LLM 提示词来源](engineering/prompt-source-catalog.md)。
-- Tool Schema：`Soma/Services/Conversation/AgentToolName.swift`、
-  `Soma/Services/Conversation/AgentToolJSONSchema.swift`
-- ReAct 循环门面：`Soma/Services/Conversation/ReActAgent.swift`（上限与错误）；
-  循环本体 `AIService+ReActLoop.swift`；重试 `AgentStepRetryPolicy.swift`；
-  原生 tool_calls 流式累积 `AgentStreamingToolCall.swift` / `AgentStreamWorker.swift`
-- Skill 注册表：`Soma/Services/Settings/AgentSkillRegistry.swift`
-- 快捷按钮与工具曝光：`Soma/Services/Settings/AgentInputShortcut.swift`、
-  `Soma/Services/Conversation/AgentToolExposurePolicy.swift`
-- 诊断日志与崩溃上报：`Soma/Services/Settings/DiagnosticsLogStore.swift`、
-  `Soma/Services/Settings/CrashDiagnosticsCoordinator.swift`
-- 会话滚动压缩：`Soma/Services/Conversation/ConversationCompactionMiddleware.swift`
-- 流式 ReAct 编排与供应商适配：`Soma/Services/Conversation/AIService.swift`
-- 本地工具执行：`Soma/Services/Conversation/ConversationRecorder.swift`
-- 流式聊天 UI：`Soma/Views/CoachView.swift`
-- Event Card UI：`Soma/Views/AgentTurnTranscript.swift`
-- Turn Item 与 reducer：`Soma/Models/AgentTurnItem.swift`、`Soma/Models/CoachMessage.swift`
-- Trace 数据结构：`Soma/Models/AgentTrace.swift`
-- 持久 Job、Event 与投影：`Soma/Models/AgentJob.swift`、
-  `Soma/Services/Conversation/ConversationProcessingService.swift`
-- 可选远程 Backend：`Soma/Services/Conversation/RemoteAgentClient.swift`、`Server/`
-- 动作与训练课程：`Soma/Models/ExerciseDefinition.swift`、
-  `Soma/Models/TrainingPlan.swift`
+### 3.4 一等压缩事件、教练页卡片与日志跳转
 
-## 持久运行时
+- 每次实际触发滚动摘要（`.summary`）或历史媒体裁减（`.mediaPrune`），均以稳定 `operationID` 发出 `AgentTraceSpanKind.compaction` 事件，按 `.running → .succeeded / .cancelled / .failed` 原位更新，同步落盘到 `PersistentAgentEvent` 与 `AgentTrace`。
+- 压缩请求调用 `completeTextPromptDetailed` 记录完整的 `[SYSTEM]` / `[USER]` 请求输入、提取后的摘要正文、实际执行的 `provider/model` 与 `prompt / completion / total` token 用量到该 `.compaction` Span。
+- 教练页通过独立的 `AgentCompactionCardView`（不并入工具折叠组）展示：
+  - 压缩进行中实时显示触发原因与整理范围；
+  - 完成后默认收起为一行摘要，点击展开可审查触发条件、覆盖轮数、剩余保留轮数、模型档位、耗时与结构化摘要正文；
+  - 卡片右侧提供与回复区一致的执行日志图标按钮，点击直达该次压缩对应的 `AgentTraceSpanDetailView`（`调用详情`），可审查完整入参、模型与 token 用量。
 
-### 持久 Job
+---
 
-一次发送必须先原子保存用户 Turn、媒体引用、上下文快照、`AgentJob`、预绑定响应消息和
-`jobQueued` Event。模型尚无 token 时响应已可见；排队原因、流式文本、失败和人工重试都按
-`responseMessageID` 原位更新。App 根层的
-`AgentJobRunner` 领取任务并追加带 sequence 的语义 `AgentEvent`；Chat、Trace、
-Live Activity 和通知是独立投影。token delta 继续实时显示，但不逐 token 写入 SwiftData。
-本地、Server 和设备 Tool handoff 都必须保存完整阶段 Event；快速操作可以立即流转到终态，但不得
-通过生产 sleep 延长可见时间。参数校验失败也先创建 preparing 卡，再在同一 operation 上失败。
+## 四、Skills、快捷按钮与固定本地 Tool 协议
 
-本地执行获得有限后台时间（约 45 秒租约）。每个 ReAct step 边界落检查点；到期前 Job 进入
-`waitingForForeground`。有有效检查点时恢复复用同一条 CoachMessage、从下一步继续，且不递增
-`attemptNumber`；丢弃未完成 step 的半截文本，不续接半条 SSE。无检查点或用户手动重试才开新
-Attempt。成功 mutation 由规范化签名的 `AgentMutationReceipt`（pending → committed）去重；
-跨 Turn 业务键命中返回疑似重复而不静默合并。
+### 4.1 渐进式 Skills 与输入框快捷按钮
 
-每轮请求只暴露 Loop 开始时确定的 Tool 集，整轮固定。未选 Skill 时是当前协议全部工具；选中快捷 Skill 时只注册该 Skill 绑定的子集。
-供应商侧允许并行 `tool_calls`，本机仍顺序执行。`AgentContextPackBuilder` 提供确定性上下文包；
-历史保留最近最多 100 个完整 Turn，或最多约 200,000 个历史文本 tokens（[ADR 0157](adr/0157-context-window-and-prefix-dedup.md)）。任一门槛超过时，Loop
-前以“已有摘要 + 实际移出窗口的完整 Turn”重写替代摘要；最新单轮不切半。为兼顾长窗口与供应商 Prefix Cache 命中率，已完成轮次的 `canonicalTurn` 逐字节保留不改写；本轮仅在人格、Skill 目录或本机业务快照较前文有效 canonical 历史有变化（或原输出轮退出 canonical 前缀）时才重新完整注入，其余轮次只发简短沿用占位。小模型优先、标准模型
-回退、有界确定性摘要兜底；压缩提示词采用 `<analysis>` 自检草稿与 8 节 `<summary>` 结构化中文交接模板，落盘前自动剥离 `<analysis>`。每次实际触发滚动摘要或超限裁减都会通过统一事件链发出 `compaction` Span（按稳定 `operationID` 从 `.running` 原位推进到 `.succeeded` / `.cancelled` / `.failed`），持久化到 `PersistentAgentEvent` 与 `AgentTrace`，并在教练页独立渲染为可展开审查的「压缩结果卡片」。历史 Turn 保留其发送时间、原生 `assistant.tool_calls` 与匹配的 `role: tool` 回执；这些帧只在其来源未被修订且本轮重新附上同一组媒体时复用。
-压缩窗口内的历史图片和视频无论本轮是否自带新附件均保持在原消息上，不再做 `hasCurrentMedia` 抑制或固定 12 张前置截断，避免跨轮 Prefix Cache 抖动；工具写入仍仅归属本轮附件。仅当模型 API 明确返回上下文 / token 超限或多媒体数量 / 请求体超限报错时，自动将前一半历史轮次压入摘要或裁减前一半历史媒体像素、持久化水位并重试；被裁减或进入摘要的附件保留 turn 与图片序号，仍可由本机直连模型调用 `read_session_media` 按需重读。明确指向某一序号时只重读那一张，原件缺失才让本轮失败。
+- **渐进式披露**：未选快捷按钮时，Prompt 仅暴露内置/自定义 Skill 的 `name`、`description` 与 `when_to_use` 元数据；模型按需调用本机只读 `load_skill` 加载完整 Markdown，形成独立 `.skill` Span。内置 9 项 Skill 支持本地 override 与用户自定义：训练记录、记录饮食、动作分析、体态分析、健身房分析、用户健身计划制定、运动趋势分析、运动量分析、运动热量估算。
+- **快捷按钮收口**：输入框上方快捷按钮为本机可增删改配置（JSON 存 UserDefaults，默认可见「记录饮食」「训练记录」「近期分析」，最多显示 6 个）。选中带 Skill 的快捷按钮后，首轮直接注入完整 Markdown 与收口上下文，省略其他 Skill 目录，并将 API `tools` 列表收口为该按钮白名单与当前协议的交集（始终保留 `ask_user_questions` 与 `read_session_media`）。Skill 只描述专业方法，不能突破固定 Tool Schema 扩权。
 
-### 可选远程 Backend
+### 4.2 37 个单一职责固定 Tool
 
-`AgentExecutionBackend` 提供 Local 和 Remote 两种实现。远程模式使用匿名设备身份把 Job
-幂等提交到 Soma Server，服务器保存 Event Log 并在 App 被挂起后继续纯远程步骤。
+工具名称、描述与参数 Schema 由 Runtime 固定，通过 API 原生 `tools` 参数注册，绝不暴露数据库句柄、API Key 或本地文件路径：
 
-服务器不能访问本地 SwiftData 或 Keychain。遇到设备 Tool 时追加 `tool_request` 并进入
-`waitingForDevice`；设备恢复后验证固定 Schema、执行 Tool 并幂等返回 `tool_result`。
-训练、饮食、身体和健身房记录仍以设备为事实来源。
+- **动作（5）**：`search_exercises`、`create_exercise`、`update_exercise`、`archive_exercise`、`merge_exercises`
+- **训练（5）**：`list_workouts`、`get_workout`、`create_workout`、`update_workout`、`delete_workout`
+- **饮食（5）**：`list_meals`、`get_meal`、`create_meal`、`update_meal`、`delete_meal`
+- **身体（5）**：`list_body_entries`、`get_body_entry`、`create_body_entry`、`update_body`、`delete_body_entry`
+- **计划与日程（8）**：`list_programs`、`get_program`、`create_program`、`update_program`、`archive_program`、`delete_program`、`start_program`、`propose_training_schedule`（仅返回草稿，不直接写 `TrainingSchedule`）
+- **健身房（2）**：`update_gym`、`switch_gym`
+- **能量与日账（2）**：`record_energy_context`、`get_daily_energy`（明确请求时读取当日进展日账，见 [ADR 0153](adr/0153-agent-daily-energy-read.md)）
+- **代理与交互（5）**：`load_skill`、`read_session_media`（本机直连按需重读已压缩或未附带像素的同会话历史图片）、`ask_user_questions`、`record_performance_analysis`、`submit_feedback`
 
-### 训练固定 Tool
+完整参数、版本号与出入契约见 [Agent Tool 目录](engineering/agent-tool-catalog.md) 与 [训练领域模型与运行时协议](engineering/training-domain-model.md)。
 
-训练动作身份已经使用：
+### 4.3 数据真实性、校验与安全不变量
 
-- `search_exercises` 按名称和内置别名查询。`items` 包含 `exercise_id`、`name`、`target_kind`、
-  `laterality` 和 `match_kind`，按规范名、别名、相关名称排序。`has_more` 表示结果被截断，
-  `catalog_names` 提供命中内置目录但尚未入库的规范名。已有上下文足够时无需重复查询。
-- 记录训练时，口语或错字能唯一匹配则使用规范名，保存后说明名称的对应关系。器械、姿势、握法、
-  侧别等影响动作身份且缺少依据时，使用 `ask_user_questions` 确认对应区别，保留已知训练数据，
-  等待用户回答后再写入该条记录。
-- 只有无语义等价项时一次调用 `create_exercise(exercises)`，每项明确 `exercise_name`、
-  `target_kind`、`laterality`、`primary_muscle_ids` 和 `secondary_muscle_ids`，再把返回的 Int64 ID 交给一次 `create_workout(workouts)`；
-- 每条 workout 明确 `target_kind`、`laterality` 和 `set_entries`。左右各做用 `laterality=both`，
-  同一 `logical_set_index` 写 left/right 两条 effort；双侧同时才用 `side=none`。每条 effort 保存
-  自己的目标类型、次数/时长、外部重量和已知间歇；不要指定新建 `record_id`；
-- `create_program` 与 `update_program` 的每个动作都必须绑定有效动作 ID；更新直接替换当前计划处方；
-- `list_programs` / `get_program` 提供精确读取，`start_program` 仅创建本地不可变 Session 并路由
-  到带练。逐组事实、倒计时和相机控制不暴露给模型，由本地确定性运行时保存。
+- **参数自修复而非崩溃**：已知工具遇到参数类型错误时，无单位数字字符串可按注册 Schema 安全归一化；仍不合法时必须先形成原生 `assistant / tool` 配对，返回带稳定 `code / field / expected / retryable` 的 `invalid_tool_arguments` 让模型在下一步修正。
+- **幂等与防重复**：同一 Turn 内的相同成功写入由包含最终 `occurred_at` 与业务 ID 的 `AgentMutationReceipt`（`pending → committed`）保证只执行一次；失败回执不阻挡同键重试；跨 Turn 命中业务键返回疑似重复而不静默合并；已成功写入的数据不因后续最终回复失败而回滚。
+- **受控提问（`ask_user_questions`）**：调用成功后立即结束本轮推理，在教练页渲染固定问题、选项与自定义输入。普通单选选项可绑定完整确定性工具参数，点击后通过本机确定性 Job 直接落盘；带 `selection` 的多题卡片改为逐题点选后一次发送。同会话发送新消息后旧问题自动收起失效。
+- **可信时间冻结**：Session 保存 `businessDate` 与 IANA 时区；Job 创建时冻结原始发送时间、`TrustedTurnContext` 与 `defaultOccurredAt`。业务创建/更新省略 `occurred_at` 时复用该稳定默认值，保证排队、跨午夜和人工重试仍记录真实原始时间。
+- **缺省即为空**：用户未提供的重量、间歇、时长、评分等字段一律保存为 `nil`，不用常见值补齐；删除工具仅支持明确指定单条 `record_id`；不提供账户、云同步或任意代码执行工具。
 
-Session 保存 `businessDate` 与 IANA 时区。Job 创建时冻结原始 Turn 时间、有效业务日期和
-`defaultOccurredAt`；训练、饮食、身体 create/update 可显式传带时区 `occurred_at`，省略时复用
-该稳定默认值。因此排队、跨午夜与失败重试仍记录真实原始时间。自然语言日期只覆盖当前 Turn，
-只有日期芯片会修改 Session 的默认业务日期。
+---
 
-Trusted Context 只向模型投影一个权威本地时间，包含 UTC offset、IANA 时区和自然语言时段；UTC
-若作为机器字段保留必须明确标注且不得先出现。人工重试继续使用原 Turn 时间，Loop 时间单独标识。
+## 五、Trace、Span、Event 投影与诊断日志
 
-工具合同见 [训练领域模型与运行时协议](engineering/training-domain-model.md)。
+每次远程/本地 Attempt 对应一条完整 `AgentTrace`（成功、失败、取消均落盘）；执行中的每次状态跃迁都是一条带递增序号的 `PersistentAgentEvent`。
+
+### 5.1 五类 Span 与统一事件流
+
+| Span 类型 | 覆盖内容 | 聊天页投影 |
+| --- | --- | --- |
+| `model` | 模型步骤开始、流式文本 delta、完成/失败、token 用量 | 文本卡与阶段活动指示（首段正文出现后隐藏重复「正在处理请求…」） |
+| `skill` | Skill 准备、加载、完成/失败及自定义标记 | 操作卡（纳入连续工具操作折叠组） |
+| `tool` | 工具准备、执行、`waitingForDevice`、结果、写入与去重状态 | 操作卡与可编辑业务记录卡 |
+| `compaction` | 滚动摘要与历史媒体裁减（`.running → .succeeded / .cancelled / .failed`、入参/输出/模型/用量） | 独立可展开的压缩结果卡（不并入工具组），支持直达调用详情 |
+| `output` | 媒体准备、上下文投影、最终回复、失败或取消 | 终态收口或错误提示卡 |
+
+### 5.2 确定性 Reducer 与并发边界
+
+- **按稳定键原位更新**：同一 `itemID` 的文本 delta 合并到同一文字卡；操作卡之后的续接文本创建新卡而不回填旧卡；`skill` / `tool` / `compaction` 优先按 `operationID`（如原生 `toolCallID`）原位推进阶段：`preparing → running → completed / failed / cancelled`（远程工具交接含 `waitingForDevice`）。
+- **主线程唯一写投影**：Event 投影与流式 chunk 回调严格限定在 `@MainActor` 执行，文字 delta 在内存中合批后再落盘 SwiftData，DEBUG 下入口断言主 actor 隔离（见 [BUG 0024](bugs/0024-streaming-cross-actor-swiftdata-crash.md)）。
+- **隐私与诊断**：Trace 与本机滚动诊断日志（`DiagnosticsLogStore`）严禁保存 API Key、`Authorization` 头或媒体 Base64；退出重进聊天时按持久化 Event 顺序完整重放。
+
+---
+
+## 六、核心代码地图
+
+| 模块 | 关键文件 |
+| --- | --- |
+| ReAct 循环与步骤重试 | `Soma/Services/Conversation/ReActAgent.swift`、`AIService+ReActLoop.swift`、`AIServiceAgentPreparation.swift`、`AgentStepRetryPolicy.swift`、`AgentStreamingToolCall.swift`、`AgentStreamWorker.swift` |
+| 模型输入与 Prefix Cache 去重 | `Soma/Services/Conversation/AgentModelInput.swift`、`AgentPromptPrefixDeduplicator.swift`、`ConversationRemoteModelInput.swift` |
+| 上下文窗口、滚动压缩与超限自愈 | `Soma/Services/Conversation/ConversationContextProjection.swift`、`ConversationSummarySource.swift`、`ConversationCompactionMiddleware.swift`、`AgentReactiveOverflowPolicy.swift`、`ModelRequestLimitClassifier.swift`、`AgentCompactionPresentation.swift` |
+| 压缩提示词模板 | `Soma/Resources/Prompts/conversation_summary_system_prompt.md`、`conversation_summary_user_prompt.md` |
+| 固定 Tool Schema 与本地执行 | `Soma/Services/Conversation/AgentToolName.swift`、`AgentToolJSONSchema.swift`、`AgentToolExposurePolicy.swift`、`ConversationRecorder.swift` |
+| Skills 与快捷按钮 | `Soma/Services/Settings/AgentSkillRegistry.swift`、`AgentInputShortcut.swift` |
+| 持久 Job、Event 与远程 Backend | `Soma/Models/AgentJob.swift`、`AgentTrace.swift`、`AgentTurnItem.swift`、`CoachMessage.swift`、`Soma/Services/Conversation/ConversationProcessingService.swift`、`RemoteAgentClient.swift`、`Server/` |
+| 教练页与 Trace 详情 UI | `Soma/Views/CoachView.swift`、`AgentTurnTranscript.swift`、`AgentCompactionCardView.swift`、`AgentTraceSpanDetailView.swift`、`AgentTraceStyle.swift` |
+| 诊断日志与崩溃复盘 | `Soma/Services/Settings/DiagnosticsLogStore.swift`、`CrashDiagnosticsCoordinator.swift` |
