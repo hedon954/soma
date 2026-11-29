@@ -117,12 +117,14 @@ enum ConversationCompactionMiddleware {
         for batch in ConversationSummarySource.batches(sources) {
             let input = ConversationSummarySource.input(existing: summary, exchanges: batch)
             if ai.isTierEnabled(.small),
-               let small = try? await ai.compactConversation(input, tier: .small),
-               valid(small)
+               let rawSmall = try? await ai.compactConversation(input, tier: .small),
+               let small = ConversationSummarySource.normalizedModelSummary(rawSmall)
             {
                 summary = small
                 strategy = .smallModel
-            } else if let standard = try? await ai.compactConversation(input, tier: .standard), valid(standard) {
+            } else if let rawStandard = try? await ai.compactConversation(input, tier: .standard),
+                      let standard = ConversationSummarySource.normalizedModelSummary(rawStandard)
+            {
                 summary = standard
                 strategy = .standardModel
             } else {
@@ -179,11 +181,6 @@ enum ConversationCompactionMiddleware {
             context.insert(value)
         }
         try? context.save()
-    }
-
-    private static func valid(_ value: String) -> Bool {
-        !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-            && value.count <= ConversationSummarySource.maximumSummaryCharacters
     }
 }
 

@@ -709,6 +709,49 @@ final class ConversationContextProjectionTests: XCTestCase {
         XCTAssertEqual(watermarks.prunedMediaTurnIDs, Set(historicalTurnIDs.prefix(2)))
         XCTAssertEqual(watermarks.forcedEvictedTurnIDs, Set(historicalTurnIDs.prefix(2)))
     }
+
+    func testCompactionSummaryExtractorStripsAnalysisAndHandlesFallbacks() {
+        let structured = """
+        <analysis>
+        1. 内部核对：右肩不适与半碗米饭。
+        </analysis>
+        <summary>
+        ## 1. 用户目标与近期诉求
+        - 减脂并维持力量。
+
+        ## 8. 当前对话落点
+        - 核算晚餐剩余热量。
+        </summary>
+        """
+        XCTAssertEqual(
+            ConversationSummarySource.normalizedModelSummary(structured),
+            "## 1. 用户目标与近期诉求\n- 减脂并维持力量。\n\n## 8. 当前对话落点\n- 核算晚餐剩余热量。"
+        )
+
+        let unclosedSummary = "<analysis>草稿</analysis>\n<summary>\n## 1. 用户目标\n- 增肌"
+        XCTAssertEqual(
+            ConversationSummarySource.normalizedModelSummary(unclosedSummary),
+            "## 1. 用户目标\n- 增肌"
+        )
+
+        let unclosedAnalysisOnly = "<analysis>只写了一半草稿就被截断"
+        XCTAssertNil(ConversationSummarySource.normalizedModelSummary(unclosedAnalysisOnly))
+
+        let plainFallback = "## 1. 用户目标\n- 维持训练频率。"
+        XCTAssertEqual(
+            ConversationSummarySource.normalizedModelSummary(plainFallback),
+            plainFallback
+        )
+
+        // Character cap applies to the extracted `<summary>`, not the stripped `<analysis>` scratchpad.
+        let longAnalysis = String(repeating: "查", count: ConversationSummarySource.maximumSummaryCharacters)
+        let summaryWithinLimit = String(repeating: "摘", count: 100)
+        let combined = "<analysis>\(longAnalysis)</analysis>\n<summary>\(summaryWithinLimit)</summary>"
+        XCTAssertEqual(
+            ConversationSummarySource.normalizedModelSummary(combined),
+            summaryWithinLimit
+        )
+    }
 }
 
 private final class OverflowRecoveryMockTransport {
