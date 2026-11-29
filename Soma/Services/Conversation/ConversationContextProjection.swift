@@ -33,6 +33,7 @@ struct ConversationContextProjection {
         excludingTurnID: UUID?,
         turnContexts: [UUID: TrustedTurnContext] = [:],
         canonicalTurns: [UUID: AgentCanonicalTurn] = [:],
+        forcedEvictedTurnIDs: Set<UUID> = [],
         maximumExchangeCount: Int = defaultMaximumExchangeCount,
         maximumEstimatedTokens: Int = defaultMaximumEstimatedTokens
     ) -> ConversationContextProjection {
@@ -113,9 +114,19 @@ struct ConversationContextProjection {
                 mediaAttachments: userMessage.mediaAttachments
             )
         }
+        let forcedPrefixCount: Int = if forcedEvictedTurnIDs.isEmpty {
+            0
+        } else if let lastForcedIndex = exchanges.lastIndex(where: { forcedEvictedTurnIDs.contains($0.turnID) }) {
+            lastForcedIndex + 1
+        } else {
+            0
+        }
+        let forcedEvicted = Array(exchanges.prefix(forcedPrefixCount))
+        let eligible = Array(exchanges.dropFirst(forcedPrefixCount))
+
         var selected: [Exchange] = []
         var tokenCount = 0
-        for exchange in exchanges.reversed() {
+        for exchange in eligible.reversed() {
             guard selected.count < max(0, maximumExchangeCount) else { break }
             let actualText = exchange.canonicalMessages.map {
                 $0.map { frame in
@@ -133,7 +144,7 @@ struct ConversationContextProjection {
         }
         return ConversationContextProjection(
             exchanges: Array(selected.reversed()),
-            evictedExchanges: Array(exchanges.dropLast(selected.count)),
+            evictedExchanges: forcedEvicted + Array(eligible.dropLast(selected.count)),
             estimatedHistoryTokens: tokenCount,
             isOverBudget: tokenCount > maximumEstimatedTokens
         )
@@ -185,13 +196,14 @@ enum HistoricalMediaSelectionPolicy {
             .firstIndex(of: String(ordinal)).map { $0 + 1 }
     }
 
-    /// 压缩窗口内的历史画面保持在原消息上。指定序号时只取那一张，避免把整窗画面打乱序号。
-    /// 若用户明确提到照片/图片/视频等媒体但窗口内已无旧图，则从已压缩历史中回补最近两轮媒体。
+    /// 压缩窗口内的历史画面保持在原消息上（无论本轮是否带新附件，保证 Prefix Cache 前缀不抖动）。
+    /// 仅跳过因触发供应商多媒体上限而被自动裁减的轮次；若用户明确提到照片/图片/视频等媒体，则从已压缩历史中回补最近两轮同类媒体。
     static func selectedTurnIDs(
         currentText: String,
         hasCurrentMedia: Bool,
         exchanges: [ConversationContextProjection.Exchange],
-        archived: [ConversationContextProjection.Exchange] = []
+        archived: [ConversationContextProjection.Exchange] = [],
+        prunedMediaTurnIDs: Set<UUID> = []
     ) -> [UUID] {
         let explicit = referencedTurnIDs(
             currentText: currentText,
@@ -199,12 +211,16 @@ enum HistoricalMediaSelectionPolicy {
             exchanges: exchanges,
             archived: archived
         )
-        if hasCurrentMedia || imageOrdinal(in: currentText, hasCurrentMedia: hasCurrentMedia) != nil {
+        let live = exchanges.filter {
+            !prunedMediaTurnIDs.contains($0.turnID)
+                && $0.mediaAttachments.contains { $0.kind == .image || $0.kind == .video }
+        }.map(\.turnID)
+        if !hasCurrentMedia,
+           live.isEmpty,
+           imageOrdinal(in: currentText, hasCurrentMedia: false) != nil
+        {
             return explicit
         }
-        let live = exchanges.filter {
-            $0.mediaAttachments.contains { $0.kind == .image || $0.kind == .video }
-        }.map(\.turnID)
         var ids: [UUID] = []
         let kind = mediaKind(for: currentText)
         if kind != nil {

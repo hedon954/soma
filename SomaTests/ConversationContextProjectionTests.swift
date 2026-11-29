@@ -100,12 +100,18 @@ final class ConversationContextProjectionTests: XCTestCase {
             currentText: "比较上一张",
             hasCurrentMedia: true,
             exchanges: exchanges
-        ), [exchanges[2].turnID])
-        XCTAssertTrue(HistoricalMediaSelectionPolicy.selectedTurnIDs(
+        ), exchanges.map(\.turnID))
+        XCTAssertEqual(HistoricalMediaSelectionPolicy.selectedTurnIDs(
             currentText: "比较这两张新照片",
             hasCurrentMedia: true,
             exchanges: exchanges
-        ).isEmpty)
+        ), exchanges.map(\.turnID))
+        XCTAssertEqual(HistoricalMediaSelectionPolicy.selectedTurnIDs(
+            currentText: "比较这两张新照片",
+            hasCurrentMedia: true,
+            exchanges: exchanges,
+            prunedMediaTurnIDs: [exchanges[0].turnID, exchanges[1].turnID]
+        ), [exchanges[2].turnID])
     }
 
     func testAdjacentImageTurnStaysReadableUntilTheConversationMovesOn() {
@@ -132,11 +138,11 @@ final class ConversationContextProjectionTests: XCTestCase {
             HistoricalMediaSelectionPolicy.imagePositionIndex(count: photo.imageAttachmentCount),
             "图片位置索引：第 1 张、第 2 张。"
         )
-        XCTAssertTrue(HistoricalMediaSelectionPolicy.selectedTurnIDs(
+        XCTAssertEqual(HistoricalMediaSelectionPolicy.selectedTurnIDs(
             currentText: "那两个面包也是",
             hasCurrentMedia: true,
             exchanges: [photo]
-        ).isEmpty)
+        ), [photo.turnID])
         XCTAssertEqual(HistoricalMediaSelectionPolicy.selectedTurnIDs(
             currentText: "那两个面包也是",
             hasCurrentMedia: false,
@@ -599,6 +605,187 @@ final class ConversationContextProjectionTests: XCTestCase {
         )
         let injectedContent = try XCTUnwrap(step2Messages.last?["content"] as? [[String: Any]])
         XCTAssertTrue(injectedContent.contains { $0["type"] as? String == "image_url" })
+    }
+
+    @MainActor
+    func testReactiveOverflowPrunesOldestHalfMediaAndCompactsOldestHalfTurnsOnProviderLimitErrors() async throws {
+        let suiteName = "SomaTests.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        let spaces = DataSpaceController(defaults: defaults, isStoredInMemoryOnly: true)
+        let context = ModelContext(spaces.personalContainer)
+        let session = ConversationSession()
+        context.insert(session)
+
+        let imageData = UIGraphicsImageRenderer(size: CGSize(width: 8, height: 8))
+            .jpegData(withCompressionQuality: 0.8) { ctx in
+                UIColor.systemGreen.setFill()
+                ctx.fill(CGRect(x: 0, y: 0, width: 8, height: 8))
+            }
+        let savedPath = try MediaStore.saveImage(imageData)
+        defer { MediaStore.removeStoredFile(at: savedPath) }
+
+        let baseDate = Date(timeIntervalSince1970: 1_800_000_000)
+        var historicalTurnIDs: [UUID] = []
+        for index in 0 ..< 4 {
+            let turnID = UUID()
+            historicalTurnIDs.append(turnID)
+            context.insert(CoachMessage(
+                date: baseDate.addingTimeInterval(Double(index * 10)),
+                sessionID: session.id,
+                isFromCoach: false,
+                text: "历史餐食 \(index)",
+                mediaAttachments: [.init(kind: .image, path: savedPath)],
+                turnID: turnID
+            ))
+            context.insert(CoachMessage(
+                date: baseDate.addingTimeInterval(Double(index * 10 + 1)),
+                sessionID: session.id,
+                isFromCoach: true,
+                text: "已分析餐食 \(index)",
+                agentStatus: .succeeded,
+                turnID: turnID
+            ))
+        }
+
+        let currentTurnID = UUID()
+        let currentUserMessage = CoachMessage(
+            date: baseDate.addingTimeInterval(100),
+            sessionID: session.id,
+            isFromCoach: false,
+            text: "再帮我汇总一下这一餐",
+            mediaAttachments: [.init(kind: .image, path: savedPath)],
+            turnID: currentTurnID
+        )
+        context.insert(currentUserMessage)
+        let job = AgentJob(
+            turnID: currentTurnID,
+            sessionID: session.id,
+            userMessageID: currentUserMessage.id,
+            dataSpace: .personal,
+            backend: .local,
+            state: .running,
+            userText: currentUserMessage.text,
+            mediaAttachments: currentUserMessage.mediaAttachments,
+            contextSnapshot: AgentJobContextSnapshot(structuredContext: "", includeLocation: false)
+        )
+        context.insert(job)
+        try context.save()
+
+        let transport = OverflowRecoveryMockTransport()
+        let ai = AIService(
+            defaults: defaults,
+            apiKeyOverride: "test-key",
+            agentStreamLoader: transport.load
+        )
+        ai.configure(provider: .openAI, baseURL: "https://example.com/v1", model: "gpt-4.1-mini")
+        let service = ConversationProcessingService()
+        let preparedMedia = await service.prepareStoredMedia(currentUserMessage.mediaAttachments)
+        await service.runAttempt(
+            job: job,
+            userMessage: currentUserMessage,
+            media: preparedMedia,
+            context: ConversationProcessingContext(
+                structuredContext: "",
+                session: session,
+                dataSpace: .personal,
+                gyms: [],
+                equipment: [],
+                ai: ai,
+                modelContext: context
+            ),
+            locationService: nil
+        )
+
+        XCTAssertEqual(job.state, .succeeded)
+        XCTAssertEqual(transport.coachImageCountsPerAttempt, [5, 3, 3])
+        XCTAssertGreaterThanOrEqual(transport.compactionRequestCount, 1)
+        XCTAssertTrue(transport.lastCoachAttemptHadHistorySummary)
+
+        let watermarks = ConversationCompactionMiddleware.watermarks(
+            sessionID: session.id,
+            in: context
+        )
+        XCTAssertEqual(watermarks.prunedMediaTurnIDs, Set(historicalTurnIDs.prefix(2)))
+        XCTAssertEqual(watermarks.forcedEvictedTurnIDs, Set(historicalTurnIDs.prefix(2)))
+    }
+}
+
+private final class OverflowRecoveryMockTransport {
+    private(set) var coachImageCountsPerAttempt: [Int] = []
+    private(set) var compactionRequestCount = 0
+    private(set) var lastCoachAttemptHadHistorySummary = false
+
+    func load(
+        _ parameters: ChatCompletionParameters,
+        _: AIProvider,
+        _: String,
+        _: String
+    ) async throws -> AsyncThrowingStream<ChatCompletionChunkObject, Error> {
+        let encoded = try JSONEncoder().encode(parameters)
+        let json = try JSONSerialization.jsonObject(with: encoded) as? [String: Any]
+        let messages = json?["messages"] as? [[String: Any]] ?? []
+        let isCoachRequest = parameters.tools != nil && !(parameters.tools?.isEmpty ?? true)
+        if !isCoachRequest {
+            compactionRequestCount += 1
+            let data = try JSONSerialization.data(withJSONObject: [
+                "id": "chatcmpl_compaction",
+                "object": "chat.completion.chunk",
+                "choices": [[
+                    "index": 0,
+                    "delta": ["content": "已压缩较早餐食摘要。"],
+                    "finish_reason": "stop"
+                ]]
+            ])
+            let chunk = try JSONDecoder().decode(ChatCompletionChunkObject.self, from: data)
+            return AsyncThrowingStream { continuation in
+                continuation.yield(chunk)
+                continuation.finish()
+            }
+        }
+
+        let attempt = coachImageCountsPerAttempt.count + 1
+        let imageCount = messages.reduce(0) { count, message in
+            guard let parts = message["content"] as? [[String: Any]] else { return count }
+            return count + parts.count { ($0["type"] as? String) == "image_url" }
+        }
+        coachImageCountsPerAttempt.append(imageCount)
+        lastCoachAttemptHadHistorySummary = messages.contains { message in
+            if let text = message["content"] as? String {
+                return text.contains("[较早历史摘要：")
+            }
+            if let parts = message["content"] as? [[String: Any]] {
+                return parts.contains { ($0["text"] as? String)?.contains("[较早历史摘要：") == true }
+            }
+            return false
+        }
+
+        if attempt == 1 {
+            throw ModelRequestFailure(
+                statusCode: 400,
+                data: Data(#"{"error":{"code":"invalid_request_error","message":"Too many images: maximum 3 images allowed"}}"#.utf8)
+            )
+        }
+        if attempt == 2 {
+            throw ModelRequestFailure(
+                statusCode: 400,
+                data: Data(#"{"error":{"code":"context_length_exceeded","message":"This model's maximum context length is exceeded"}}"#.utf8)
+            )
+        }
+        let data = try JSONSerialization.data(withJSONObject: [
+            "id": "chatcmpl_overflow_recovered",
+            "object": "chat.completion.chunk",
+            "choices": [[
+                "index": 0,
+                "delta": ["content": "已在自动压缩后完成汇总。"],
+                "finish_reason": "stop"
+            ]]
+        ])
+        let chunk = try JSONDecoder().decode(ChatCompletionChunkObject.self, from: data)
+        return AsyncThrowingStream { continuation in
+            continuation.yield(chunk)
+            continuation.finish()
+        }
     }
 }
 

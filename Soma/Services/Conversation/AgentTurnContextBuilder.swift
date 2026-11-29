@@ -28,18 +28,24 @@ enum AgentTurnContextBuilder {
             turnSentAt: turnSentAt,
             timeZone: effectiveTimeZone
         )
+        let watermarks = ConversationCompactionMiddleware.watermarks(
+            sessionID: sessionID,
+            in: context
+        )
         let projection = ConversationContextProjection.make(
             messages: messages,
             sessionID: sessionID,
             excludingTurnID: turnID,
             turnContexts: ConversationContextHistory.trustedTimes(sessionID: sessionID, in: context),
-            canonicalTurns: ConversationContextHistory.canonicalTurns(sessionID: sessionID, in: context)
+            canonicalTurns: ConversationContextHistory.canonicalTurns(sessionID: sessionID, in: context),
+            forcedEvictedTurnIDs: watermarks.forcedEvictedTurnIDs
         )
         let selectedTurnIDs = HistoricalMediaSelectionPolicy.selectedTurnIDs(
             currentText: userText,
             hasCurrentMedia: hasCurrentMedia,
             exchanges: projection.exchanges,
-            archived: projection.evictedExchanges
+            archived: projection.evictedExchanges,
+            prunedMediaTurnIDs: watermarks.prunedMediaTurnIDs
         )
         return AgentTurnContextEnvelope(
             trustedTime: TrustedTurnContext.make(

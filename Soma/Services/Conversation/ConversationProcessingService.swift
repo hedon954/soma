@@ -432,7 +432,7 @@ final class ConversationProcessingService {
             let mediaStartedAt = Date.now
             var media = await prepareStoredMedia(
                 job.mediaAttachments,
-                frameLimit: Self.maximumAnalysisImageCount,
+                frameLimit: nil,
                 directVideoCapability: directVideoCapability(
                     for: userMessage,
                     attachments: job.mediaAttachments,

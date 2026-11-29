@@ -9,6 +9,51 @@ struct ConversationCompactionResult: Sendable {
 
 @MainActor
 enum ConversationCompactionMiddleware {
+    static func watermarks(
+        sessionID: UUID,
+        in context: ModelContext
+    ) -> ConversationCompactionWatermarks {
+        guard let coverage = fetchSummary(sessionID: sessionID, in: context)?.coverage else {
+            return ConversationCompactionWatermarks()
+        }
+        return ConversationCompactionWatermarks(
+            prunedMediaTurnIDs: Set(coverage.prunedMediaTurnIDs ?? []),
+            forcedEvictedTurnIDs: Set(coverage.forcedEvictedTurnIDs ?? [])
+        )
+    }
+
+    static func recordPrunedMedia(
+        sessionID: UUID,
+        turnIDs: [UUID],
+        in context: ModelContext
+    ) {
+        guard !turnIDs.isEmpty else { return }
+        let existing = fetchSummary(sessionID: sessionID, in: context)
+        var coverage = existing?.coverage ?? ConversationSummaryCoverage(turnIDs: [], fingerprints: [])
+        var merged = coverage.prunedMediaTurnIDs ?? []
+        for id in turnIDs where !merged.contains(id) {
+            merged.append(id)
+        }
+        coverage.prunedMediaTurnIDs = merged
+        upsertCoverage(coverage, existing: existing, sessionID: sessionID, in: context)
+    }
+
+    static func recordForcedEviction(
+        sessionID: UUID,
+        turnIDs: [UUID],
+        in context: ModelContext
+    ) {
+        guard !turnIDs.isEmpty else { return }
+        let existing = fetchSummary(sessionID: sessionID, in: context)
+        var coverage = existing?.coverage ?? ConversationSummaryCoverage(turnIDs: [], fingerprints: [])
+        var merged = coverage.forcedEvictedTurnIDs ?? []
+        for id in turnIDs where !merged.contains(id) {
+            merged.append(id)
+        }
+        coverage.forcedEvictedTurnIDs = merged
+        upsertCoverage(coverage, existing: existing, sessionID: sessionID, in: context)
+    }
+
     static func prepare(
         sessionID: UUID,
         excludingTurnID: UUID,
@@ -16,34 +61,54 @@ enum ConversationCompactionMiddleware {
         ai: AIService,
         in context: ModelContext
     ) async -> ConversationCompactionResult {
+        let stored = fetchSummary(sessionID: sessionID, in: context)
+        let currentWatermarks = ConversationCompactionWatermarks(
+            prunedMediaTurnIDs: Set(stored?.coverage?.prunedMediaTurnIDs ?? []),
+            forcedEvictedTurnIDs: Set(stored?.coverage?.forcedEvictedTurnIDs ?? [])
+        )
         let plan = projection ?? ConversationContextProjection.make(
             messages: ConversationContextHistory.messages(sessionID: sessionID, in: context),
             sessionID: sessionID,
             excludingTurnID: excludingTurnID,
             turnContexts: ConversationContextHistory.trustedTimes(sessionID: sessionID, in: context),
-            canonicalTurns: ConversationContextHistory.canonicalTurns(sessionID: sessionID, in: context)
+            canonicalTurns: ConversationContextHistory.canonicalTurns(sessionID: sessionID, in: context),
+            forcedEvictedTurnIDs: currentWatermarks.forcedEvictedTurnIDs
         )
         let evicted = plan.evictedExchanges
-        var descriptor = FetchDescriptor<ConversationCompactionSummary>(
-            predicate: #Predicate { $0.sessionID == sessionID }
-        )
-        descriptor.fetchLimit = 1
-        let stored = try? context.fetch(descriptor).first
         guard !evicted.isEmpty else {
             if let stored {
+                if stored.coverage?.hasReactiveWatermarks == true {
+                    let hadSummary = !stored.summary.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                    if hadSummary {
+                        stored.summary = ""
+                        var updated = stored.coverage ?? ConversationSummaryCoverage(turnIDs: [], fingerprints: [])
+                        updated.turnIDs = []
+                        updated.fingerprints = []
+                        stored.coverage = updated
+                        stored.updatedAt = .now
+                        try? context.save()
+                    }
+                    return ConversationCompactionResult(summary: nil, didUpdate: hadSummary, strategy: nil)
+                }
                 context.delete(stored); try? context.save()
             }
             return ConversationCompactionResult(summary: nil, didUpdate: stored != nil, strategy: nil)
         }
-        let coverage = ConversationSummarySource.coverage(evicted)
-        if stored?.coverage == coverage {
-            return ConversationCompactionResult(summary: stored?.summary, didUpdate: false, strategy: stored?.strategy)
+        var coverage = ConversationSummarySource.coverage(evicted)
+        coverage.prunedMediaTurnIDs = stored?.coverage?.prunedMediaTurnIDs
+        coverage.forcedEvictedTurnIDs = stored?.coverage?.forcedEvictedTurnIDs
+        if coverage.matchesSummarySource(stored?.coverage),
+           let existingSummary = stored?.summary,
+           !existingSummary.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        {
+            return ConversationCompactionResult(summary: existingSummary, didUpdate: false, strategy: stored?.strategy)
         }
         // Only extend a summary whose source prefix is still identical. Legacy coverage,
         // edits, deletions and a larger raw window require rebuilding from original messages.
         let old = stored?.coverage
         let oldCount = old?.turnIDs.count ?? 0
-        let canExtend = old != nil && oldCount <= evicted.count
+        let existingSummaryText = stored?.summary.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let canExtend = old != nil && !existingSummaryText.isEmpty && oldCount <= evicted.count
             && old?.turnIDs == Array(coverage.turnIDs.prefix(oldCount))
             && old?.fingerprints == Array(coverage.fingerprints.prefix(oldCount))
         let sources = canExtend ? Array(evicted.dropFirst(oldCount)) : evicted
@@ -80,6 +145,37 @@ enum ConversationCompactionMiddleware {
         }
         try? context.save()
         return ConversationCompactionResult(summary: summary, didUpdate: true, strategy: strategy)
+    }
+
+    private static func fetchSummary(
+        sessionID: UUID,
+        in context: ModelContext
+    ) -> ConversationCompactionSummary? {
+        var descriptor = FetchDescriptor<ConversationCompactionSummary>(
+            predicate: #Predicate { $0.sessionID == sessionID }
+        )
+        descriptor.fetchLimit = 1
+        return try? context.fetch(descriptor).first
+    }
+
+    private static func upsertCoverage(
+        _ coverage: ConversationSummaryCoverage,
+        existing: ConversationCompactionSummary?,
+        sessionID: UUID,
+        in context: ModelContext
+    ) {
+        let value = existing ?? ConversationCompactionSummary(
+            sessionID: sessionID,
+            summary: "",
+            coveredTurnIDs: [],
+            strategy: .deterministic
+        )
+        value.coverage = coverage
+        value.updatedAt = .now
+        if existing == nil {
+            context.insert(value)
+        }
+        try? context.save()
     }
 
     private static func valid(_ value: String) -> Bool {

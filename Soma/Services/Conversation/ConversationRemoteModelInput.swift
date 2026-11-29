@@ -26,7 +26,7 @@ extension ConversationProcessingService {
         }
         let media = await prepareStoredMedia(
             job.mediaAttachments,
-            frameLimit: Self.maximumAnalysisImageCount,
+            frameLimit: nil,
             directVideoCapability: supportsDirectVideo
                 ? DirectVideoCapability(
                     maximumRawBytes: 7 * 1024 * 1024,

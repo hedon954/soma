@@ -27,16 +27,21 @@ extension ConversationProcessingService {
 
     nonisolated func prepareStoredMedia(
         _ attachments: [MediaAttachmentReference],
-        frameLimit: Int,
+        frameLimit: Int? = nil,
         directVideoCapability: DirectVideoCapability? = .standard
     ) async -> PreparedConversationMedia {
         var images: [Data] = []
         let imageAttachments = attachments.filter { $0.kind == .image }
         let videoAttachments = attachments.filter { $0.kind == .video }
         let videoCount = videoAttachments.count
-        let imageLimit = max(0, frameLimit)
-        var failure: ConversationMediaPreparationError? = imageAttachments.count > imageLimit ? .imageLimitExceeded : nil
-        for attachment in imageAttachments.prefix(imageLimit) {
+        let imageLimit = frameLimit.map { max(0, $0) }
+        var failure: ConversationMediaPreparationError? = if let imageLimit, imageAttachments.count > imageLimit {
+            .imageLimitExceeded
+        } else {
+            nil
+        }
+        let selectedImageAttachments = imageLimit.map { Array(imageAttachments.prefix($0)) } ?? imageAttachments
+        for attachment in selectedImageAttachments {
             guard let url = MediaStore.url(at: attachment.path), let data = try? Data(contentsOf: url),
                   let source = CGImageSourceCreateWithData(data as CFData, nil), CGImageSourceGetCount(source) > 0
             else {

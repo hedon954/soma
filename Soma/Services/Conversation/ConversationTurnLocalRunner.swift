@@ -60,22 +60,15 @@ extension ConversationProcessingService {
                                  media: media, context: context)
             return
         }
-        let projection = prepared.projection
-        let history = prepared.history
-        let historicalFrameCount = history.reduce(0) { $0 + $1.images.count }
-        let loadedCountsByTurnID = Dictionary(
-            history.compactMap { exchange -> (UUID, Int)? in
-                guard let id = exchange.turnID else { return nil }
-                return (id, exchange.images.count)
-            },
-            uniquingKeysWith: max
+        var projection = prepared.projection
+        var history = prepared.history
+        var historicalFrameCount = history.reduce(0) { $0 + $1.images.count }
+        var unattachedSessionMediaSummary = buildUnattachedSessionMediaSummary(
+            isPerformanceReview: isPerformanceReview,
+            projection: projection,
+            history: history
         )
-        let unattachedSessionMediaSummary = isPerformanceReview ? nil : SessionMediaIndex.unattachedSummary(
-            exchanges: projection.exchanges,
-            evicted: projection.evictedExchanges,
-            loadedCountsByTurnID: loadedCountsByTurnID
-        )
-        let compaction = if isPerformanceReview {
+        var compaction = if isPerformanceReview {
             ConversationCompactionResult(summary: nil, didUpdate: false, strategy: nil)
         } else {
             await ConversationCompactionMiddleware.prepare(
@@ -109,75 +102,25 @@ extension ConversationProcessingService {
                 hasVideo: media.hasVideo || history.contains { !$0.videos.isEmpty }
             )
             let directVideos = media.videos
-            let provider = route.provider
-            let trace = AgentTrace(
-                provider: provider.displayName,
-                model: route.model,
-                endpoint: provider.endpoint(
-                    baseURL: route.baseURL,
-                    path: "chat/completions"
-                )?.absoluteString ?? route.baseURL,
-                dataSpaceRaw: context.dataSpace.rawValue,
-                userInput: displayText,
-                contextSnapshot: """
-                \(persistentContext)
-                Session 上下文投影：最近 \(history.count) 个来回；重新提供历史视觉帧 \(historicalFrameCount) 张。
-                媒体模式：\(media.mode.rawValue)；视频字节 \(media.videos.reduce(0) { $0 + $1.data.count })；图片 \(media.frames.count)。
-                本地准备耗时 \(prepared.preparationMilliseconds) ms（含被明确引用的历史媒体准备）。
-                """,
-                mediaKind: media.primaryKind,
-                imageCount: media.frames.count + historicalFrameCount,
-                imageAttachmentCount: media.imageCount,
-                videoAttachmentCount: media.videoCount,
-                turnID: turnID,
-                attemptNumber: attemptNumber
+            let trace = beginAttemptTrace(
+                AgentAttemptTraceRequest(
+                    route: route,
+                    displayText: displayText,
+                    persistentContext: persistentContext,
+                    historyCount: history.count,
+                    historicalFrameCount: historicalFrameCount,
+                    preparationMilliseconds: prepared.preparationMilliseconds,
+                    media: media,
+                    compaction: compaction,
+                    turnID: turnID,
+                    attemptNumber: attemptNumber
+                ),
+                responseMessage: responseMessage,
+                context: context
             )
             activeTrace = trace
-            responseMessage.agentTraceID = trace.id
-            context.modelContext.insert(trace)
-            let traceNow = Date.now
-            let mediaSpan = AgentTraceSpan(
-                kind: .output,
-                title: "媒体准备",
-                status: .succeeded,
-                startedAt: traceNow.addingTimeInterval(
-                    -Double(media.preparationMilliseconds) / 1000
-                ),
-                endedAt: traceNow,
-                metadata: AgentTraceText.jsonObject([
-                    "media_mode": media.mode.rawValue,
-                    "video_bytes": ConversationMediaMetrics.videoBytes(media.attachments),
-                    "image_count": media.frames.count,
-                    "duration_ms": media.preparationMilliseconds
-                ])
-            )
-            let contextSpan = AgentTraceSpan(
-                kind: .output,
-                title: "上下文投影",
-                status: .succeeded,
-                startedAt: traceNow.addingTimeInterval(
-                    -Double(prepared.preparationMilliseconds) / 1000
-                ),
-                endedAt: traceNow,
-                metadata: AgentTraceText.jsonObject([
-                    "history_exchange_count": history.count,
-                    "historical_frame_count": historicalFrameCount,
-                    "duration_ms": prepared.preparationMilliseconds
-                ])
-            )
-            trace.apply(.span(mediaSpan))
-            trace.apply(.span(contextSpan))
-            responseMessage.applyAgentEvent(.span(mediaSpan))
-            ConversationCompactionProjection.apply(
-                compaction,
-                at: traceNow,
-                trace: trace,
-                responseMessage: responseMessage
-            )
-            responseMessage.applyAgentEvent(.span(contextSpan))
-            try? context.modelContext.save()
 
-            let resumeCheckpoint = resumable ? job.loopCheckpoint : nil
+            var resumeCheckpoint = resumable ? job.loopCheckpoint : nil
             let firstStepDeadlineEnabled = !job.firstStepDeadlineConsumed
             job.firstStepDeadlineConsumed = true
             try? context.modelContext.save()
@@ -185,91 +128,127 @@ extension ConversationProcessingService {
                 context.ai.streamDeadlinePolicy,
                 defaults: context.ai.defaults
             )
-            let loopBudget = deadlinePolicy.loopTotal(
-                hasImages: media.imageCount > 0 || historicalFrameCount > 0,
-                hasVideo: media.hasVideo || history.contains { !$0.videos.isEmpty }
-            )
-            let elapsed = job.activeLoopDuration(at: .now)
-            let remainingLoopBudget = max(0.01, loopBudget - elapsed)
-            var remainingToolMediaBudget = Self.maximumAnalysisImageCount
-            let outcome = try await AgentLoopDeadline.run(
-                seconds: remainingLoopBudget
-            ) {
-                try await context.ai.runAgent(
-                    text: userMessage.text,
-                    images: media.frames,
-                    videos: directVideos,
-                    hasVideo: media.hasVideo,
-                    imageAttachmentCount: media.imageCount,
-                    videoAttachmentCount: media.videoCount,
-                    history: history,
-                    context: agentContext,
-                    route: route,
-                    selectedSkillID: job.selectedSkillID,
-                    selectedShortcutID: job.selectedShortcutID,
-                    checkpoint: resumeCheckpoint,
-                    configuration: job.contextSnapshot?.configuration,
-                    turnID: turnID,
-                    historySummary: compaction.summary,
-                    unattachedSessionMediaSummary: unattachedSessionMediaSummary,
-                    firstStepDeadlineEnabled: firstStepDeadlineEnabled,
-                    sessionMediaLoader: { call in
-                        let loaded = AgentSessionMediaRead.load(
-                            call: call,
-                            sessionID: job.sessionID,
-                            excludingTurnID: turnID,
-                            frameLimit: remainingToolMediaBudget,
-                            in: context.modelContext
-                        )
-                        remainingToolMediaBudget = max(0, remainingToolMediaBudget - loaded.images.count)
-                        return loaded
-                    },
-                    sessionMediaReloader: { injected in
-                        AgentSessionMediaRead.reload(
-                            injected,
-                            sessionID: job.sessionID,
-                            in: context.modelContext
-                        )
-                    },
-                    onCheckpoint: { checkpoint in
-                        job.loopCheckpoint = checkpoint
-                        job.responseTextSnapshot = checkpoint.assistantPassages
-                            .joined(separator: "\n\n")
-                        try? context.modelContext.save()
-                    },
-                    trace: { [weak self] event in
-                        let liveText = self?.pendingLiveTextSnapshot(for: event)
-                        if case .failed = event,
-                           self?.backgroundLeaseExpired == true
-                        {
-                            trace.apply(event)
-                        } else {
-                            PersistentAgentEventProjection.persistAndProject(
-                                event,
-                                job: job,
-                                responseMessage: responseMessage,
-                                trace: trace,
-                                liveText: liveText,
-                                in: context.modelContext
+            var overflowRecoveryCount = 0
+            let outcome: AgentOutcome
+            while true {
+                let loopBudget = deadlinePolicy.loopTotal(
+                    hasImages: media.imageCount > 0 || historicalFrameCount > 0,
+                    hasVideo: media.hasVideo || history.contains { !$0.videos.isEmpty }
+                )
+                let elapsed = job.activeLoopDuration(at: .now)
+                let remainingLoopBudget = max(0.01, loopBudget - elapsed)
+                var remainingToolMediaBudget = Self.maximumAnalysisImageCount
+                do {
+                    outcome = try await AgentLoopDeadline.run(
+                        seconds: remainingLoopBudget
+                    ) {
+                        try await context.ai.runAgent(
+                            text: userMessage.text,
+                            images: media.frames,
+                            videos: directVideos,
+                            hasVideo: media.hasVideo,
+                            imageAttachmentCount: media.imageCount,
+                            videoAttachmentCount: media.videoCount,
+                            history: history,
+                            context: agentContext,
+                            route: route,
+                            selectedSkillID: job.selectedSkillID,
+                            selectedShortcutID: job.selectedShortcutID,
+                            checkpoint: resumeCheckpoint,
+                            configuration: job.contextSnapshot?.configuration,
+                            turnID: turnID,
+                            historySummary: compaction.summary,
+                            unattachedSessionMediaSummary: unattachedSessionMediaSummary,
+                            firstStepDeadlineEnabled: firstStepDeadlineEnabled && overflowRecoveryCount == 0,
+                            sessionMediaLoader: { call in
+                                let loaded = AgentSessionMediaRead.load(
+                                    call: call,
+                                    sessionID: job.sessionID,
+                                    excludingTurnID: turnID,
+                                    frameLimit: remainingToolMediaBudget,
+                                    in: context.modelContext
+                                )
+                                remainingToolMediaBudget = max(0, remainingToolMediaBudget - loaded.images.count)
+                                return loaded
+                            },
+                            sessionMediaReloader: { injected in
+                                AgentSessionMediaRead.reload(
+                                    injected,
+                                    sessionID: job.sessionID,
+                                    in: context.modelContext
+                                )
+                            },
+                            onCheckpoint: { checkpoint in
+                                job.loopCheckpoint = checkpoint
+                                job.responseTextSnapshot = checkpoint.assistantPassages
+                                    .joined(separator: "\n\n")
+                                try? context.modelContext.save()
+                            },
+                            trace: { [weak self] event in
+                                let liveText = self?.pendingLiveTextSnapshot(for: event)
+                                if case .failed = event,
+                                   self?.backgroundLeaseExpired == true
+                                {
+                                    trace.apply(event)
+                                } else {
+                                    PersistentAgentEventProjection.persistAndProject(
+                                        event,
+                                        job: job,
+                                        responseMessage: responseMessage,
+                                        trace: trace,
+                                        liveText: liveText,
+                                        in: context.modelContext
+                                    )
+                                }
+                                self?.applyLiveAgentEvent(event)
+                            }
+                        ) { call in
+                            let attributedMedia = AgentToolMediaAttribution.attachments(
+                                for: call,
+                                current: media.attachments,
+                                history: projection
+                            )
+                            return try await self.executeAgentTool(
+                                call,
+                                turnID: turnID,
+                                userMessage: userMessage,
+                                sourceDate: job.stableDefaultOccurredAt,
+                                mediaAttachments: attributedMedia,
+                                preferredGymID: resolution.gymID,
+                                context: context
                             )
                         }
-                        self?.applyLiveAgentEvent(event)
                     }
-                ) { call in
-                    let attributedMedia = AgentToolMediaAttribution.attachments(
-                        for: call,
-                        current: media.attachments,
-                        history: projection
-                    )
-                    return try await self.executeAgentTool(
-                        call,
-                        turnID: turnID,
+                    break
+                } catch {
+                    guard !isPerformanceReview,
+                          overflowRecoveryCount < AgentReactiveOverflowPolicy.maximumRecoveryAttempts,
+                          let action = AgentReactiveOverflowPolicy.plan(
+                              for: error,
+                              projection: projection,
+                              history: history
+                          )
+                    else {
+                        throw error
+                    }
+                    overflowRecoveryCount += 1
+                    let recovered = try await recoverFromModelLimitOverflow(
+                        action: action,
+                        attemptNumber: overflowRecoveryCount,
+                        job: job,
                         userMessage: userMessage,
-                        sourceDate: job.stableDefaultOccurredAt,
-                        mediaAttachments: attributedMedia,
-                        preferredGymID: resolution.gymID,
+                        turnID: turnID,
+                        media: media,
+                        responseMessage: responseMessage,
+                        trace: trace,
                         context: context
                     )
+                    projection = recovered.projection
+                    history = recovered.history
+                    historicalFrameCount = recovered.historicalFrameCount
+                    unattachedSessionMediaSummary = recovered.unattachedSessionMediaSummary
+                    compaction = recovered.compaction
+                    resumeCheckpoint = recovered.resumeCheckpoint
                 }
             }
 
@@ -512,12 +491,17 @@ extension ConversationProcessingService {
         hasCurrentMedia: Bool,
         selectedHistoricalTurnIDs: [UUID]?,
         context: ConversationProcessingContext,
-        includeHistory: Bool = true
+        includeHistory: Bool = true,
+        suppressPrunedMedia: Bool = false
     ) async -> PreparedAgentHistory {
         guard includeHistory else {
             return PreparedAgentHistory(projection: ConversationContextProjection(exchanges: []), history: [], preparationMilliseconds: 0)
         }
         let startedAt = Date.now
+        let watermarks = ConversationCompactionMiddleware.watermarks(
+            sessionID: context.session.id,
+            in: context.modelContext
+        )
         let projection = ConversationContextProjection.make(
             messages: ConversationContextHistory.messages(
                 sessionID: context.session.id,
@@ -528,7 +512,8 @@ extension ConversationProcessingService {
             turnContexts: ConversationContextHistory.trustedTimes(
                 sessionID: context.session.id, in: context.modelContext
             ),
-            canonicalTurns: ConversationContextHistory.canonicalTurns(sessionID: context.session.id, in: context.modelContext)
+            canonicalTurns: ConversationContextHistory.canonicalTurns(sessionID: context.session.id, in: context.modelContext),
+            forcedEvictedTurnIDs: watermarks.forcedEvictedTurnIDs
         )
         let explicitTurnIDs = Set(
             HistoricalMediaSelectionPolicy.explicitTurnIDs(
@@ -538,15 +523,17 @@ extension ConversationProcessingService {
                 archived: projection.evictedExchanges
             )
         )
-        let selectedTurnIDs = Set(
-            selectedHistoricalTurnIDs
-                ?? HistoricalMediaSelectionPolicy.selectedTurnIDs(
-                    currentText: currentText,
-                    hasCurrentMedia: hasCurrentMedia,
-                    exchanges: projection.exchanges,
-                    archived: projection.evictedExchanges
-                )
-        )
+        let baseSelectedTurnIDs = selectedHistoricalTurnIDs
+            ?? HistoricalMediaSelectionPolicy.selectedTurnIDs(
+                currentText: currentText,
+                hasCurrentMedia: hasCurrentMedia,
+                exchanges: projection.exchanges,
+                archived: projection.evictedExchanges,
+                prunedMediaTurnIDs: watermarks.prunedMediaTurnIDs
+            )
+        let selectedTurnIDs = suppressPrunedMedia
+            ? Set(baseSelectedTurnIDs).subtracting(watermarks.prunedMediaTurnIDs)
+            : Set(baseSelectedTurnIDs)
         let recovered = projection.evictedExchanges.filter { selectedTurnIDs.contains($0.turnID) }.map { original in
             var media = original
             let snippet = original.userText
@@ -558,13 +545,15 @@ extension ConversationProcessingService {
             media.canonicalMessages = nil
             return media
         }
+        let recoveredTurnIDs = Set(recovered.map(\.turnID))
         let history = await prepareAgentHistory(
             recovered + projection.exchanges,
             selectedTurnIDs: selectedTurnIDs,
-            frameLimit: max(0, Self.maximumAnalysisImageCount - currentFrameCount),
+            frameLimit: nil,
             currentText: currentText,
             hasCurrentMedia: hasCurrentMedia,
-            requiredTurnIDs: explicitTurnIDs
+            requiredTurnIDs: explicitTurnIDs,
+            kindFilteredTurnIDs: recoveredTurnIDs
         )
         return PreparedAgentHistory(
             projection: projection,
@@ -579,12 +568,13 @@ extension ConversationProcessingService {
     func prepareAgentHistory(
         _ exchanges: [ConversationContextProjection.Exchange],
         selectedTurnIDs: Set<UUID>,
-        frameLimit: Int,
+        frameLimit: Int? = nil,
         currentText: String,
         hasCurrentMedia: Bool = false,
-        requiredTurnIDs: Set<UUID>? = nil
+        requiredTurnIDs: Set<UUID>? = nil,
+        kindFilteredTurnIDs: Set<UUID> = []
     ) async -> [AgentConversationExchange] {
-        var remainingFrameCount = max(0, frameLimit)
+        var remainingFrameCount = frameLimit.map { max(0, $0) }
         var mediaByTurnID: [UUID: PreparedConversationMedia] = [:]
         let kind = HistoricalMediaSelectionPolicy.mediaKind(for: currentText)
         let ordinal = selectedTurnIDs.count == 1
@@ -602,8 +592,10 @@ extension ConversationProcessingService {
                     continue
                 }
                 attachments = [images[ordinal - 1]]
-            } else {
+            } else if kindFilteredTurnIDs.contains(exchange.turnID) {
                 attachments = exchange.mediaAttachments.filter { kind == nil || $0.kind == kind }
+            } else {
+                attachments = exchange.mediaAttachments
             }
             let mediaIsRequired = requiredTurnIDs?.contains(exchange.turnID) ?? true
             guard !attachments.isEmpty else {
@@ -621,7 +613,9 @@ extension ConversationProcessingService {
                 }
             }
             mediaByTurnID[exchange.turnID] = media
-            remainingFrameCount -= media.frames.count
+            if let currentRemaining = remainingFrameCount {
+                remainingFrameCount = max(0, currentRemaining - media.frames.count)
+            }
         }
 
         return exchanges.map { exchange in

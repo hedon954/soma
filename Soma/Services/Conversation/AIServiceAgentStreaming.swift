@@ -98,7 +98,11 @@ extension AIService {
             )))
             if request.hasVisualInput,
                request.multimodalSupport == .unknown,
-               error is APIError
+               error is APIError,
+               ModelRequestLimitClassifier.kind(
+                   for: error,
+                   hasHistoricalMedia: request.historicalImageCount > 0
+               ) == nil
             {
                 throw AIServiceError.multimodalRequestFailed(
                     provider: request.start.route.provider.displayName,

@@ -229,4 +229,156 @@ final class AgentContextWindowTests: XCTestCase {
         XCTAssertTrue(healed.context.contains("身体信息：身高 175cm"))
         XCTAssertEqual(healed.skills, "catalog-body")
     }
+
+    func testModelRequestLimitClassifierDistinguishesMediaAndContextLimits() {
+        let tooManyImages = ModelRequestFailure(
+            statusCode: 400,
+            data: Data(#"{"error":{"code":"invalid_request_error","message":"Too many images: maximum 10 images allowed per request"}}"#.utf8)
+        )
+        XCTAssertEqual(
+            ModelRequestLimitClassifier.kind(for: tooManyImages, hasHistoricalMedia: true),
+            .mediaLimit
+        )
+
+        let chineseImageLimit = ModelRequestFailure(
+            statusCode: 400,
+            data: Data(#"{"error":{"message":"图片数量超过上限，最多支持 8 张图片"}}"#.utf8)
+        )
+        XCTAssertEqual(
+            ModelRequestLimitClassifier.kind(for: chineseImageLimit, hasHistoricalMedia: true),
+            .mediaLimit
+        )
+
+        let contextExceeded = ModelRequestFailure(
+            statusCode: 400,
+            data: Data(#"{"error":{"code":"context_length_exceeded","message":"This model's maximum context length is 128000 tokens"}}"#.utf8)
+        )
+        XCTAssertEqual(
+            ModelRequestLimitClassifier.kind(for: contextExceeded, hasHistoricalMedia: true),
+            .contextLength
+        )
+
+        let payloadTooLarge = ModelRequestFailure(
+            statusCode: 413,
+            data: Data(#"{"error":{"message":"Request Entity Too Large"}}"#.utf8)
+        )
+        XCTAssertEqual(
+            ModelRequestLimitClassifier.kind(for: payloadTooLarge, hasHistoricalMedia: true),
+            .mediaLimit
+        )
+        XCTAssertEqual(
+            ModelRequestLimitClassifier.kind(for: payloadTooLarge, hasHistoricalMedia: false),
+            .contextLength
+        )
+
+        let unrelated400 = ModelRequestFailure(
+            statusCode: 400,
+            data: Data(#"{"error":{"message":"Invalid JSON schema"}}"#.utf8)
+        )
+        XCTAssertNil(ModelRequestLimitClassifier.kind(for: unrelated400, hasHistoricalMedia: true))
+
+        let rateLimit429 = ModelRequestFailure(
+            statusCode: 429,
+            data: Data(#"{"error":{"message":"Rate limit exceeded"}}"#.utf8)
+        )
+        XCTAssertNil(ModelRequestLimitClassifier.kind(for: rateLimit429, hasHistoricalMedia: true))
+    }
+
+    func testReactiveOverflowPolicyHalvesOldestMediaOrTurns() {
+        let turnIDs = (0 ..< 4).map { _ in UUID() }
+        let exchanges = turnIDs.enumerated().map { index, id in
+            ConversationContextProjection.Exchange(
+                turnID: id,
+                userText: "轮次 \(index)",
+                mediaAttachments: [.init(kind: .image, path: "img-\(index).jpg")]
+            )
+        }
+        let projection = ConversationContextProjection(exchanges: exchanges)
+        let historyWithMedia = turnIDs.enumerated().map { index, id in
+            AgentConversationExchange(
+                turnID: id,
+                userText: "轮次 \(index)",
+                assistantText: "回复 \(index)",
+                images: [Data([UInt8(index)])],
+                imageAttachmentCount: 1,
+                videoAttachmentCount: 0
+            )
+        }
+
+        let mediaError = ModelRequestFailure(
+            statusCode: 400,
+            data: Data(#"{"error":{"message":"too many images in request"}}"#.utf8)
+        )
+        XCTAssertEqual(
+            AgentReactiveOverflowPolicy.plan(
+                for: mediaError,
+                projection: projection,
+                history: historyWithMedia
+            ),
+            .pruneMedia(turnIDs: [turnIDs[0], turnIDs[1]])
+        )
+
+        let historyWithoutMedia = turnIDs.enumerated().map { index, id in
+            AgentConversationExchange(
+                turnID: id,
+                userText: "轮次 \(index)",
+                assistantText: "回复 \(index)",
+                images: [],
+                imageAttachmentCount: 0,
+                videoAttachmentCount: 0
+            )
+        }
+        XCTAssertNil(
+            AgentReactiveOverflowPolicy.plan(
+                for: mediaError,
+                projection: projection,
+                history: historyWithoutMedia
+            )
+        )
+
+        let tokenError = ModelRequestFailure(
+            statusCode: 400,
+            data: Data(#"{"error":{"code":"context_length_exceeded","message":"prompt is too long"}}"#.utf8)
+        )
+        XCTAssertEqual(
+            AgentReactiveOverflowPolicy.plan(
+                for: tokenError,
+                projection: projection,
+                history: historyWithoutMedia
+            ),
+            .compactTurns(turnIDs: [turnIDs[0], turnIDs[1]])
+        )
+    }
+
+    func testForcedEvictionPrefixEvictsThroughLatestForcedTurnIncludingSingleRemainingTurn() throws {
+        let session = UUID()
+        let turns = (0 ..< 4).map { index in
+            CoachMessage(
+                date: Date(timeIntervalSince1970: Double(index * 10)),
+                sessionID: session,
+                isFromCoach: false,
+                text: "消息 \(index)",
+                turnID: UUID()
+            )
+        }
+        let turnIDs = try turns.map { try XCTUnwrap($0.turnID) }
+
+        let halfEvicted = ConversationContextProjection.make(
+            messages: turns,
+            sessionID: session,
+            excludingTurnID: nil,
+            forcedEvictedTurnIDs: [turnIDs[1]]
+        )
+        XCTAssertEqual(halfEvicted.evictedExchanges.map(\.turnID), [turnIDs[0], turnIDs[1]])
+        XCTAssertEqual(halfEvicted.exchanges.map(\.turnID), [turnIDs[2], turnIDs[3]])
+
+        let allEvicted = ConversationContextProjection.make(
+            messages: turns,
+            sessionID: session,
+            excludingTurnID: nil,
+            forcedEvictedTurnIDs: [turnIDs[3]]
+        )
+        XCTAssertEqual(allEvicted.evictedExchanges.map(\.turnID), turnIDs)
+        XCTAssertTrue(allEvicted.exchanges.isEmpty)
+    }
 }
