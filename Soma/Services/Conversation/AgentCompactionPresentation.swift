@@ -26,6 +26,11 @@ struct AgentCompactionMetadata: Codable, Equatable, Sendable {
     var trigger: ConversationCompactionTrigger?
     var mode: ConversationCompactionMode?
     var strategy: ConversationCompactionStrategy?
+    var provider: String?
+    var model: String?
+    var promptTokens: Int?
+    var completionTokens: Int?
+    var totalTokens: Int?
     var coveredTurnCount: Int?
     var newlyCompactedCount: Int?
     var prunedMediaTurnCount: Int?
@@ -38,6 +43,11 @@ struct AgentCompactionMetadata: Codable, Equatable, Sendable {
         case trigger
         case mode
         case strategy
+        case provider
+        case model
+        case promptTokens = "prompt_tokens"
+        case completionTokens = "completion_tokens"
+        case totalTokens = "total_tokens"
         case coveredTurnCount = "covered_turn_count"
         case newlyCompactedCount = "newly_compacted_count"
         case prunedMediaTurnCount = "pruned_media_turn_count"

@@ -1,6 +1,15 @@
 import Foundation
 import SwiftOpenAI
 
+struct TextPromptCompletion: Sendable {
+    var text: String
+    var provider: AIProvider
+    var model: String
+    var promptTokens: Int?
+    var completionTokens: Int?
+    var totalTokens: Int?
+}
+
 extension AIService {
     func completeTextPrompt(
         system: String,
@@ -9,6 +18,22 @@ extension AIService {
         tier: AIModelTier,
         recoverFinalAnswer: Bool = false
     ) async throws -> String {
+        try await completeTextPromptDetailed(
+            system: system,
+            user: user,
+            reason: reason,
+            tier: tier,
+            recoverFinalAnswer: recoverFinalAnswer
+        ).text
+    }
+
+    func completeTextPromptDetailed(
+        system: String,
+        user: String,
+        reason: String,
+        tier: AIModelTier,
+        recoverFinalAnswer: Bool = false
+    ) async throws -> TextPromptCompletion {
         let provider = provider(for: tier)
         let requested = AIModelRoute(
             tier: tier,
@@ -55,6 +80,13 @@ extension AIService {
         }
         let text = outcome.passage.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { throw ReActAgentError.emptyResponse }
-        return text
+        return TextPromptCompletion(
+            text: text,
+            provider: resolved.route.provider,
+            model: resolved.route.model,
+            promptTokens: outcome.usage?.promptTokens,
+            completionTokens: outcome.usage?.completionTokens,
+            totalTokens: outcome.usage?.totalTokens
+        )
     }
 }

@@ -101,6 +101,15 @@ final class AgentStageFeedbackUITests: XCTestCase {
             )
             XCTAssertEqual(expandButton.value as? String, "已展开")
             try saveScreenshot(of: completed, to: outputDir.appendingPathComponent("compaction-expanded-\(appearance).png"))
+
+            if appearance == "light" {
+                let traceLink = completed.buttons["查看这次压缩的执行日志"].firstMatch
+                XCTAssertTrue(traceLink.waitForExistence(timeout: 5))
+                traceLink.tap()
+                XCTAssertTrue(completed.navigationBars["调用详情"].waitForExistence(timeout: 5))
+                XCTAssertTrue(completed.staticTexts["入参"].waitForExistence(timeout: 5))
+                try saveScreenshot(of: completed, to: outputDir.appendingPathComponent("compaction-trace-detail-light.png"))
+            }
             completed.terminate()
         }
 

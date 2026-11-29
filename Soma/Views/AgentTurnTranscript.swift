@@ -51,6 +51,7 @@ struct AgentTurnTranscript: View, Equatable {
                 case let .item(item):
                     AgentTurnItemCard(
                         item: item,
+                        traceID: sourceMessage?.agentTraceID,
                         canRetry: canRetry && item.kind == .error,
                         onRetry: onRetry
                     )
@@ -294,6 +295,7 @@ private struct AgentProcessGroupCard: View {
 
 private struct AgentTurnItemCard: View {
     let item: AgentTurnItem
+    var traceID: UUID?
     var showsChrome = true
     var canRetry = false
     var onRetry: () -> Void = {}
@@ -310,7 +312,7 @@ private struct AgentTurnItemCard: View {
         case .skill, .tool:
             operationCard
         case .compaction:
-            AgentCompactionCardView(item: item)
+            AgentCompactionCardView(item: item, traceID: traceID)
         case .error:
             errorCard
         }

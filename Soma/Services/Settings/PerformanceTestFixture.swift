@@ -326,13 +326,21 @@ enum PerformanceTestFixture {
             text: "继续生成一份完全虚构的长篇训练总结，用于性能测试。",
             turnID: liveTurnID
         ))
+        let responseItems = agentStageItems(startedAt: liveResponseDate)
+        let seededTraceID = seedCompactionTraceIfNeeded(
+            items: responseItems,
+            startedAt: liveResponseDate,
+            turnID: liveTurnID,
+            in: context
+        )
         let responseMessage = CoachMessage(
             date: liveResponseDate,
             sessionID: session.id,
             isFromCoach: true,
             text: "",
+            agentTraceID: seededTraceID,
             agentStatus: agentStageStatus,
-            agentTurnItems: agentStageItems(startedAt: liveResponseDate),
+            agentTurnItems: responseItems,
             turnID: liveTurnID
         )
         context.insert(responseMessage)
@@ -500,6 +508,11 @@ enum PerformanceTestFixture {
                         trigger: .contextOverflow,
                         mode: .summary,
                         strategy: .standardModel,
+                        provider: "OpenAI",
+                        model: "gpt-4.1-mini",
+                        promptTokens: 12480,
+                        completionTokens: 615,
+                        totalTokens: 13095,
                         coveredTurnCount: 18,
                         newlyCompactedCount: 6,
                         remainingHistoryCount: 12,
@@ -559,6 +572,64 @@ enum PerformanceTestFixture {
                 startedAt: startedAt
             )]
         }
+    }
+
+    @MainActor
+    private static func seedCompactionTraceIfNeeded(
+        items: [AgentTurnItem],
+        startedAt: Date,
+        turnID: UUID,
+        in context: ModelContext
+    ) -> UUID? {
+        guard requestedStreamScenario == .agentStages,
+              let compactionItem = items.first(where: { $0.kind == .compaction })
+        else {
+            return nil
+        }
+        let trace = AgentTrace(
+            startedAt: startedAt,
+            provider: "OpenAI",
+            model: "gpt-4.1-mini",
+            endpoint: "https://example.com/v1/chat/completions",
+            dataSpaceRaw: DataSpace.personal.rawValue,
+            userInput: "继续生成一份完全虚构的长篇训练总结，用于性能测试。",
+            contextSnapshot: "虚构压缩 Trace 快照，不包含真实健康记录。",
+            mediaKind: .none,
+            imageCount: 0,
+            turnID: turnID,
+            attemptNumber: 1
+        )
+        let span = AgentTraceSpan(
+            id: compactionItem.id,
+            sequence: 1,
+            kind: .compaction,
+            title: compactionItem.title,
+            status: compactionItem.status,
+            operationID: compactionItem.operationID,
+            phase: compactionItem.phase,
+            startedAt: compactionItem.startedAt,
+            endedAt: compactionItem.endedAt ?? compactionItem.startedAt,
+            input: """
+            [SYSTEM]
+            # Soma 对话上下文压缩器（虚构测试日志示例）
+
+            [USER]
+            ## 已有摘要
+            无已有摘要。
+
+            ## 本次移出历史窗口的对话
+            turn_id=11111111-1111-1111-1111-111111111111 2026-08-01 用户：目标减脂，右肩外展轻微不适。
+            turn_id=22222222-2222-2222-2222-222222222222 2026-08-02 用户：米饭只吃了一半，别按整碗算。
+            """,
+            output: compactionItem.output,
+            metadata: compactionItem.metadata
+        )
+        trace.apply(.span(span))
+        if compactionItem.status == .succeeded {
+            trace.apply(.completed(answer: "已完成虚构汇总。", at: startedAt.addingTimeInterval(4)))
+        }
+        context.insert(trace)
+        return trace.id
     }
 
     /// 只用于 UI 回归：动作定义与本次逐组 evidence 都明确为按时长，验证聊天卡

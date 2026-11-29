@@ -139,19 +139,43 @@ enum ConversationCompactionMiddleware {
 
         var summary = canExtend ? stored?.summary : nil
         var strategy = ConversationCompactionStrategy.deterministic
+        var lastRequestInput: String?
+        var lastCompletion: TextPromptCompletion?
+        var totalPromptTokens = 0
+        var totalCompletionTokens = 0
+        var totalTokens = 0
+        var hasUsage = false
+        func recordUsage(_ completion: TextPromptCompletion) {
+            lastCompletion = completion
+            if let prompt = completion.promptTokens {
+                totalPromptTokens += prompt
+                hasUsage = true
+            }
+            if let completionCount = completion.completionTokens {
+                totalCompletionTokens += completionCount
+                hasUsage = true
+            }
+            if let total = completion.totalTokens {
+                totalTokens += total
+                hasUsage = true
+            }
+        }
         for batch in ConversationSummarySource.batches(sources) {
             let input = ConversationSummarySource.input(existing: summary, exchanges: batch)
+            lastRequestInput = input
             if ai.isTierEnabled(.small),
-               let rawSmall = try? await ai.compactConversation(input, tier: .small),
-               let small = ConversationSummarySource.normalizedModelSummary(rawSmall)
+               let smallCompletion = try? await ai.compactConversationDetailed(input, tier: .small),
+               let small = ConversationSummarySource.normalizedModelSummary(smallCompletion.text)
             {
                 summary = small
                 strategy = .smallModel
-            } else if let rawStandard = try? await ai.compactConversation(input, tier: .standard),
-                      let standard = ConversationSummarySource.normalizedModelSummary(rawStandard)
+                recordUsage(smallCompletion)
+            } else if let standardCompletion = try? await ai.compactConversationDetailed(input, tier: .standard),
+                      let standard = ConversationSummarySource.normalizedModelSummary(standardCompletion.text)
             {
                 summary = standard
                 strategy = .standardModel
+                recordUsage(standardCompletion)
             } else {
                 summary = ConversationSummarySource.deterministic(existing: summary, exchanges: batch)
                 strategy = .deterministic
@@ -212,6 +236,12 @@ enum ConversationCompactionMiddleware {
         }
         try? context.save()
         let endedAt = Date.now
+        let traceInput = lastRequestInput.map {
+            AgentTraceText.modelInput(
+                systemPrompt: SomaPrompt.text("conversation_summary_system_prompt"),
+                userPrompt: $0
+            )
+        }
         onEvent?(.span(AgentTraceSpan(
             kind: .compaction,
             title: "已压缩更早对话",
@@ -220,11 +250,17 @@ enum ConversationCompactionMiddleware {
             phase: .completed,
             startedAt: startedAt,
             endedAt: endedAt,
+            input: traceInput,
             output: summary,
             metadata: AgentCompactionMetadata(
                 trigger: trigger,
                 mode: .summary,
                 strategy: strategy,
+                provider: lastCompletion?.provider.displayName,
+                model: lastCompletion?.model,
+                promptTokens: hasUsage && totalPromptTokens > 0 ? totalPromptTokens : nil,
+                completionTokens: hasUsage && totalCompletionTokens > 0 ? totalCompletionTokens : nil,
+                totalTokens: hasUsage && totalTokens > 0 ? totalTokens : nil,
                 coveredTurnCount: coveredTurnCount,
                 newlyCompactedCount: newlyCompactedCount,
                 remainingHistoryCount: remainingHistoryCount,
@@ -269,7 +305,14 @@ enum ConversationCompactionMiddleware {
 
 extension AIService {
     func compactConversation(_ input: String, tier: AIModelTier) async throws -> String {
-        try await completeTextPrompt(
+        try await compactConversationDetailed(input, tier: tier).text
+    }
+
+    func compactConversationDetailed(
+        _ input: String,
+        tier: AIModelTier
+    ) async throws -> TextPromptCompletion {
+        try await completeTextPromptDetailed(
             system: SomaPrompt.text("conversation_summary_system_prompt"),
             user: input,
             reason: "Session 滚动压缩",

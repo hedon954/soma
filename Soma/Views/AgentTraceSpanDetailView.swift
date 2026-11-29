@@ -163,7 +163,11 @@ struct AgentTraceSpanRow: View {
             }
         case .skill:
             parts.insert(span.status.title, at: 0)
-        case .compaction, .tool, .output:
+        case .compaction:
+            if let tokenSummary = metadata.tokenSummary {
+                parts.append(tokenSummary)
+            }
+        case .tool, .output:
             return parts.first
         }
         return parts.joined(separator: " · ")
@@ -229,10 +233,20 @@ struct AgentTraceSpanDetailView: View {
     }
 
     private var statusLine: String {
-        [
+        let modelRoute: String? = if span.kind == .model {
+            "\(provider)/\(model)"
+        } else if span.kind == .compaction,
+                  let compactionMeta = AgentCompactionMetadata.decode(from: span.metadata),
+                  let compactionModel = compactionMeta.model
+        {
+            compactionMeta.provider.map { "\($0)/\(compactionModel)" } ?? compactionModel
+        } else {
+            nil
+        }
+        return [
             span.status.title,
             TraceStyle.duration(span.durationMilliseconds),
-            span.kind == .model ? "\(provider)/\(model)" : nil
+            modelRoute
         ]
         .compactMap { $0 }
         .joined(separator: " · ")

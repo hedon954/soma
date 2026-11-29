@@ -1,3 +1,4 @@
+import SwiftData
 import SwiftUI
 
 /// 教练页独立的「上下文压缩结果卡片」。
@@ -5,6 +6,7 @@ import SwiftUI
 /// 点击展开即可用原生 Markdown 阅读并复制本次压缩结果，方便排查异常。
 struct AgentCompactionCardView: View {
     let item: AgentTurnItem
+    var traceID: UUID?
     @State private var isExpanded = false
 
     private var presentation: AgentCompactionPresentation {
@@ -36,22 +38,32 @@ struct AgentCompactionCardView: View {
     var body: some View {
         let model = presentation
         VStack(alignment: .leading, spacing: 0) {
-            if model.hasExpandableContent {
-                Button {
-                    withAnimation(.easeInOut(duration: 0.2)) {
-                        isExpanded.toggle()
+            HStack(alignment: .center, spacing: 4) {
+                if model.hasExpandableContent {
+                    Button {
+                        withAnimation(.easeInOut(duration: 0.2)) {
+                            isExpanded.toggle()
+                        }
+                    } label: {
+                        headerContent(model, showsChevron: true)
                     }
-                } label: {
-                    header(model, showsChevron: true)
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(model.accessibilityLabel)
-                .accessibilityValue(isExpanded ? "已展开" : "已收起")
-                .accessibilityHint(isExpanded ? "收起压缩结果详情" : "展开查看压缩结果详情")
-            } else {
-                header(model, showsChevron: false)
-                    .accessibilityElement(children: .combine)
+                    .buttonStyle(.plain)
                     .accessibilityLabel(model.accessibilityLabel)
+                    .accessibilityValue(isExpanded ? "已展开" : "已收起")
+                    .accessibilityHint(isExpanded ? "收起压缩结果详情" : "展开查看压缩结果详情")
+                } else {
+                    headerContent(model, showsChevron: false)
+                        .accessibilityElement(children: .combine)
+                        .accessibilityLabel(model.accessibilityLabel)
+                }
+
+                if let traceID {
+                    CompactionTraceLink(
+                        traceID: traceID,
+                        operationID: item.operationID,
+                        itemID: item.id
+                    )
+                }
             }
 
             if isExpanded, model.hasExpandableContent {
@@ -73,7 +85,7 @@ struct AgentCompactionCardView: View {
         .accessibilityElement(children: .contain)
     }
 
-    private func header(
+    private func headerContent(
         _ model: AgentCompactionPresentation,
         showsChevron: Bool
     ) -> some View {
@@ -109,18 +121,13 @@ struct AgentCompactionCardView: View {
                 }
             }
 
-            Spacer(minLength: 8)
+            Spacer(minLength: 6)
 
             if showsChevron {
-                HStack(spacing: 4) {
-                    Text(isExpanded ? "收起" : "查看")
-                        .font(.caption.weight(.medium))
-                        .foregroundStyle(secondaryInk)
-                    Image(systemName: "chevron.down")
-                        .font(.caption2.weight(.semibold))
-                        .foregroundStyle(secondaryInk)
-                        .rotationEffect(.degrees(isExpanded ? 180 : 0))
-                }
+                Image(systemName: "chevron.down")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(secondaryInk)
+                    .rotationEffect(.degrees(isExpanded ? 180 : 0))
             }
         }
         .frame(minHeight: 32)
@@ -128,14 +135,14 @@ struct AgentCompactionCardView: View {
     }
 
     private func expandedBody(_ model: AgentCompactionPresentation) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 8) {
             Divider()
-                .padding(.top, 10)
+                .padding(.top, 8)
 
             if !model.detailBadges.isEmpty {
-                CompactionBadgeWrapLayout(spacing: 6, lineSpacing: 6) {
+                CompactionBadgeWrapLayout(spacing: 5, lineSpacing: 5) {
                     ForEach(model.detailBadges) { badge in
-                        HStack(spacing: 4) {
+                        HStack(spacing: 3) {
                             Text(badge.label)
                                 .font(.caption2)
                                 .foregroundStyle(secondaryInk)
@@ -143,8 +150,8 @@ struct AgentCompactionCardView: View {
                                 .font(.caption2.weight(.medium))
                                 .foregroundStyle(AppTheme.accent)
                         }
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 4)
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 3)
                         .background(
                             AppTheme.cardBackground,
                             in: Capsule()
@@ -158,9 +165,9 @@ struct AgentCompactionCardView: View {
             }
 
             if let summaryMarkdown = model.summaryMarkdown {
-                VStack(alignment: .leading, spacing: 8) {
+                VStack(alignment: .leading, spacing: 6) {
                     Text(model.mode == .mediaPrune ? "裁减说明" : "当前压缩摘要")
-                        .font(.caption.weight(.medium))
+                        .font(.caption2.weight(.medium))
                         .foregroundStyle(secondaryInk)
 
                     CompactionSummaryMarkdownView(
@@ -168,7 +175,7 @@ struct AgentCompactionCardView: View {
                         secondaryInk: secondaryInk
                     )
                 }
-                .padding(12)
+                .padding(10)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(
                     AppTheme.cardBackground,
@@ -191,7 +198,7 @@ struct AgentCompactionCardView: View {
 }
 
 /// 卡片内紧凑版受控 Markdown 排版：复用 `CoachResponseDocument.parse`，
-/// 使用原生 `Divider()` 和更紧凑的字号，避免窄卡宽度下折行分隔线断行并提升同屏可读性。
+/// 使用原生 `Divider()` 与紧凑字号（标题 `.caption`、正文 `.caption2`），适配手机窄屏阅读。
 private struct CompactionSummaryMarkdownView: View {
     let markdown: String
     let secondaryInk: Color
@@ -201,7 +208,7 @@ private struct CompactionSummaryMarkdownView: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: 4) {
             ForEach(Array(document.blocks.enumerated()), id: \.offset) { index, block in
                 switch block {
                 case let .heading(_, text):
@@ -210,24 +217,24 @@ private struct CompactionSummaryMarkdownView: View {
                             .padding(.vertical, 2)
                     }
                     Text(text)
-                        .font(.footnote.weight(.semibold))
+                        .font(.caption.weight(.semibold))
                         .foregroundStyle(AppTheme.accent)
                         .fixedSize(horizontal: false, vertical: true)
                 case let .paragraph(text):
                     Text(inlineAttributed(text))
-                        .font(.footnote)
+                        .font(.caption2)
                         .foregroundStyle(AppTheme.accent)
                         .lineSpacing(2)
                         .fixedSize(horizontal: false, vertical: true)
                 case let .unorderedList(items):
-                    VStack(alignment: .leading, spacing: 4) {
+                    VStack(alignment: .leading, spacing: 2.5) {
                         ForEach(Array(items.enumerated()), id: \.offset) { _, item in
-                            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                            HStack(alignment: .firstTextBaseline, spacing: 5) {
                                 Text("•")
-                                    .font(.footnote)
+                                    .font(.caption2)
                                     .foregroundStyle(secondaryInk)
                                 Text(inlineAttributed(item))
-                                    .font(.footnote)
+                                    .font(.caption2)
                                     .foregroundStyle(AppTheme.accent)
                                     .lineSpacing(2)
                                     .fixedSize(horizontal: false, vertical: true)
@@ -235,14 +242,14 @@ private struct CompactionSummaryMarkdownView: View {
                         }
                     }
                 case let .orderedList(items):
-                    VStack(alignment: .leading, spacing: 4) {
+                    VStack(alignment: .leading, spacing: 2.5) {
                         ForEach(Array(items.enumerated()), id: \.offset) { itemIndex, item in
-                            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                            HStack(alignment: .firstTextBaseline, spacing: 5) {
                                 Text("\(itemIndex + 1).")
-                                    .font(.footnote.monospacedDigit())
+                                    .font(.caption2.monospacedDigit())
                                     .foregroundStyle(secondaryInk)
                                 Text(inlineAttributed(item))
-                                    .font(.footnote)
+                                    .font(.caption2)
                                     .foregroundStyle(AppTheme.accent)
                                     .lineSpacing(2)
                                     .fixedSize(horizontal: false, vertical: true)
@@ -264,6 +271,71 @@ private struct CompactionSummaryMarkdownView: View {
             markdown: content,
             options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace)
         )) ?? AttributedString(content)
+    }
+}
+
+private struct CompactionTraceLink: View {
+    @Query private var traces: [AgentTrace]
+
+    let operationID: String?
+    let itemID: UUID
+
+    init(traceID: UUID, operationID: String?, itemID: UUID) {
+        self.operationID = operationID
+        self.itemID = itemID
+        var descriptor = FetchDescriptor<AgentTrace>(
+            predicate: #Predicate { $0.id == traceID }
+        )
+        descriptor.fetchLimit = 1
+        _traces = Query(descriptor)
+    }
+
+    var body: some View {
+        if let trace = traces.first {
+            NavigationLink {
+                destination(for: trace)
+            } label: {
+                Image(systemName: "point.3.connected.trianglepath.dotted")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(AppTheme.tint)
+                    .frame(width: 32, height: 32)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("agent-compaction-trace-link")
+            .accessibilityLabel("查看这次压缩的执行日志")
+        }
+    }
+
+    @ViewBuilder
+    private func destination(for trace: AgentTrace) -> some View {
+        if let entry = matchingTimelineEntry(in: trace) {
+            AgentTraceSpanDetailView(
+                entry: entry,
+                provider: trace.provider,
+                model: trace.model
+            )
+        } else {
+            AgentTraceDetailView(trace: trace)
+        }
+    }
+
+    private func matchingTimelineEntry(in trace: AgentTrace) -> AgentTraceTimelineEntry? {
+        var ordinal = 0
+        for span in trace.spans {
+            if span.kind == .compaction {
+                ordinal += 1
+            }
+            let matchesOperation = operationID.map { span.operationID == $0 } ?? false
+            if matchesOperation || span.id == itemID {
+                return AgentTraceTimelineEntry(
+                    span: span,
+                    ordinal: max(1, ordinal),
+                    traceStartedAt: trace.startedAt
+                )
+            }
+        }
+        return nil
     }
 }
 
