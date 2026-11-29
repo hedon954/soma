@@ -268,6 +268,19 @@ const definitions: DeviceToolDefinition[] = [
     parameters: parameters({}),
   },
   {
+    name: "read_session_media",
+    schemaVersion: 1,
+    mutation: false,
+    appDirectOnly: true,
+    parameters: parameters(
+      {
+        turn_id: stringValue,
+        image_indices: { type: "array", items: integerValue },
+      },
+      ["turn_id"],
+    ),
+  },
+  {
     name: "record_energy_context",
     description: "只记录用户明确的生活事实和日期范围内的完整性，不向模型返回健康依据或消耗系数。",
     schemaVersion: 1,

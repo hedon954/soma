@@ -352,6 +352,8 @@ struct AgentToolArguments: Codable, Equatable {
     var exerciseNames: [String]?
     var exercises: [AgentExerciseCreateInput]?
     var workouts: [AgentWorkoutCreateInput]?
+    var turnID: String?
+    var imageIndices: [Int]?
 
     enum CodingKeys: String, CodingKey {
         case caloriesScope = "calories_scope"
@@ -401,6 +403,8 @@ struct AgentToolArguments: Codable, Equatable {
         case exerciseNames = "exercise_names"
         case exercises
         case workouts
+        case turnID = "turn_id"
+        case imageIndices = "image_indices"
     }
 
     init(
@@ -476,7 +480,9 @@ struct AgentToolArguments: Codable, Equatable {
         scheduleName: String? = nil,
         scheduleAnchorDate: String? = nil,
         scheduleSlots: [TrainingScheduleDraftSlotArgument]? = nil,
-        energyContext: EnergyContextPatch? = nil
+        energyContext: EnergyContextPatch? = nil,
+        turnID: String? = nil,
+        imageIndices: [Int]? = nil
     ) {
         self.energyContext = energyContext
         self.questions = questions
@@ -551,5 +557,7 @@ struct AgentToolArguments: Codable, Equatable {
         self.exerciseNames = exerciseNames
         self.exercises = exercises
         self.workouts = workouts
+        self.turnID = turnID
+        self.imageIndices = imageIndices
     }
 }

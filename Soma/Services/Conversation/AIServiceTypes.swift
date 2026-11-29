@@ -75,4 +75,5 @@ struct AgentToolLoopState {
     var observations: [AgentObservation] = []
     var executedMutations = Set<String>()
     var executedReads: [String: AgentToolResult] = [:]
+    var pendingBatchMedia: [AgentSessionMediaLoadOutcome] = []
 }

@@ -27,6 +27,7 @@ enum AgentToolName: String, Codable, CaseIterable, Equatable, Sendable {
     case startProgram = "start_program"
     case proposeTrainingSchedule = "propose_training_schedule"
     case loadSkill = "load_skill"
+    case readSessionMedia = "read_session_media"
     case askUserQuestions = "ask_user_questions"
     case updateWorkout = "update_workout"
     case updateMeal = "update_meal"
@@ -67,7 +68,7 @@ enum AgentToolName: String, Codable, CaseIterable, Equatable, Sendable {
              .getBodyEntry,
              .listPrograms,
              .getProgram,
-             .loadSkill, .askUserQuestions, .proposeTrainingSchedule:
+             .loadSkill, .readSessionMedia, .askUserQuestions, .proposeTrainingSchedule:
             false
         default:
             true
@@ -76,7 +77,7 @@ enum AgentToolName: String, Codable, CaseIterable, Equatable, Sendable {
 
     var schemaVersion: Int {
         switch self {
-        case .askUserQuestions, .proposeTrainingSchedule, .recordEnergyContext, .getDailyEnergy: 1
+        case .askUserQuestions, .proposeTrainingSchedule, .recordEnergyContext, .getDailyEnergy, .readSessionMedia: 1
         case .createExercise:
             5
         case .searchExercises, .updateExercise, .createWorkout,
@@ -159,6 +160,7 @@ enum AgentToolName: String, Codable, CaseIterable, Equatable, Sendable {
         case .deleteProgram: "删除训练课程"
         case .startProgram: "开始课程带练"
         case .loadSkill: "加载 Skill"
+        case .readSessionMedia: "读取历史图片"
         case .askUserQuestions: "等待你的回答"
         case .proposeTrainingSchedule: "起草训练计划"
         case .updateWorkout: "更新训练"
@@ -174,6 +176,6 @@ enum AgentToolName: String, Codable, CaseIterable, Equatable, Sendable {
     }
 
     var isAppDirectOnly: Bool {
-        self == .getDailyEnergy
+        self == .getDailyEnergy || self == .readSessionMedia
     }
 }

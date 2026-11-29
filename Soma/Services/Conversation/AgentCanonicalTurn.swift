@@ -14,7 +14,7 @@ struct AgentCanonicalTurn: Codable, Equatable, Sendable {
         guard let current = checkpoint.initialInput?.messages.last, current.role == .user else { return nil }
         var frames = [current]
         for batch in checkpoint.toolBatches ?? [] {
-            guard batch.isComplete else { return nil }
+            guard batch.isComplete, (batch.injectedMedia ?? []).isEmpty else { return nil }
             if batch.calls.isEmpty {
                 // Recovery frames have no private reasoning text.
                 frames.append(AgentModelMessage(role: .assistant, text: batch.passage))

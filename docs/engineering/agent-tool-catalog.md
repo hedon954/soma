@@ -25,10 +25,10 @@
 每次请求把当轮允许的集合放进 API `tools` 参数；System
 Prompt 不声明 Tool 名称或 Schema。判断发生在 ReAct Loop 开始时，整轮固定。
 
-- 未选快捷按钮时注册当前执行方式可用的全部 Tool，含 `load_skill` 与 `ask_user_questions`。Skill 目录完整可见。`get_daily_energy` 可由 App 直连的模型调用。
+- 未选快捷按钮时注册当前执行方式可用的全部 Tool，含 `load_skill`、`read_session_media`（本机直连）与 `ask_user_questions`。Skill 目录完整可见。`get_daily_energy` 与 `read_session_media` 仅由 App 直连的模型调用。
 - 选中快捷按钮：只暴露该按钮 `toolNames` 与当前协议的交集；按钮绑定 Skill 时首轮直载完整
   Markdown 与专属上下文。ADR 0082 之后曝光边界由按钮持有，Skill 不再声明工具。
-- `ask_user_questions` 始终可用；按钮绑定的确定性操作仍须在当前业务工具曝光范围内。
+- `ask_user_questions` 与 `read_session_media`（本机直连）始终可用；按钮绑定的确定性操作仍须在当前业务工具曝光范围内。
 - 分组（`AgentToolGroup`）只是设置页里勾选工具的分类，不是运行时单位。
 - 已经预加载的事实足够时不得重复查询。
 - 未知 Tool 名称在保存快捷按钮与运行时都被丢弃，解码失败不能执行。
@@ -39,6 +39,7 @@ Prompt 不声明 Tool 名称或 Schema。判断发生在 ReAct Loop 开始时，
 | 组 | Tool | 用途 |
 | --- | --- | --- |
 | core | `load_skill` | 未预选 Skill 时按 ID 读取当前生效 Markdown |
+| core | `read_session_media` | 本机直连只读工具；按当前会话的 `turn_id`（及可选图片序号）重新载入未附带像素的历史原图 |
 | core | `ask_user_questions` | 提问后结束本轮；未设置 selection 时点按即发送。带 selection 时单选或多选，每题自填后一次发送 |
 | exercises | `search_exercises`、`create_exercise`、`update_exercise`、`archive_exercise`、`merge_exercises` | 动作搜索、创建、修正、归档和合并 |
 | workouts | `list_workouts`、`get_workout`、`create_workout`、`update_workout`、`delete_workout` | 训练记录单一职责 CRUD |

@@ -11,6 +11,9 @@ enum ReActAgentPrompt {
         directVideoCount: Int = 0,
         imageAttachmentCount: Int? = nil,
         videoAttachmentCount: Int? = nil,
+        historicalImageCount: Int = 0,
+        historicalVideoCount: Int = 0,
+        unattachedSessionMediaSummary: String? = nil,
         configuration: AgentPromptConfiguration
     ) -> String {
         if configuration.scene == .performanceReview {
@@ -27,17 +30,36 @@ enum ReActAgentPrompt {
             skills = catalog.isEmpty ? "无可用 Skill。" : catalog
         }
 
-        let media: String
-        if (imageAttachmentCount ?? imageCount) == 0, (videoAttachmentCount ?? 0) == 0, !hasVideo {
-            media = "无媒体。"
+        var mediaLines: [String] = []
+        let hasCurrent = (imageAttachmentCount ?? imageCount) > 0 || (videoAttachmentCount ?? 0) > 0 || hasVideo
+        if !hasCurrent {
+            if historicalImageCount > 0 || historicalVideoCount > 0 {
+                mediaLines.append("本轮无新上传附件。")
+                mediaLines.append(
+                    "本次请求的更早历史消息中已附带原画面：\(historicalImageCount) 张图片、\(historicalVideoCount) 个视频，可直接重新查看这些原图或视频回答。"
+                )
+            } else {
+                mediaLines.append("本轮无新上传附件，本次请求的历史消息中也未附带画面像素。")
+            }
         } else {
             let originalImages = imageAttachmentCount ?? imageCount
             let originalVideos = videoAttachmentCount ?? (hasVideo ? 1 : 0)
-            media = """
-            原始附件：\(originalImages) 张图片、\(originalVideos) 个视频。
-            当前请求实际提供：\(imageCount) 张图片、\(directVideoCount) 个完整视频。
-            """
+            mediaLines.append("原始附件：\(originalImages) 张图片、\(originalVideos) 个视频。")
+            mediaLines.append("当前请求实际提供：\(imageCount) 张图片、\(directVideoCount) 个完整视频。")
+            if historicalImageCount > 0 || historicalVideoCount > 0 {
+                mediaLines.append("更早历史消息中另附带原画面：\(historicalImageCount) 张图片、\(historicalVideoCount) 个视频。")
+            }
         }
+        if let unattached = unattachedSessionMediaSummary?.trimmingCharacters(in: .whitespacesAndNewlines),
+           !unattached.isEmpty
+        {
+            let canReadSessionMedia = configuration.tools.contains { $0.name == .readSessionMedia }
+            let header = canReadSessionMedia
+                ? "会话内未附带像素的更早图片回合（需要查看或核对原图细节时，可按 turn_id 调用读取历史图片工具）："
+                : "会话内未附带像素的更早图片回合："
+            mediaLines.append(header + "\n" + unattached)
+        }
+        let media = mediaLines.joined(separator: "\n")
         let normalizedContext = context.trimmingCharacters(in: .whitespacesAndNewlines)
         return SomaPrompt.text("coach_user_prompt", [
             "persona": configuration.coachPersona ?? "沿用本次任务已冻结的偏好。",

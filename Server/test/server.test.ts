@@ -838,14 +838,16 @@ test("worker returns invalid tool arguments to the model for correction", async 
   );
 });
 
-test("the direct daily energy tool is unavailable through the remote worker", () => {
-  assert.equal(deviceToolRegistry.has("get_daily_energy"), false);
-  assert.throws(() => validateDeviceTool({
-    name: "get_daily_energy",
-    schemaVersion: 1,
-    arguments: {},
-    allowedNames: ["get_daily_energy"],
-  }), /设备不支持该 Tool Schema/);
+test("the direct daily energy and session media tools are unavailable through the remote worker", () => {
+  for (const name of ["get_daily_energy", "read_session_media"]) {
+    assert.equal(deviceToolRegistry.has(name), false);
+    assert.throws(() => validateDeviceTool({
+      name,
+      schemaVersion: 1,
+      arguments: name === "read_session_media" ? { turn_id: "00000000-0000-0000-0000-000000000001" } : {},
+      allowedNames: [name],
+    }), /设备不支持该 Tool Schema/);
+  }
 });
 
 test("plan schema 3 validates nested prescriptions and keeps schema 2 registered", () => {

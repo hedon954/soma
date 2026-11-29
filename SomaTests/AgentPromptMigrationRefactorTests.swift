@@ -171,7 +171,7 @@ final class AgentPromptMigrationRefactorTests: XCTestCase {
         )
         let tools = AgentToolExposurePolicy.tools(selectedShortcut: shortcut)
         XCTAssertEqual(Set(tools), [
-            .listMeals, .getMeal, .createMeal, .updateMeal, .deleteMeal, .getDailyEnergy, .askUserQuestions
+            .listMeals, .getMeal, .createMeal, .updateMeal, .deleteMeal, .getDailyEnergy, .readSessionMedia, .askUserQuestions
         ])
         XCTAssertFalse(tools.contains(.loadSkill))
     }

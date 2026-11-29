@@ -17,6 +17,8 @@ struct AgentRunPreparationRequest {
     var configuration: AgentPromptConfiguration?
     var turnID: UUID?
     var historySummary: String?
+    var unattachedSessionMediaSummary: String?
+    var sessionMediaReloader: ((AgentCheckpointInjectedMedia) -> [Data])?
 }
 
 struct PreparedAgentRun {
@@ -26,6 +28,7 @@ struct PreparedAgentRun {
     var apiKey: String
     var support: MultimodalSupport
     var historicalImageCount: Int
+    var loadedLoopImageCount: Int = 0
     var hasVisualInput: Bool
     var userPrompt: String
     var traceInput: String
@@ -98,6 +101,9 @@ extension AIService {
             directVideoCount: request.videos.count,
             imageAttachmentCount: request.imageAttachmentCount,
             videoAttachmentCount: request.videoAttachmentCount,
+            historicalImageCount: historicalImageCount,
+            historicalVideoCount: historicalVideoCount,
+            unattachedSessionMediaSummary: request.unattachedSessionMediaSummary,
             configuration: configuration
         )
         let historyForPrompt = request.history
@@ -146,7 +152,11 @@ extension AIService {
             skillSnapshots: configuration.skills
         )
         let batches = request.checkpoint?.toolBatches ?? []
-        restoreCheckpointBatches(batches, state: &toolState)
+        let restoredLoopImageCount = restoreCheckpointBatches(
+            batches,
+            state: &toolState,
+            sessionMediaReloader: request.sessionMediaReloader
+        )
         let videosByID = Dictionary(uniqueKeysWithValues: modelInput.media.compactMap { payload -> (String, AgentVideoInput)? in
             guard case let .video(id, input) = payload else { return nil }
             return (id, input)
@@ -166,7 +176,8 @@ extension AIService {
             apiKey: routing.apiKey,
             support: support,
             historicalImageCount: historicalImageCount,
-            hasVisualInput: hasVisualInput,
+            loadedLoopImageCount: restoredLoopImageCount,
+            hasVisualInput: hasVisualInput || restoredLoopImageCount > 0,
             userPrompt: userPrompt,
             traceInput: AgentTraceText.modelInput(
                 systemPrompt: systemPrompt,
@@ -264,7 +275,9 @@ extension AIService {
     ) -> [AgentToolName] {
         let restored = request.checkpoint?.restoredToolNames ?? []
         if !restored.isEmpty {
-            return AgentToolExposurePolicy.tools(names: restored + [AgentToolName.askUserQuestions.rawValue])
+            return AgentToolExposurePolicy.tools(
+                names: restored + [AgentToolName.askUserQuestions.rawValue, AgentToolName.readSessionMedia.rawValue]
+            )
         }
         let shortcut = request.selectedShortcutID.flatMap {
             AgentInputShortcutStore.shortcut(id: $0, defaults: defaults)

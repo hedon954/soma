@@ -98,6 +98,20 @@ extension ConversationProcessingService {
             selectedShortcutID: job.selectedShortcutID
         )).forRemoteExecution
         let selectedSkill = configuration.skills.first { $0.id == configuration.selectedSkillID }
+        let historicalImageCount = preparedHistory.history.reduce(0) { $0 + $1.images.count }
+        let historicalVideoCount = preparedHistory.history.reduce(0) { $0 + $1.videos.count }
+        let loadedCountsByTurnID = Dictionary(
+            preparedHistory.history.compactMap { exchange -> (UUID, Int)? in
+                guard let id = exchange.turnID else { return nil }
+                return (id, exchange.images.count)
+            },
+            uniquingKeysWith: max
+        )
+        let unattachedSessionMediaSummary = isPerformanceReview ? nil : SessionMediaIndex.unattachedSummary(
+            exchanges: preparedHistory.projection.exchanges,
+            evicted: preparedHistory.projection.evictedExchanges,
+            loadedCountsByTurnID: loadedCountsByTurnID
+        )
         let userPrompt = ReActAgentPrompt.user(
             text: userMessage.text,
             context: agentContext,
@@ -106,6 +120,9 @@ extension ConversationProcessingService {
             directVideoCount: media.videos.count,
             imageAttachmentCount: media.imageCount,
             videoAttachmentCount: media.videoCount,
+            historicalImageCount: historicalImageCount,
+            historicalVideoCount: historicalVideoCount,
+            unattachedSessionMediaSummary: unattachedSessionMediaSummary,
             configuration: configuration
         )
         var modelInput = try AgentModelInputBuilder.build(
@@ -135,9 +152,16 @@ extension ConversationProcessingService {
             job.contextSnapshot = snapshot
             try? context.modelContext.save()
         }
+        let resolvedMediaMode: AgentMediaMode = if historicalVideoCount > 0 || media.hasVideo {
+            .directVideo
+        } else if !media.frames.isEmpty || historicalImageCount > 0 {
+            .images
+        } else {
+            media.mode
+        }
         return PreparedRemoteAgentSubmission(
             modelInput: modelInput,
-            mediaMode: preparedHistory.history.contains(where: { !$0.videos.isEmpty }) ? .directVideo : media.mode,
+            mediaMode: resolvedMediaMode,
             historyExchangeCount: preparedHistory.history.count,
             compactionSummary: compaction.didUpdate ? compaction.summary : nil,
             compactionStrategy: compaction.strategy

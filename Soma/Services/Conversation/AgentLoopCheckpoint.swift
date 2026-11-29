@@ -151,6 +151,7 @@ struct AgentCheckpointToolBatch: Codable, Equatable, @unchecked Sendable {
     var reasoning: String? = nil
     var calls: [AgentCheckpointToolCall]
     var completedResults: [AgentCheckpointToolResult]
+    var injectedMedia: [AgentCheckpointInjectedMedia]? = nil
 
     var isComplete: Bool {
         completedResults.count == calls.count

@@ -28,6 +28,7 @@ struct AgentStreamStepRequest {
     var images: [Data]
     var videos: [AgentVideoInput]
     var hasVideo: Bool
+    var historicalImageCount: Int = 0
     var step: Int
     var route: AIModelRoute
     var apiKey: String
@@ -184,7 +185,12 @@ extension AIService {
     ) async throws -> AgentStreamOutcome {
         var requestAttempt = 0
         var transientRetryCount = 0
-        let mediaMode = initialMediaMode(images: request.images, videos: request.videos, hasVideo: request.hasVideo)
+        let mediaMode = initialMediaMode(
+            images: request.images,
+            videos: request.videos,
+            hasVideo: request.hasVideo,
+            historicalImageCount: request.historicalImageCount
+        )
         while true {
             requestAttempt += 1
             do {
@@ -419,7 +425,8 @@ extension AIService {
     func initialMediaMode(
         images: [Data],
         videos: [AgentVideoInput],
-        hasVideo: Bool
+        hasVideo: Bool,
+        historicalImageCount: Int = 0
     ) -> AgentMediaMode {
         if !videos.isEmpty {
             return .directVideo
@@ -427,7 +434,7 @@ extension AIService {
         if hasVideo {
             return .directVideo
         }
-        return images.isEmpty ? .text : .images
+        return images.isEmpty && historicalImageCount == 0 ? .text : .images
     }
 
     func shouldRetryStream(_ error: Error) -> Bool {

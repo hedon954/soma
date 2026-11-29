@@ -17,7 +17,7 @@ enum ConversationRecorder {
     ) -> AgentToolResult {
         // Startup migration repairs historical IDs. These two create tools allocate
         // only their new rows and already require stable referenced exercise IDs.
-        if call.name != .createMeal, call.name != .createWorkout, call.name != .getDailyEnergy {
+        if call.name != .createMeal, call.name != .createWorkout, call.name != .getDailyEnergy, call.name != .readSessionMedia {
             try? BusinessIDAllocator.assignMissingIDs(in: context)
         }
         let occurredAt: Date?
@@ -79,6 +79,8 @@ enum ConversationRecorder {
             )
         case .loadSkill:
             .failure("load_skill 应由 Agent 运行时处理。")
+        case .readSessionMedia:
+            .failure("历史图片读取由 App 直连的 Agent 运行时执行。", code: "tool_unavailable", retryable: false)
         case .submitFeedback:
             .failure("submit_feedback 应由 Agent 运行时异步处理。")
         case .updateGym:

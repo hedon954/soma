@@ -16,7 +16,7 @@ enum AgentToolGroup: String, CaseIterable, Sendable {
     var tools: [AgentToolName] {
         switch self {
         case .core:
-            [.loadSkill, .askUserQuestions]
+            [.loadSkill, .readSessionMedia, .askUserQuestions]
         case .exercises:
             [
                 .searchExercises,
@@ -94,7 +94,9 @@ enum AgentToolExposurePolicy {
         guard let selectedShortcut else { return orderedTools }
         let selected = Set(selectedShortcut.toolNames)
         guard !selected.isEmpty else { return orderedTools }
-        return orderedTools.filter { selected.contains($0.rawValue) || $0 == .askUserQuestions }
+        return orderedTools.filter {
+            selected.contains($0.rawValue) || $0 == .askUserQuestions || $0 == .readSessionMedia
+        }
     }
 
     static func tools(names: [String]) -> [AgentToolName] {

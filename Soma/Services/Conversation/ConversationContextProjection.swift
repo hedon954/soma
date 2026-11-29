@@ -163,7 +163,7 @@ struct ConversationContextProjection {
 enum HistoricalMediaSelectionPolicy {
     static func mediaKind(for text: String) -> MediaKind? {
         let lower = text.lowercased()
-        let image = ["张", "照片", "图片", "这张图", "photo", "image"].contains { lower.contains($0) }
+        let image = ["张", "照片", "图片", "这张图", "原图", "小票", "截图", "photo", "image"].contains { lower.contains($0) }
         let video = ["视频", "录像", "video"].contains { lower.contains($0) }
         if image == video {
             return nil
@@ -173,7 +173,7 @@ enum HistoricalMediaSelectionPolicy {
 
     static func imageOrdinal(in text: String, hasCurrentMedia: Bool = false) -> Int? {
         if hasCurrentMedia {
-            let historicalOrdinal = #/(?:上次|上轮|上一轮|之前|前面|刚才|上一条)(?:发过的|发的|里的|的)?\s*第\s*(?:[0-9]+|[一二三四五六七八九十]{1,2})\s*张/#
+            let historicalOrdinal = #/(?:上次|上轮|上一轮|之前|前面|刚才|刚刚|上一条)(?:发过的|发的|里的|的)?\s*第\s*(?:[0-9]+|[一二三四五六七八九十]{1,2})\s*张/#
             guard text.contains(historicalOrdinal) else { return nil }
         }
         let matches = text.matches(of: #/第\s*([0-9]+|[一二三四五六七八九十]{1,2})\s*张/#)
@@ -186,6 +186,7 @@ enum HistoricalMediaSelectionPolicy {
     }
 
     /// 压缩窗口内的历史画面保持在原消息上。指定序号时只取那一张，避免把整窗画面打乱序号。
+    /// 若用户明确提到照片/图片/视频等媒体但窗口内已无旧图，则从已压缩历史中回补最近两轮媒体。
     static func selectedTurnIDs(
         currentText: String,
         hasCurrentMedia: Bool,
@@ -204,8 +205,20 @@ enum HistoricalMediaSelectionPolicy {
         let live = exchanges.filter {
             $0.mediaAttachments.contains { $0.kind == .image || $0.kind == .video }
         }.map(\.turnID)
-        guard !live.isEmpty else { return explicit }
-        var ids = live
+        var ids: [UUID] = []
+        let kind = mediaKind(for: currentText)
+        if kind != nil {
+            let archivedMatches = archived
+                .filter { $0.mediaAttachments.contains { $0.kind == kind } }
+                .suffix(2)
+                .map(\.turnID)
+            for id in archivedMatches where !ids.contains(id) {
+                ids.append(id)
+            }
+        }
+        for id in live where !ids.contains(id) {
+            ids.append(id)
+        }
         for id in explicit where !ids.contains(id) {
             ids.append(id)
         }
@@ -242,8 +255,9 @@ enum HistoricalMediaSelectionPolicy {
         let text = currentText.lowercased()
         let kind = mediaKind(for: text)
         let refersToEarlierMedia = [
-            "上一张", "上张", "刚才", "上一条", "那个视频", "上个视频", "刚发",
-            "之前那张", "前一张", "that photo", "previous video", "上次发的", "前面发的"
+            "上一张", "上张", "刚才", "刚刚", "那张", "上一条", "那个视频", "上个视频", "刚发",
+            "之前那张", "前一张", "that photo", "previous video", "上次发的", "前面发的",
+            "重新看", "再看", "重看", "看原图", "看下原图", "核对原图"
         ].contains { text.contains($0) }
             || (kind != nil && ["之前的", "以前的", "上轮", "历史"].contains { text.contains($0) })
         let comparison = ["对比", "比较", "这两张", "那两个视频", "分别看", "compare"]

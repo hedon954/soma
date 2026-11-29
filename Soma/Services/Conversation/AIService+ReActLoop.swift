@@ -18,7 +18,10 @@ extension AIService {
         configuration: AgentPromptConfiguration? = nil,
         turnID: UUID? = nil,
         historySummary: String? = nil,
+        unattachedSessionMediaSummary: String? = nil,
         firstStepDeadlineEnabled: Bool = true,
+        sessionMediaLoader: ((AgentToolCall) async throws -> AgentSessionMediaLoadOutcome)? = nil,
+        sessionMediaReloader: ((AgentCheckpointInjectedMedia) -> [Data])? = nil,
         onCheckpoint: ((AgentLoopCheckpoint) -> Void)? = nil,
         trace: ((AgentTraceEvent) -> Void)? = nil,
         execute: (AgentToolCall) async throws -> AgentToolResult
@@ -38,7 +41,9 @@ extension AIService {
             checkpoint: checkpoint,
             configuration: configuration,
             turnID: turnID,
-            historySummary: historySummary
+            historySummary: historySummary,
+            unattachedSessionMediaSummary: unattachedSessionMediaSummary,
+            sessionMediaReloader: sessionMediaReloader
         ))
         let videos = prepared.videos
         let selectedRoute = prepared.selectedRoute
@@ -47,7 +52,8 @@ extension AIService {
         let key = prepared.apiKey
         let support = prepared.support
         let historicalImageCount = prepared.historicalImageCount
-        let hasVisualInput = prepared.hasVisualInput
+        var loadedLoopImageCount = prepared.loadedLoopImageCount
+        var hasVisualInput = prepared.hasVisualInput
         let userPrompt = prepared.userPrompt
         let traceInput = prepared.traceInput
         var currentModelStep = prepared.currentModelStep
@@ -80,43 +86,49 @@ extension AIService {
             throw error
         }
 
+        func executeToolBatch(at batchIndex: Int, modelStep: Int) async throws {
+            let startIndex = checkpointBatches[batchIndex].completedResults.count
+            for callIndex in startIndex ..< checkpointBatches[batchIndex].calls.count {
+                try Task.checkCancellation()
+                guard completedOperationCount < maxSteps else {
+                    throw ReActAgentError.stepLimit(maxSteps: maxSteps)
+                }
+                let operationStep = completedOperationCount + 1
+                let checkpointCall = checkpointBatches[batchIndex].calls[callIndex]
+                let result = try await applyResolvedToolCall(
+                    native: checkpointCall.native,
+                    call: checkpointCall.action,
+                    preflightResult: checkpointCall.preflightResult,
+                    step: operationStep,
+                    state: &toolState,
+                    sessionMediaLoader: sessionMediaLoader,
+                    execute: execute,
+                    trace: trace
+                )
+                checkpointBatches[batchIndex].completedResults.append(
+                    AgentCheckpointToolResult(step: operationStep, call: checkpointCall, result: result)
+                )
+                completedOperationCount = operationStep
+                if checkpointBatches[batchIndex].isComplete {
+                    let injectedCount = flushInjectedBatchMedia(into: &toolState, batch: &checkpointBatches[batchIndex])
+                    if injectedCount > 0 {
+                        loadedLoopImageCount += injectedCount
+                        hasVisualInput = true
+                    }
+                }
+                let nextStep = checkpointBatches[batchIndex].isComplete ? modelStep + 1 : modelStep
+                persistCheckpoint(nextModelStep: nextStep)
+            }
+            try pauseForRecordSaveRetry(batchIndex: batchIndex)
+        }
+
         persistCheckpoint(nextModelStep: currentModelStep)
         do {
             if let pendingBatchIndex = checkpointBatches.indices.last,
                !checkpointBatches[pendingBatchIndex].isComplete
             {
                 let pendingModelStep = checkpointBatches[pendingBatchIndex].modelStep
-                let nextCallIndex = checkpointBatches[pendingBatchIndex].completedResults.count
-                for callIndex in nextCallIndex ..< checkpointBatches[pendingBatchIndex].calls.count {
-                    try Task.checkCancellation()
-                    guard completedOperationCount < maxSteps else {
-                        throw ReActAgentError.stepLimit(maxSteps: maxSteps)
-                    }
-                    let operationStep = completedOperationCount + 1
-                    let checkpointCall = checkpointBatches[pendingBatchIndex].calls[callIndex]
-                    let result = try await applyResolvedToolCall(
-                        native: checkpointCall.native,
-                        call: checkpointCall.action,
-                        preflightResult: checkpointCall.preflightResult,
-                        step: operationStep,
-                        state: &toolState,
-                        execute: execute,
-                        trace: trace
-                    )
-                    checkpointBatches[pendingBatchIndex].completedResults.append(
-                        AgentCheckpointToolResult(
-                            step: operationStep,
-                            call: checkpointCall,
-                            result: result
-                        )
-                    )
-                    completedOperationCount = operationStep
-                    let nextStep = checkpointBatches[pendingBatchIndex].isComplete
-                        ? pendingModelStep + 1
-                        : pendingModelStep
-                    persistCheckpoint(nextModelStep: nextStep)
-                }
-                try pauseForRecordSaveRetry(batchIndex: pendingBatchIndex)
+                try await executeToolBatch(at: pendingBatchIndex, modelStep: pendingModelStep)
                 currentModelStep = pendingModelStep + 1
             }
 
@@ -135,6 +147,7 @@ extension AIService {
                 let textItemID = UUID()
                 let reasoningItemID = UUID()
                 let modelStartedAt = Date()
+                let effectiveHistoricalImageCount = historicalImageCount + loadedLoopImageCount
                 let stepStart = AgentModelStepStart(
                     spanID: modelSpanID,
                     operationStep: operationStep,
@@ -143,12 +156,13 @@ extension AIService {
                     traceInput: traceInput,
                     route: selectedRoute,
                     historyExchangeCount: history.count,
-                    historicalImageCount: historicalImageCount,
+                    historicalImageCount: effectiveHistoricalImageCount,
                     directVideoCount: videos.count,
                     mediaMode: initialMediaMode(
                         images: images,
                         videos: videos,
-                        hasVideo: hasVideo
+                        hasVideo: hasVideo,
+                        historicalImageCount: effectiveHistoricalImageCount
                     ),
                     messageCount: toolState.messages.count,
                     exposedToolNames: toolState.exposedToolNames,
@@ -173,6 +187,7 @@ extension AIService {
                             images: images,
                             videos: videos,
                             hasVideo: hasVideo,
+                            historicalImageCount: effectiveHistoricalImageCount,
                             step: currentModelStep,
                             route: selectedRoute,
                             apiKey: key,
@@ -188,7 +203,7 @@ extension AIService {
                         history: history,
                         checkpointWasProvided: checkpoint != nil,
                         clearedHistoryFrames: clearedHistoryFrames,
-                        historicalImageCount: historicalImageCount,
+                        historicalImageCount: effectiveHistoricalImageCount,
                         hasVisualInput: hasVisualInput,
                         multimodalSupport: support
                     ),
@@ -280,35 +295,7 @@ extension AIService {
                 persistCheckpoint(nextModelStep: currentModelStep)
 
                 let batchIndex = checkpointBatches.count - 1
-                for callIndex in checkpointCalls.indices {
-                    guard completedOperationCount < maxSteps else {
-                        throw ReActAgentError.stepLimit(maxSteps: maxSteps)
-                    }
-                    let checkpointCall = checkpointCalls[callIndex]
-                    let toolStep = completedOperationCount + 1
-                    let result = try await applyResolvedToolCall(
-                        native: checkpointCall.native,
-                        call: checkpointCall.action,
-                        preflightResult: checkpointCall.preflightResult,
-                        step: toolStep,
-                        state: &toolState,
-                        execute: execute,
-                        trace: trace
-                    )
-                    checkpointBatches[batchIndex].completedResults.append(
-                        AgentCheckpointToolResult(
-                            step: toolStep,
-                            call: checkpointCall,
-                            result: result
-                        )
-                    )
-                    completedOperationCount = toolStep
-                    let nextStep = checkpointBatches[batchIndex].isComplete
-                        ? currentModelStep + 1
-                        : currentModelStep
-                    persistCheckpoint(nextModelStep: nextStep)
-                }
-                try pauseForRecordSaveRetry(batchIndex: batchIndex)
+                try await executeToolBatch(at: batchIndex, modelStep: currentModelStep)
                 if let outcome = try completeQuestionIfNeeded(observations: toolState.observations, trace: trace) {
                     return outcome
                 }
@@ -349,6 +336,7 @@ extension AIService {
         preflightResult: AgentToolResult? = nil,
         step: Int,
         state: inout AgentToolLoopState,
+        sessionMediaLoader: ((AgentToolCall) async throws -> AgentSessionMediaLoadOutcome)? = nil,
         execute: (AgentToolCall) async throws -> AgentToolResult,
         trace: ((AgentTraceEvent) -> Void)?
     ) async throws -> AgentToolResult {
@@ -413,6 +401,17 @@ extension AIService {
                     result = try await execute(call)
                 } else {
                     result = .failure("本轮未开放日账读取。", code: "tool_unavailable", retryable: false)
+                }
+                wasDeduplicated = false
+            } else if call.name == .readSessionMedia {
+                if state.exposedToolNames.contains(call.name.rawValue), let sessionMediaLoader {
+                    let loaded = try await sessionMediaLoader(call)
+                    result = loaded.result
+                    if loaded.result.ok, !loaded.images.isEmpty {
+                        state.pendingBatchMedia.append(loaded)
+                    }
+                } else {
+                    result = .failure("本轮未开放历史图片读取。", code: "tool_unavailable", retryable: false)
                 }
                 wasDeduplicated = false
             } else if let mutationSignature,
@@ -517,10 +516,13 @@ extension AIService {
         return result
     }
 
+    @discardableResult
     func restoreCheckpointBatches(
         _ batches: [AgentCheckpointToolBatch],
-        state: inout AgentToolLoopState
-    ) {
+        state: inout AgentToolLoopState,
+        sessionMediaReloader: ((AgentCheckpointInjectedMedia) -> [Data])? = nil
+    ) -> Int {
+        var restoredImages = 0
         for batch in batches {
             let assistantMessageIndex = state.messages.count
             state.messages.append(ChatCompletionParameters.Message(
@@ -549,7 +551,7 @@ extension AIService {
                     if result.ok {
                         state.executedMutations.insert(call.signature)
                     }
-                } else if call.name != .loadSkill {
+                } else if call.name != .loadSkill, call.name != .readSessionMedia {
                     state.executedReads[call.signature] = result
                 }
                 state.messages.append(ChatCompletionParameters.Message(
@@ -558,7 +560,55 @@ extension AIService {
                     toolCallID: completed.call.id
                 ))
             }
+            if let injected = batch.injectedMedia, !injected.isEmpty, let sessionMediaReloader {
+                let images = injected.flatMap { sessionMediaReloader($0) }
+                if !images.isEmpty {
+                    let caption = injected.map(\.caption).joined(separator: "\n")
+                    state.messages.append(ChatCompletionParameters.Message(
+                        role: .user,
+                        content: agentUserContent(
+                            prompt: caption,
+                            images: images,
+                            maximumImageCount: images.count
+                        )
+                    ))
+                    restoredImages += images.count
+                }
+            }
         }
+        return restoredImages
+    }
+
+    private func flushInjectedBatchMedia(
+        into state: inout AgentToolLoopState,
+        batch: inout AgentCheckpointToolBatch
+    ) -> Int {
+        let pending = state.pendingBatchMedia
+        guard !pending.isEmpty else { return 0 }
+        state.pendingBatchMedia = []
+        let images = pending.flatMap(\.images)
+        guard !images.isEmpty else { return 0 }
+        let caption = pending.map(\.caption).joined(separator: "\n")
+        state.messages.append(ChatCompletionParameters.Message(
+            role: .user,
+            content: agentUserContent(
+                prompt: caption,
+                images: images,
+                maximumImageCount: images.count
+            )
+        ))
+        let metadata = pending.compactMap { item -> AgentCheckpointInjectedMedia? in
+            guard let turnID = item.turnID, !item.imageIndices.isEmpty else { return nil }
+            return AgentCheckpointInjectedMedia(
+                turnID: turnID,
+                imageIndices: item.imageIndices,
+                caption: item.caption
+            )
+        }
+        if !metadata.isEmpty {
+            batch.injectedMedia = (batch.injectedMedia ?? []) + metadata
+        }
+        return images.count
     }
 
     func agentUserContent(
@@ -590,7 +640,6 @@ extension AIService {
         """
     }
 
-    /// step ≥ 2 时去掉历史 user 消息中的图片 parts，只保留文字占位，降低重复 prefill。
     func loadSkill(_ call: AgentToolCall, snapshots: [AgentModelSkillSnapshot]? = nil) -> AgentToolResult {
         guard let skillID = call.arguments.skillID?
             .trimmingCharacters(in: .whitespacesAndNewlines),

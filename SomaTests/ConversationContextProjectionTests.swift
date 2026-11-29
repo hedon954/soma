@@ -444,6 +444,217 @@ final class ConversationContextProjectionTests: XCTestCase {
                 .contains("4组8次60kg") == true
         )
     }
+
+    func testArchivedMediaIsRecoveredOnNaturalPhotoFollowUpsOnly() {
+        let receipt1 = ConversationContextProjection.Exchange(
+            turnID: UUID(),
+            date: Date(timeIntervalSince1970: 100),
+            userText: "这是两人份，我吃一半",
+            mediaAttachments: [.init(kind: .image, path: "receipt-1.jpg")]
+        )
+        let receipt2 = ConversationContextProjection.Exchange(
+            turnID: UUID(),
+            date: Date(timeIntervalSince1970: 200),
+            userText: "嫩肉两份",
+            mediaAttachments: [.init(kind: .image, path: "receipt-2.jpg")]
+        )
+        let recentText = ConversationContextProjection.Exchange(
+            turnID: UUID(),
+            date: Date(timeIntervalSince1970: 300),
+            userText: "今晚散步了",
+            mediaAttachments: []
+        )
+
+        for query in ["我刚刚给你发过什么照片", "那张小票的信息你还能读到吗", "重新看一下图片"] {
+            XCTAssertEqual(
+                HistoricalMediaSelectionPolicy.selectedTurnIDs(
+                    currentText: query,
+                    hasCurrentMedia: false,
+                    exchanges: [recentText],
+                    archived: [receipt1, receipt2]
+                ),
+                [receipt1.turnID, receipt2.turnID],
+                query
+            )
+        }
+        XCTAssertTrue(
+            HistoricalMediaSelectionPolicy.selectedTurnIDs(
+                currentText: "明天练背怎么安排",
+                hasCurrentMedia: false,
+                exchanges: [recentText],
+                archived: [receipt1, receipt2]
+            ).isEmpty
+        )
+    }
+
+    @MainActor
+    func testSessionMediaToolLoadsArchivedPhotoIntoNextReActStepAndEnforcesSessionBoundary() async throws {
+        let suiteName = "SomaTests.sessionMedia.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        let spaces = DataSpaceController(defaults: defaults, isStoredInMemoryOnly: true)
+        let context = ModelContext(spaces.personalContainer)
+
+        let imageData = UIGraphicsImageRenderer(size: CGSize(width: 8, height: 8))
+            .jpegData(withCompressionQuality: 0.8) { ctx in
+                UIColor.systemOrange.setFill()
+                ctx.fill(CGRect(x: 0, y: 0, width: 8, height: 8))
+            }
+        let mediaPath = try MediaStore.saveImage(imageData)
+        defer { MediaStore.removeStoredFile(at: mediaPath) }
+
+        let session = ConversationSession()
+        let otherSession = ConversationSession()
+        let photoTurnID = UUID()
+        let otherTurnID = UUID()
+        context.insert(session)
+        context.insert(otherSession)
+        context.insert(CoachMessage(
+            date: Date(timeIntervalSince1970: 100),
+            sessionID: session.id,
+            isFromCoach: false,
+            text: "这是两人份，我吃一半",
+            mediaKind: .image,
+            mediaPath: mediaPath,
+            mediaAttachments: [.init(kind: .image, path: mediaPath)],
+            turnID: photoTurnID
+        ))
+        context.insert(CoachMessage(
+            date: Date(timeIntervalSince1970: 105),
+            sessionID: otherSession.id,
+            isFromCoach: false,
+            text: "别的会话照片",
+            mediaKind: .image,
+            mediaPath: mediaPath,
+            mediaAttachments: [.init(kind: .image, path: mediaPath)],
+            turnID: otherTurnID
+        ))
+        try context.save()
+
+        // Cross-session access must be rejected.
+        let crossSession = AgentSessionMediaRead.load(
+            call: AgentToolCall(
+                name: .readSessionMedia,
+                arguments: AgentToolArguments(turnID: otherTurnID.uuidString)
+            ),
+            sessionID: session.id,
+            excludingTurnID: nil,
+            frameLimit: 4,
+            in: context
+        )
+        XCTAssertFalse(crossSession.result.ok)
+        XCTAssertEqual(crossSession.result.code, "not_found")
+        XCTAssertTrue(crossSession.images.isEmpty)
+
+        // End-to-end ReAct loop: model calls read_session_media and receives image_url on step 2.
+        let transport = SessionMediaLoopMockTransport(targetTurnID: photoTurnID)
+        let ai = AIService(
+            defaults: defaults,
+            apiKeyOverride: "test-key",
+            agentStreamLoader: transport.load
+        )
+        ai.configure(provider: .openAI, baseURL: "https://example.com/v1", model: "gpt-4.1-mini")
+
+        let unattached = SessionMediaIndex.unattachedSummary(
+            exchanges: [],
+            evicted: [
+                ConversationContextProjection.Exchange(
+                    turnID: photoTurnID,
+                    date: Date(timeIntervalSince1970: 100),
+                    userText: "这是两人份，我吃一半",
+                    mediaAttachments: [.init(kind: .image, path: mediaPath)]
+                )
+            ],
+            loadedCountsByTurnID: [:]
+        )
+        let outcome = try await ai.runAgent(
+            text: "帮我核对一下梅溪徐记的单价",
+            images: [],
+            hasVideo: false,
+            history: [],
+            context: "测试上下文",
+            unattachedSessionMediaSummary: unattached,
+            sessionMediaLoader: { call in
+                AgentSessionMediaRead.load(
+                    call: call,
+                    sessionID: session.id,
+                    excludingTurnID: nil,
+                    frameLimit: 4,
+                    in: context
+                )
+            },
+            execute: { _ in .failure("unexpected") }
+        )
+
+        XCTAssertEqual(outcome.finalAnswer, "已重新查看原图并核对完成。")
+        XCTAssertEqual(transport.requests.count, 2)
+
+        let step2Encoded = try JSONEncoder().encode(transport.requests[1])
+        let step2Object = try XCTUnwrap(JSONSerialization.jsonObject(with: step2Encoded) as? [String: Any])
+        let step2Messages = try XCTUnwrap(step2Object["messages"] as? [[String: Any]])
+        XCTAssertEqual(
+            step2Messages.compactMap { $0["role"] as? String },
+            ["system", "user", "assistant", "tool", "user"]
+        )
+        let injectedContent = try XCTUnwrap(step2Messages.last?["content"] as? [[String: Any]])
+        XCTAssertTrue(injectedContent.contains { $0["type"] as? String == "image_url" })
+    }
+}
+
+private final class SessionMediaLoopMockTransport {
+    let targetTurnID: UUID
+    private(set) var requests: [ChatCompletionParameters] = []
+
+    init(targetTurnID: UUID) {
+        self.targetTurnID = targetTurnID
+    }
+
+    func load(
+        _ parameters: ChatCompletionParameters,
+        _: AIProvider,
+        _: String,
+        _: String
+    ) async throws -> AsyncThrowingStream<ChatCompletionChunkObject, Error> {
+        let step = requests.count + 1
+        requests.append(parameters)
+        let payload: [String: Any] = if step == 1 {
+            [
+                "id": "chatcmpl_media_1",
+                "object": "chat.completion.chunk",
+                "choices": [[
+                    "index": 0,
+                    "delta": [
+                        "tool_calls": [[
+                            "index": 0,
+                            "id": "call_read_media_1",
+                            "type": "function",
+                            "function": [
+                                "name": "read_session_media",
+                                "arguments": "{\"turn_id\":\"\(targetTurnID.uuidString.lowercased())\"}"
+                            ]
+                        ]]
+                    ],
+                    "finish_reason": "tool_calls"
+                ]]
+            ]
+        } else {
+            [
+                "id": "chatcmpl_media_2",
+                "object": "chat.completion.chunk",
+                "choices": [[
+                    "index": 0,
+                    "delta": ["content": "已重新查看原图并核对完成。"],
+                    "finish_reason": "stop"
+                ]]
+            ]
+        }
+        let data = try JSONSerialization.data(withJSONObject: payload)
+        let chunk = try JSONDecoder().decode(ChatCompletionChunkObject.self, from: data)
+        return AsyncThrowingStream { continuation in
+            continuation.yield(chunk)
+            continuation.finish()
+        }
+    }
 }
 
 private final class ContextProjectionMockTransport {

@@ -79,6 +79,8 @@ extension AgentToolName {
             "按 Int64 program_id 创建不可变训练 Session 并开始带练。"
         case .loadSkill:
             "按需加载一项专业健身 Skill 的完整 Markdown 指令。可用 Skill：\(AgentSkill.catalogForToolDescription)。"
+        case .readSessionMedia:
+            "按 turn_id 重新读取当前会话历史消息中的原始图片（用于查看已被压缩进摘要、超出首轮额度或本轮未附带的历史照片）。仅读取当前会话内已保存图片，原图会在下一步推理中提供。"
         case .updateWorkout:
             "按 record_id 更新一条训练并复述明确 target_kind/laterality；左右 evidence 与侧别冲突会返回字段错误。"
         case .updateMeal:
@@ -190,6 +192,17 @@ extension AgentToolName {
                     values: AgentSkillRegistry.allDescriptors().map(\.id)
                 )],
                 required: ["skill_id"]
+            )
+        case .readSessionMedia:
+            object(
+                [
+                    "turn_id": string("要查看的当前会话历史回合 turn_id（UUID 字符串）"),
+                    "image_indices": array(
+                        integer("1-based 图片序号"),
+                        description: "可选；只读取指定序号的图片，省略时读取该回合全部图片"
+                    )
+                ],
+                required: ["turn_id"]
             )
         case .listPrograms:
             object([:])
