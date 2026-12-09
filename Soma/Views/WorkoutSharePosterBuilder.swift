@@ -6,7 +6,6 @@ struct WorkoutSharePosterModel: Equatable, Identifiable {
     var dateText: String
     var title: String
     var focusMuscles: [String]
-    var durationText: String
     var volumeValue: String
     var exerciseCount: Int
     var completedSets: Int
@@ -31,13 +30,12 @@ struct WorkoutSharePosterModel: Equatable, Identifiable {
 
 /// The only aggregation path for workout share posters. A plan execution and a
 /// natural day differ only in how they select `WorkoutEntry` records and supply
-/// scope metadata; exercise, muscle, volume, calorie and duration projection is shared.
+/// scope metadata; exercise, muscle, volume, and calorie projection is shared.
 enum WorkoutSharePosterBuilder {
     private struct Scope {
         var date: Date
         var calendar: Calendar
         var title: String?
-        var durationText: String?
         var completedSets: Int?
         var partialSets: Int
         var failedSets: Int
@@ -72,7 +70,6 @@ enum WorkoutSharePosterBuilder {
             date: session.startedAt,
             calendar: .current,
             title: programDisplayName(for: session, in: context),
-            durationText: summary.durationText,
             completedSets: summary.completedSets,
             partialSets: summary.partialSets,
             failedSets: summary.failedSets,
@@ -113,7 +110,6 @@ enum WorkoutSharePosterBuilder {
             date: start,
             calendar: calendar,
             title: nil,
-            durationText: nil,
             completedSets: nil,
             partialSets: 0,
             failedSets: 0,
@@ -176,7 +172,6 @@ enum WorkoutSharePosterBuilder {
                 ?? (focusTitle.isEmpty ? nil : focusTitle)
                 ?? "本次训练",
             focusMuscles: focusMuscles,
-            durationText: scope.durationText ?? durationText(for: workouts),
             volumeValue: volumeValue,
             exerciseCount: scope.exerciseCount ?? workouts.count,
             completedSets: scope.completedSets
@@ -188,34 +183,6 @@ enum WorkoutSharePosterBuilder {
             intensities: intensities,
             exercises: exerciseLines
         )
-    }
-
-    private static func durationText(for workouts: [WorkoutEntry]) -> String {
-        var totalMinutes = 0.0
-        var hasEstimatedDuration = false
-        for workout in workouts {
-            if let duration = workout.durationMinutes, duration > 0 {
-                totalMinutes += Double(duration)
-            } else if let duration = workout.calorieDurationMinutes, duration > 0 {
-                totalMinutes += duration
-                hasEstimatedDuration = hasEstimatedDuration
-                    || workout.calorieDurationEstimated
-            } else {
-                return "—"
-            }
-        }
-        guard totalMinutes > 0 else { return "—" }
-        let totalSeconds = Int((totalMinutes * 60).rounded())
-        let minutes = totalSeconds / 60
-        let seconds = totalSeconds % 60
-        let value = if minutes > 0, seconds > 0 {
-            "\(minutes) 分 \(seconds) 秒"
-        } else if minutes > 0 {
-            "\(minutes) 分"
-        } else {
-            "\(seconds) 秒"
-        }
-        return hasEstimatedDuration ? "约 \(value)" : value
     }
 
     private static func topMuscleNames(

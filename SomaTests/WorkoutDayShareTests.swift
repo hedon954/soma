@@ -90,7 +90,6 @@ final class WorkoutDayShareTests: XCTestCase {
         XCTAssertEqual(model.completedSets, 3)
         XCTAssertEqual(model.volumeValue, "200")
         XCTAssertEqual(model.estimatedCalories, 40)
-        XCTAssertEqual(model.durationText, "约 8 分")
         XCTAssertEqual(model.exercises.map(\.name), ["虚构深蹲", "虚构提踵"])
         XCTAssertEqual(model.exercises.map(\.setCount), [2, 1])
         XCTAssertEqual(model.exercises.map(\.loadSummary), ["20kg · 5次 × 2组", "自重 · 12次 × 1组"])

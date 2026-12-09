@@ -95,23 +95,10 @@ struct WorkoutSharePosterView: View {
 
     private var statistics: some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .center, spacing: 8) {
+            HStack(alignment: .center, spacing: 12) {
                 metric("\(model.completedSets)", unit: "组", label: "完成组数")
-                    .frame(width: 76, alignment: .leading)
                 statRule
                 metric(model.estimatedCalories.map(String.init) ?? "—", unit: "kcal", label: "预计消耗")
-                    .frame(width: 88, alignment: .leading)
-                statRule
-                VStack(alignment: .leading, spacing: 6) {
-                    Text(model.durationText)
-                        .font(.system(size: 13, weight: .semibold).monospacedDigit())
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.65)
-                    Text("总耗时")
-                        .font(.system(size: 12))
-                        .foregroundStyle(WorkoutSharePalette.secondaryInk)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
             }
             if model.partialSets > 0 || model.failedSets > 0 {
                 Text("部分完成 \(model.partialSets) 组 · 未完成 \(model.failedSets) 组")
