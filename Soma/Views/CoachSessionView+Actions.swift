@@ -508,7 +508,7 @@ extension CoachSessionView {
         using proxy: ScrollViewProxy,
         projection: CoachMessageRenderProjection
     ) {
-        guard !didFinishInitialScroll, !isLoadingEarlier else { return }
+        guard !didFinishInitialScroll, !paginationState.isLoading else { return }
         let lastMessageID = projection.messages.last?.id
         visibility.tailMessageID = lastMessageID
         let displayed = displayedMessages(
@@ -541,7 +541,7 @@ extension CoachSessionView {
             scrollOpenedSessionToLastMessage(lastMessageID, using: proxy)
             Task { @MainActor in
                 await Task.yield()
-                guard !didFinishInitialScroll, !isLoadingEarlier else { return }
+                guard !didFinishInitialScroll, !paginationState.isLoading else { return }
                 scrollOpenedSessionToLastMessage(lastMessageID, using: proxy)
             }
         case .scrollToLastMessageAndFinish:
@@ -574,18 +574,25 @@ extension CoachSessionView {
 
     func loadEarlierKeepingPosition(
         using _: ScrollViewProxy,
-        projection: CoachMessageRenderProjection
+        projection: CoachMessageRenderProjection,
+        manual: Bool = false
     ) {
-        guard didFinishInitialScroll,
-              hasUserInteractedWithMessageList,
-              !isLoadingEarlier,
-              projection.hasEarlierMessages,
-              let anchor = projection.messages.first?.id
-        else {
-            return
+        let requestID: UUID? = if manual {
+            paginationState.beginManualLoad(
+                hasEarlierMessages: projection.hasEarlierMessages,
+                firstMessageID: projection.messages.first?.id,
+                messageCount: projection.messages.count
+            )
+        } else {
+            paginationState.beginAutomaticLoad(
+                didFinishInitialScroll: didFinishInitialScroll,
+                hasUserInteracted: hasUserInteractedWithMessageList,
+                hasEarlierMessages: projection.hasEarlierMessages,
+                firstMessageID: projection.messages.first?.id,
+                messageCount: projection.messages.count
+            )
         }
-        isLoadingEarlier = true
-        paginationAnchorMessageID = anchor
+        guard requestID != nil else { return }
         onLoadEarlier()
     }
 
@@ -607,22 +614,29 @@ extension CoachSessionView {
         using proxy: ScrollViewProxy,
         projection: CoachMessageRenderProjection
     ) {
-        guard isLoadingEarlier,
-              pageCacheIsWarm(for: projection),
-              let anchor = paginationAnchorMessageID,
-              projection.messages.first?.id != anchor
-        else {
+        guard let requestID = paginationState.activeRequestID else {
             return
         }
-        Task { @MainActor in
-            await Task.yield()
-            guard !Task.isCancelled else { return }
-            proxy.scrollTo(anchor, anchor: .top)
-            await Task.yield()
-            guard !Task.isCancelled else { return }
-            paginationAnchorMessageID = nil
-            isLoadingEarlier = false
+        let resolution = paginationState.resolve(
+            requestID: requestID,
+            firstMessageID: projection.messages.first?.id,
+            messageCount: projection.messages.count,
+            hasEarlierMessages: projection.hasEarlierMessages
+        )
+        switch resolution {
+        case .none:
+            return
+        case .settled:
             paginationTriggerID = UUID()
+        case let .restoreAnchor(anchor):
+            Task { @MainActor in
+                await Task.yield()
+                guard !Task.isCancelled else { return }
+                proxy.scrollTo(anchor, anchor: .top)
+                await Task.yield()
+                guard !Task.isCancelled else { return }
+                paginationTriggerID = UUID()
+            }
         }
     }
 

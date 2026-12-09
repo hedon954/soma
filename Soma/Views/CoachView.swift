@@ -131,8 +131,7 @@ struct CoachSessionView: View {
     /// 5 Hz 的滚动 tick 只改写引用字段，不再让整页 body 失效。
     @State var visibility = CoachVisibilityState()
     @State var didFinishInitialScroll = false
-    @State var isLoadingEarlier = false
-    @State var paginationAnchorMessageID: UUID?
+    @State var paginationState = CoachHistoryPaginationState()
     @State var paginationTriggerID = UUID()
     @State var hasUserInteractedWithMessageList = false
     @State var didPrepareVisiblePage = false
@@ -462,7 +461,7 @@ struct CoachSessionView: View {
                 }
                 .onChange(of: pagePaintSignature(for: projection), initial: true) { _, key in
                     schedulePagePaint(for: projection, key: key) {
-                        if isLoadingEarlier {
+                        if paginationState.isLoading {
                             restorePositionAfterLoadingEarlier(
                                 using: proxy,
                                 projection: projection
@@ -474,6 +473,24 @@ struct CoachSessionView: View {
                             projection: projection
                         )
                     }
+                }
+                .onChange(of: messageLimit) { _, _ in
+                    guard let requestID = paginationState.activeRequestID else { return }
+                    Task { @MainActor in
+                        await Task.yield()
+                        await Task.yield()
+                        guard paginationState.activeRequestID == requestID else { return }
+                        restorePositionAfterLoadingEarlier(
+                            using: proxy,
+                            projection: projection
+                        )
+                    }
+                }
+                .onChange(of: conversationSessions.activeSessionID) { _, _ in
+                    paginationState.reset()
+                }
+                .onChange(of: dataSpace.activeSpace) { _, _ in
+                    paginationState.reset()
                 }
                 .onChange(of: projection.messages.last?.id, initial: true) { _, messageID in
                     guard let messageID else { return }
@@ -633,7 +650,8 @@ struct CoachSessionView: View {
             }
             loadEarlierKeepingPosition(
                 using: proxy,
-                projection: projection
+                projection: projection,
+                manual: false
             )
         } onUserInteraction: {
             beginMessageHistoryInteraction()
@@ -674,25 +692,27 @@ struct CoachSessionView: View {
                 beginMessageHistoryInteraction()
                 loadEarlierKeepingPosition(
                     using: proxy,
-                    projection: projection
+                    projection: projection,
+                    manual: true
                 )
             } label: {
-                if isLoadingEarlier {
+                if paginationState.isLoading {
                     ProgressView()
                         .controlSize(.small)
                 } else {
-                    Text("加载更早的消息")
+                    Text(paginationState.failureMessage ?? "加载更早的消息")
                 }
             }
             .font(.caption.weight(.medium))
             .buttonStyle(.borderless)
             .accessibilityHint("到顶后会再加载 30 条，也可以点这里加载")
-            .disabled(isLoadingEarlier)
+            .disabled(paginationState.isLoading)
             .id(paginationTriggerID)
             .modifier(CoachOlderMessageVisibilityModifier {
                 loadEarlierKeepingPosition(
                     using: proxy,
-                    projection: projection
+                    projection: projection,
+                    manual: false
                 )
             })
         }
