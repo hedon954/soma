@@ -71,6 +71,7 @@ wait_until_booted() {
 
 destination=""
 quiet_flag="-quiet"
+extra_flags=()
 case "$action" in
   build)
     if [[ -n "${SOMA_BUILD_DESTINATION:-}" ]]; then
@@ -78,6 +79,19 @@ case "$action" in
     else
       destination="platform=iOS Simulator,id=$(select_simulator_id),arch=${simulator_arch}"
     fi
+    if [[ "${SOMA_BUILD_VERBOSE:-0}" == "1" ]]; then
+      quiet_flag=""
+      extra_flags+=("-showBuildTimingSummary")
+    fi
+    ;;
+  resolve)
+    mkdir -p "$root_dir/build"
+    echo "Resolving SwiftPM dependencies into: $source_packages_path"
+    xcodebuild -resolvePackageDependencies \
+      -project "$project_path" \
+      -scheme "${SOMA_TEST_SCHEME:-Soma}" \
+      -clonedSourcePackagesDirPath "$source_packages_path"
+    exit 0
     ;;
   test)
     # 测试目标不锁 arch：模拟器 runtime 只提供本机 arch，多写一个键会让 xcodebuild
@@ -95,7 +109,7 @@ case "$action" in
     quiet_flag=""
     ;;
   *)
-    echo "Usage: $0 <build|test>" >&2
+    echo "Usage: $0 <build|test|resolve>" >&2
     exit 2
     ;;
 esac
@@ -120,6 +134,9 @@ xcodebuild_args=(
 )
 if [[ -n "$quiet_flag" ]]; then
   xcodebuild_args=("$action" "$quiet_flag" "${xcodebuild_args[@]:1}")
+fi
+if ((${#extra_flags[@]} > 0)); then
+  xcodebuild_args+=("${extra_flags[@]}")
 fi
 
 # 局部回归仍复用同一构建入口；完整 make verify 不设置此变量。

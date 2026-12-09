@@ -34,7 +34,7 @@ jobs:
       github.event.repository.visibility == 'public' &&
       github.event_name != 'pull_request'
     runs-on: macos-15
-    timeout-minutes: 45
+    timeout-minutes: 60
     permissions:
       actions: read
       contents: read
@@ -56,6 +56,17 @@ jobs:
       - name: Generate project
         run: make generate
 
+      - name: Cache SwiftPM source packages
+        uses: actions/cache@v4
+        with:
+          path: build/SourcePackages
+          key: ${{ runner.os }}-spm-sources-${{ hashFiles('project.yml') }}
+          restore-keys: |
+            ${{ runner.os }}-spm-sources-
+
+      - name: Pre-resolve SwiftPM dependencies
+        run: ./scripts/xcodebuild.sh resolve
+
       - name: Initialize CodeQL
         uses: github/codeql-action/init@v4.37.3
         with:
@@ -64,6 +75,9 @@ jobs:
           queries: security-extended
 
       - name: Build for analysis
+        env:
+          SOMA_BUILD_DESTINATION: "generic/platform=iOS Simulator"
+          SOMA_BUILD_VERBOSE: "1"
         run: ./scripts/xcodebuild.sh build
 
       - name: Analyze
