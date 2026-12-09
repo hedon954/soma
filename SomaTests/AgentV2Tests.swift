@@ -11,7 +11,7 @@ final class AgentV2Tests: XCTestCase {
             )
         )
 
-        XCTAssertEqual(tools.count, 30)
+        XCTAssertEqual(tools.count, 33)
         XCTAssertEqual(
             Set(tools.filter { $0.schemaVersion == 4 }),
             [.searchExercises, .updateExercise, .createWorkout, .updateWorkout]
@@ -21,9 +21,13 @@ final class AgentV2Tests: XCTestCase {
             Set(tools.filter { $0.schemaVersion == 3 }),
             [.getProgram, .createProgram, .updateProgram]
         )
-        XCTAssertEqual(tools.filter { $0.schemaVersion == 1 }, [.getDailyEnergy, .recordEnergyContext, .proposeTrainingSchedule])
+        let v1Tools: Set<AgentToolName> = [
+            .getTrainingSummary, .getDailyEnergy, .searchFoodProfiles, .saveFoodProfile,
+            .recordEnergyContext, .proposeTrainingSchedule
+        ]
+        XCTAssertEqual(Set(tools.filter { $0.schemaVersion == 1 }), v1Tools)
         XCTAssertTrue(tools.allSatisfy {
-            [.proposeTrainingSchedule, .recordEnergyContext, .getDailyEnergy].contains($0) || (2 ... 5).contains($0.schemaVersion)
+            v1Tools.contains($0) || (2 ... 5).contains($0.schemaVersion)
         })
         XCTAssertTrue(tools.contains(.updateMeal))
     }
