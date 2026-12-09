@@ -496,10 +496,14 @@ extension ConversationRecorder {
         if case let .failure(message) = glycemic {
             return .failure(message)
         }
-        if let rawType = arguments.mealType,
-           MealType(rawValue: rawType) == nil
-        {
-            return .failure("meal_type 必须是早餐、午餐、下午点心、晚餐或加餐。")
+        let requestedMealType: MealType?
+        if let rawType = arguments.mealType {
+            guard let parsed = MealType(rawValue: rawType) ?? explicitMealType(in: rawType) else {
+                return .failure("meal_type 必须是早餐、午餐、下午点心、晚餐或加餐。")
+            }
+            requestedMealType = parsed
+        } else {
+            requestedMealType = nil
         }
         if let itemInputs = arguments.items {
             let items = itemInputs.map(\.model)
@@ -519,6 +523,9 @@ extension ConversationRecorder {
         }
         if let explicitType = explicitMealType(in: sourceText) {
             entry.mealType = explicitType
+            entry.mealTypeConfirmed = true
+        } else if let requestedMealType {
+            entry.mealType = requestedMealType
             entry.mealTypeConfirmed = true
         } else if occurredAt != nil, entry.mealTypeConfirmed != true {
             entry.mealType = inferredMealType(at: entry.date)

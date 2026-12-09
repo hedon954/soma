@@ -131,4 +131,46 @@ final class MealOccurrenceTimeTests: XCTestCase {
         ))
         XCTAssertEqual(meals.map(\.mealType), [.dinner, .lunch])
     }
+
+    @MainActor
+    func testColloquialMealTypesAndUpdateMealPersistRequestedMealType() throws {
+        XCTAssertEqual(ConversationRecorder.explicitMealType(in: "早饭吃了两个鸡蛋"), .breakfast)
+        XCTAssertEqual(ConversationRecorder.explicitMealType(in: "中饭点了鸡胸肉沙拉"), .lunch)
+        XCTAssertEqual(ConversationRecorder.explicitMealType(in: "下午4点提前吃晚饭"), .dinner)
+        XCTAssertEqual(ConversationRecorder.explicitMealType(in: "夜宵喝了蛋白粉"), .snack)
+        XCTAssertEqual(ConversationRecorder.explicitMealType(in: "不是下午茶，改成晚饭"), .dinner)
+
+        let container = try ModelContainer(
+            for: Schema(SomaDataSchema.models),
+            configurations: [ModelConfiguration(isStoredInMemoryOnly: true)]
+        )
+        let context = container.mainContext
+        let createdResult = try ConversationRecorder.recordMeal(
+            AgentToolArguments(title: "牛肉面"),
+            sourceText: "刚吃了一碗牛肉面",
+            sourceDate: date(2026, 8, 20, 16, 10, in: .current),
+            mediaKind: .none,
+            mediaPath: nil,
+            in: context
+        )
+        XCTAssertTrue(createdResult.ok)
+        let meal = try XCTUnwrap(context.fetch(FetchDescriptor<MealEntry>()).first)
+        XCTAssertEqual(meal.mealType, .afternoonSnack)
+
+        // Cross-turn confirmation where sourceText does not repeat the meal type keyword.
+        let updatedResult = ConversationRecorder.updateMeal(
+            AgentToolArguments(
+                mealType: MealType.dinner.rawValue,
+                recordID: meal.businessID
+            ),
+            sourceText: "是的，按刚才说的改",
+            mediaKind: .none,
+            mediaPath: nil,
+            mediaAttachments: [],
+            in: context
+        )
+        XCTAssertTrue(updatedResult.ok)
+        XCTAssertEqual(meal.mealType, .dinner)
+        XCTAssertEqual(meal.mealTypeConfirmed, true)
+    }
 }

@@ -15,15 +15,38 @@ extension ConversationRecorder {
         }
     }
 
-    /// 餐次只有在用户原话明确出现时才覆盖确定性的时间判断。Tool 参数是模型输出，
-    /// 不能把模型的惯性猜测当成用户事实。多次纠正时采用最后一次出现的餐次。
+    /// 餐次只有在用户原话明确出现（含常见中文口语）时才覆盖确定性的时间判断。
+    /// 多次纠正时采用最后一次出现的餐次（位置相同时优先更长的词条）。
     static func explicitMealType(in sourceText: String) -> MealType? {
-        MealType.allCases.compactMap { type in
-            sourceText.range(of: type.rawValue, options: .backwards).map {
-                (type, $0.lowerBound)
+        let aliases: [(String, MealType)] = [
+            (MealType.breakfast.rawValue, .breakfast),
+            ("早饭", .breakfast),
+            ("早点", .breakfast),
+            (MealType.lunch.rawValue, .lunch),
+            ("午饭", .lunch),
+            ("中饭", .lunch),
+            ("晌午饭", .lunch),
+            (MealType.afternoonSnack.rawValue, .afternoonSnack),
+            ("下午茶", .afternoonSnack),
+            ("点心", .afternoonSnack),
+            (MealType.dinner.rawValue, .dinner),
+            ("晚饭", .dinner),
+            ("夜饭", .dinner),
+            (MealType.snack.rawValue, .snack),
+            ("夜宵", .snack),
+            ("宵夜", .snack),
+            ("零食", .snack)
+        ]
+        return aliases.compactMap { keyword, type -> (MealType, String.Index, Int)? in
+            guard let range = sourceText.range(of: keyword, options: .backwards) else {
+                return nil
             }
+            return (type, range.lowerBound, keyword.count)
         }.max { lhs, rhs in
-            lhs.1 < rhs.1
+            if lhs.1 != rhs.1 {
+                return lhs.1 < rhs.1
+            }
+            return lhs.2 < rhs.2
         }?.0
     }
 
