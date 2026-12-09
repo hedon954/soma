@@ -65,6 +65,13 @@ struct AgentTurnTranscript: View, Equatable {
                 }
             }
 
+            if !isLive {
+                let previewExerciseIDs = AgentTurnExerciseReferences.extract(from: items)
+                if !previewExerciseIDs.isEmpty {
+                    CoachLocalExercisePreviewStrip(exerciseIDs: previewExerciseIDs)
+                }
+            }
+
             if isLive, !visibleItems.contains(where: { $0.status == .running }) {
                 AgentTurnWaitingCard(message: "已收到，正在准备处理…")
             }

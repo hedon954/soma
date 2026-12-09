@@ -7,6 +7,7 @@
 
 | 调研 | 状态 | 下游落地 |
 | --- | --- | --- |
+| [库外小众动作外部图片检索可行性调研（#28）](2026-12-10-external-exercise-image-search.md) | 调研完成；0.0.40 不默认接入 | 对应 PRD 085；评估 Brave Image Search 等外部图搜的覆盖率、版权、凭据与隐私边界，建议优先盘活内置 239+ 离线动作图 |
 | [Soma 消耗计算体系：理论、App 与推荐方案](2026-11-02-soma-energy-expenditure-system.md) | 已转化并实施；真机数据待验收 | 修订自[日消耗本地公式研究](2026-09-08-daily-energy-expenditure-methods.md)；下游 PRD 076 / ADR 0145；生活事实初值、步行/训练每日系数、饮食体重长期校准与逐次依据历史；公式、参数及最小训练证据边界 |
 | [HealthKit 能力与每日活动接入](2026-10-20-healthkit-daily-activity.md) | 已转化并实施；真机待验收 | 修订自[日消耗本地公式研究](2026-09-08-daily-energy-expenditure-methods.md)；下游 PRD 075 / ADR 0144；三项只读日活动写为一条运动记录，`source` 保留真实写入者；活动能量进入统计 |
 | [每日活动多来源优先级与 COROS 路径](2026-11-05-daily-activity-source-priority.md) | 已转化（提议 PRD/ADR） | 修订自[HealthKit 调研](2026-10-20-healthkit-daily-activity.md)；下游 PRD 077 / ADR 0146；锁定 HealthKit-only 三选一（COROS/Apple/步数更大），不做 MCP |
