@@ -73,7 +73,7 @@ Prompt 不声明 Tool 名称或 Schema。判断发生在 ReAct Loop 开始时，
   清除旧评估。餐次只有用户原文明确说出时才覆盖，否则设备按 `occurred_at` 本地时钟推断。
   省略时使用 Job 从原始用户 Turn 冻结的 `defaultOccurredAt`，重试、排队和跨午夜不会漂移。
   `defaultOccurredAt` 保留发送时刻的钟点，不是业务日零点；用户没有明确说时间就应省略。
-- list/get/create/update/delete 彼此独立；get/update/delete 必须传对应领域的精确 Int64 ID。
+- list/get/create/update/delete 彼此独立；get/update/delete 必须传对应领域的精确 Int64 ID。`list_workouts`、`list_meals`、`list_body_entries` 均支持可选 `cursor` 分页（`limit` 默认 10、上限 30）；`list_workouts` 支持 `exercise_id` 与 `muscle_group` 筛选，通过过采样排除日常活动并附带 `exercise_id`/`primary_muscles`/`secondary_muscles`/`session_id`/`program_name`；`list_meals` 支持 `date_from`/`date_to`、`meal_type`、`query` 与 `include_items` 组合检索。
 - `create_workout`/`update_workout` 显式提供本次 `target_kind` 与 `laterality`；每条
   `set_entries` 包含 `logical_set_index`、`side`、`target_kind`、对应的 `reps` 或
   `duration_seconds`、可选外部重量和 `rest_seconds`。左右各做必须把同一逻辑组拆成 left/right

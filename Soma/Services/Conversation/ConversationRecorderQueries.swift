@@ -10,7 +10,7 @@ extension ConversationRecorder {
     ) -> AgentToolResult {
         try? BusinessIDAllocator.assignMissingIDs(in: context)
         let scope = arguments.scope?.lowercased() ?? "overview"
-        let limit = min(max(arguments.limit ?? 3, 1), 10)
+        let limit = min(max(arguments.limit ?? 10, 1), 30)
         if let failure = queryValidationFailure(scope: scope, arguments: arguments) {
             return failure
         }
@@ -89,22 +89,26 @@ extension ConversationRecorder {
                     "title": .string(entry.title),
                     "calories": entry.calories.map { .number(Double($0)) } ?? .null
                 ] as [String: AgentJSONValue]
-                if arguments.projection == "detail" {
+                let includeDetail = arguments.projection == "detail"
+                let includeItems = includeDetail || arguments.includeItems == true
+                if includeItems {
                     value["protein"] = entry.protein.map(AgentJSONValue.number) ?? .null
                     value["carbs"] = entry.carbs.map(AgentJSONValue.number) ?? .null
                     value["fat"] = entry.fat.map(AgentJSONValue.number) ?? .null
-                    value["glycemic_speed"] = entry.glycemicSpeedRaw
-                        .map(AgentJSONValue.string) ?? .null
-                    value["glycemic_assessment"] = entry.glycemicAssessment.nilIfEmpty
-                        .map(AgentJSONValue.string) ?? .null
-                    value["recommended_eating_order"] = entry.recommendedEatingOrder.nilIfEmpty
-                        .map(AgentJSONValue.string) ?? .null
                     value["note"] = entry.notes.nilIfEmpty
                         .map(AgentJSONValue.string) ?? .null
                     let encodedItems: [AgentJSONValue] = entry.items.map {
                         mealItemJSON($0, includeNutrition: true)
                     }
                     value["items"] = .array(encodedItems)
+                }
+                if includeDetail {
+                    value["glycemic_speed"] = entry.glycemicSpeedRaw
+                        .map(AgentJSONValue.string) ?? .null
+                    value["glycemic_assessment"] = entry.glycemicAssessment.nilIfEmpty
+                        .map(AgentJSONValue.string) ?? .null
+                    value["recommended_eating_order"] = entry.recommendedEatingOrder.nilIfEmpty
+                        .map(AgentJSONValue.string) ?? .null
                 }
                 return value
             }
@@ -223,19 +227,56 @@ extension ConversationRecorder {
         limit: Int,
         in context: ModelContext
     ) -> AgentToolResult {
-        let values = filteredByDate(
+        let entries = filteredByDate(
             queryWorkouts(arguments, limit: limit, in: context),
             arguments: arguments,
             date: \.date
         )
         .filter { arguments.recordID == nil || $0.businessID == arguments.recordID }
-        .map { entry in
+
+        var definitionCache: [UUID: ExerciseDefinition] = [:]
+        var sessionCache: [UUID: WorkoutSession] = [:]
+        let neededSessionIDs = Set(entries.compactMap(\.sourceWorkoutSessionID))
+        if !neededSessionIDs.isEmpty {
+            let sessions = (try? context.fetch(FetchDescriptor<WorkoutSession>())) ?? []
+            for session in sessions where neededSessionIDs.contains(session.id) {
+                sessionCache[session.id] = session
+            }
+        }
+
+        let values = entries.map { entry -> [String: AgentJSONValue] in
+            let definition = cachedExerciseDefinition(
+                for: entry,
+                cache: &definitionCache,
+                in: context
+            )
+            let session = entry.sourceWorkoutSessionID.flatMap { sessionCache[$0] }
+
             var value = [
                 "record_id": businessIDValue(entry.businessID),
                 "date": .string(entry.date.ISO8601Format()),
                 "title": .string(entry.exercise),
-                "summary": .string(workoutSummary(entry))
+                "summary": .string(workoutSummary(entry)),
+                "exercise_id": businessIDValue(definition?.businessID)
             ] as [String: AgentJSONValue]
+            if let definition {
+                if !definition.primaryMuscles.isEmpty {
+                    value["primary_muscles"] = .array(
+                        MuscleGroupMapping.displayNames(definition.primaryMuscles).map(AgentJSONValue.string)
+                    )
+                }
+                if !definition.secondaryMuscles.isEmpty {
+                    value["secondary_muscles"] = .array(
+                        MuscleGroupMapping.displayNames(definition.secondaryMuscles).map(AgentJSONValue.string)
+                    )
+                }
+            }
+            if let session {
+                value["session_id"] = businessIDValue(session.businessID)
+                if let programName = session.programNameSnapshot?.trimmed.nilIfEmpty {
+                    value["program_name"] = .string(programName)
+                }
+            }
             guard arguments.projection == "detail" else {
                 return value
             }
@@ -253,22 +294,14 @@ extension ConversationRecorder {
             } else {
                 nil
             }
-            let definitionID = entry.exerciseDefinition?.businessID
-                ?? entry.exerciseID.flatMap { internalID in
-                    exerciseDefinition(
-                        internalID: internalID,
-                        in: context
-                    )?.businessID
-                }
-            value["exercise_id"] = businessIDValue(definitionID)
             value["target_kind"] = .string(
-                entry.exerciseDefinition?.targetKind.rawValue
+                definition?.targetKind.rawValue
                     ?? entry.setEntries.compactMap(\.targetKind).first?.rawValue
                     ?? WorkoutTargetKind.repetitions.rawValue
             )
             value["laterality"] = .string(
                 evidenceLaterality?.rawValue
-                    ?? entry.exerciseDefinition?.laterality.rawValue
+                    ?? definition?.laterality.rawValue
                     ?? ExerciseLaterality.none.rawValue
             )
             value["set_entries"] = .array(entry.setEntries.map { set in
@@ -421,11 +454,13 @@ extension ConversationRecorder {
             return workout(businessID: recordID, in: context).map { [$0] } ?? []
         }
         let range = queryDateRange(arguments)
+        let muscleFilter = resolvedMuscleFilter(arguments.muscleGroup)
+        var definitionCache: [UUID: ExerciseDefinition] = [:]
         let sort = [SortDescriptor(
             \WorkoutEntry.date,
             order: arguments.sort == "oldest" ? .forward : .reverse
         )]
-        var descriptor: FetchDescriptor<WorkoutEntry> = switch (exerciseID, range.lower, range.upper) {
+        let descriptor: FetchDescriptor<WorkoutEntry> = switch (exerciseID, range.lower, range.upper) {
         case let (exerciseID?, lower?, upper?):
             FetchDescriptor(
                 predicate: #Predicate {
@@ -471,10 +506,88 @@ extension ConversationRecorder {
         case (nil, nil, nil):
             FetchDescriptor(sortBy: sort)
         }
-        if arguments.sort != "name" {
-            descriptor.fetchLimit = queryFetchLimit(arguments, pageSize: limit)
+        if arguments.sort == "name" {
+            return ((try? context.fetch(descriptor)) ?? []).filter {
+                matchesWorkoutFilters($0, muscleFilter: muscleFilter, definitionCache: &definitionCache, in: context)
+            }
         }
-        return ((try? context.fetch(descriptor)) ?? []).filter { !$0.isDailyActivity }
+        let needed = queryFetchLimit(arguments, pageSize: limit)
+        var currentLimit = max(needed * 2, 64)
+        while true {
+            var batchDescriptor = descriptor
+            batchDescriptor.fetchLimit = currentLimit
+            let batch = (try? context.fetch(batchDescriptor)) ?? []
+            let matched = batch.filter {
+                matchesWorkoutFilters(
+                    $0,
+                    muscleFilter: muscleFilter,
+                    definitionCache: &definitionCache,
+                    in: context
+                )
+            }
+            if matched.count >= needed || batch.count < currentLimit {
+                return Array(matched.prefix(needed))
+            }
+            currentLimit *= 2
+        }
+    }
+
+    private static func cachedExerciseDefinition(
+        for entry: WorkoutEntry,
+        cache: inout [UUID: ExerciseDefinition],
+        in context: ModelContext
+    ) -> ExerciseDefinition? {
+        if let linked = entry.exerciseDefinition {
+            return linked
+        }
+        guard let internalID = entry.exerciseID else { return nil }
+        if let cached = cache[internalID] {
+            return cached
+        }
+        let fetched = exerciseDefinition(internalID: internalID, in: context)
+        if let fetched {
+            cache[internalID] = fetched
+        }
+        return fetched
+    }
+
+    private static func matchesWorkoutFilters(
+        _ entry: WorkoutEntry,
+        muscleFilter: (raw: String, resolved: Set<MuscleGroup>)?,
+        definitionCache: inout [UUID: ExerciseDefinition],
+        in context: ModelContext
+    ) -> Bool {
+        guard !entry.isDailyActivity else { return false }
+        guard let muscleFilter else { return true }
+        guard let definition = cachedExerciseDefinition(
+            for: entry,
+            cache: &definitionCache,
+            in: context
+        ) else { return false }
+        let allMuscles = definition.primaryMuscles + definition.secondaryMuscles
+        if !muscleFilter.resolved.isEmpty {
+            let entryMuscles = MuscleGroupMapping.resolve(allMuscles)
+            if !entryMuscles.isDisjoint(with: muscleFilter.resolved) {
+                return true
+            }
+        }
+        let displayNames = MuscleGroupMapping.displayNames(allMuscles)
+        return allMuscles.contains { $0.localizedCaseInsensitiveContains(muscleFilter.raw) }
+            || displayNames.contains { $0.localizedCaseInsensitiveContains(muscleFilter.raw) }
+    }
+
+    private static func resolvedMuscleFilter(
+        _ raw: String?
+    ) -> (raw: String, resolved: Set<MuscleGroup>)? {
+        guard let trimmed = raw?.trimmed.nilIfEmpty else { return nil }
+        var resolved = MuscleGroupMapping.resolve([trimmed])
+        if let direct = MuscleGroup(rawValue: trimmed.lowercased()) {
+            resolved.insert(direct)
+        }
+        for group in MuscleGroup.allCases where group.displayName.localizedCaseInsensitiveContains(trimmed) {
+            resolved.insert(group)
+        }
+        return (trimmed, resolved)
     }
 
     static func queryMeals(
@@ -509,10 +622,53 @@ extension ConversationRecorder {
         case (nil, nil):
             FetchDescriptor(sortBy: sort)
         }
-        if arguments.sort != "name" {
-            descriptor.fetchLimit = queryFetchLimit(arguments, pageSize: limit)
+        let mealTypeFilter = arguments.mealType?.trimmed.nilIfEmpty.flatMap { raw in
+            MealType(rawValue: raw) ?? explicitMealType(in: raw)
         }
-        return (try? context.fetch(descriptor)) ?? []
+        let queryFilter = arguments.query?.trimmed.nilIfEmpty
+        if arguments.sort == "name" {
+            return ((try? context.fetch(descriptor)) ?? []).filter {
+                matchesMealFilters($0, mealType: mealTypeFilter, query: queryFilter)
+            }
+        }
+        if mealTypeFilter == nil, queryFilter == nil {
+            descriptor.fetchLimit = queryFetchLimit(arguments, pageSize: limit)
+            return (try? context.fetch(descriptor)) ?? []
+        }
+        let needed = queryFetchLimit(arguments, pageSize: limit)
+        var currentLimit = max(needed * 2, 64)
+        while true {
+            var batchDescriptor = descriptor
+            batchDescriptor.fetchLimit = currentLimit
+            let batch = (try? context.fetch(batchDescriptor)) ?? []
+            let matched = batch.filter {
+                matchesMealFilters($0, mealType: mealTypeFilter, query: queryFilter)
+            }
+            if matched.count >= needed || batch.count < currentLimit {
+                return Array(matched.prefix(needed))
+            }
+            currentLimit *= 2
+        }
+    }
+
+    private static func matchesMealFilters(
+        _ entry: MealEntry,
+        mealType: MealType?,
+        query: String?
+    ) -> Bool {
+        if let mealType, entry.mealType != mealType {
+            return false
+        }
+        guard let query else { return true }
+        if entry.title.localizedCaseInsensitiveContains(query)
+            || entry.notes.localizedCaseInsensitiveContains(query)
+        {
+            return true
+        }
+        return entry.items.contains {
+            $0.name.localizedCaseInsensitiveContains(query)
+                || ($0.portionDescription?.localizedCaseInsensitiveContains(query) ?? false)
+        }
     }
 
     static func queryBodyEntries(

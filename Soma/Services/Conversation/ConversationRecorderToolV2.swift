@@ -156,6 +156,7 @@ extension ConversationRecorder {
         switch scope {
         case "workouts": [
                 "record_id", "date", "title", "summary", "exercise_id",
+                "primary_muscles", "secondary_muscles", "session_id", "program_name",
                 "set_entries", "rest_seconds", "duration_minutes", "feedback"
             ]
         case "meals": [
@@ -213,7 +214,13 @@ extension ConversationRecorder {
             return (lower == nil || itemDate >= lower!)
                 && (upper == nil || itemDate < upper!)
         }
-        return arguments.sort == "oldest" ? Array(filtered.reversed()) : filtered
+        return filtered.sorted { lhs, rhs in
+            if arguments.sort == "oldest" {
+                lhs[keyPath: date] < rhs[keyPath: date]
+            } else {
+                lhs[keyPath: date] > rhs[keyPath: date]
+            }
+        }
     }
 
     static func pagedResult(

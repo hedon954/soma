@@ -40,7 +40,7 @@ extension AgentToolName {
         case .mergeExercises:
             "把重复动作合并到目标动作，并重绑已有训练与课程关系。"
         case .listWorkouts:
-            "按可选日期范围读取训练摘要；已预加载的当日记录无需重复读取。"
+            "按可选日期范围、动作或肌群分页读取训练摘要，返回 exercise_id、肌群与课程信息；支持 cursor 翻页。已预加载的当日记录无需重复读取。"
         case .getWorkout:
             "按 Int64 record_id 读取一条训练详情。"
         case .createWorkout:
@@ -48,7 +48,7 @@ extension AgentToolName {
         case .deleteWorkout:
             "删除指定 Int64 训练记录；仅在当前用户消息明确授权删除时使用。"
         case .listMeals:
-            "按可选日期范围读取饮食摘要；已预加载的当日记录无需重复读取。"
+            "按可选日期范围、餐次或关键词分页读取饮食摘要，支持 cursor 翻页与 include_items 直接返回菜品明细；已预加载的当日记录无需重复读取。"
         case .getMeal:
             "按 Int64 record_id 读取一条饮食详情。"
         case .createMeal:
@@ -165,17 +165,31 @@ extension AgentToolName {
         case .listWorkouts:
             object([
                 "exercise_id": integer("可选动作 Int64 ID。指定时读取此动作历史，包括有据的逐组重量、次数、时长和侧别"),
+                "muscle_group": string("可选肌群筛选，接受受力块 ID 或中文肌群名（如 upper-back、背、胸大肌），匹配动作的主要或辅助肌群"),
                 "date_from": string("ISO8601 或 yyyy-MM-dd 起始日期（含）"),
                 "date_to": string("ISO8601 或 yyyy-MM-dd 结束日期（含）"),
                 "sort": string("排序", values: ["newest", "oldest"]),
-                "limit": integer("最多返回多少条，默认 3，最大 10")
+                "limit": integer("最多返回多少条，默认 10，最大 30"),
+                "cursor": string("上一页返回的 next_cursor，用于继续向后翻页")
             ])
-        case .listMeals, .listBodyEntries:
+        case .listMeals:
+            object([
+                "date_from": string("ISO8601 或 yyyy-MM-dd 起始日期（含）"),
+                "date_to": string("ISO8601 或 yyyy-MM-dd 结束日期（含）"),
+                "meal_type": string("可选餐次筛选", values: MealType.allCases.map(\.rawValue)),
+                "query": string("可选关键词筛选，按餐名、菜品名或备注不区分大小写匹配"),
+                "include_items": boolean("是否直接返回完整菜品明细 items 与宏量信息，默认 false；复用历史餐食时传 true"),
+                "sort": string("排序", values: ["newest", "oldest"]),
+                "limit": integer("最多返回多少条，默认 10，最大 30"),
+                "cursor": string("上一页返回的 next_cursor，用于继续向后翻页")
+            ])
+        case .listBodyEntries:
             object([
                 "date_from": string("ISO8601 或 yyyy-MM-dd 起始日期（含）"),
                 "date_to": string("ISO8601 或 yyyy-MM-dd 结束日期（含）"),
                 "sort": string("排序", values: ["newest", "oldest"]),
-                "limit": integer("最多返回多少条，默认 3，最大 10")
+                "limit": integer("最多返回多少条，默认 10，最大 30"),
+                "cursor": string("上一页返回的 next_cursor，用于继续向后翻页")
             ])
         case .getWorkout, .getMeal, .getBodyEntry:
             object([
@@ -423,6 +437,10 @@ extension AgentToolName {
 
     private func string(_ description: String, values: [String]? = nil) -> JSONSchema {
         JSONSchema(type: .string, description: description, enum: values)
+    }
+
+    private func boolean(_ description: String) -> JSONSchema {
+        JSONSchema(type: .boolean, description: description)
     }
 
     private func integer(_ description: String) -> JSONSchema {

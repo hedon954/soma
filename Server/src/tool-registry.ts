@@ -164,6 +164,26 @@ function recordDomainDefinitions(): DeviceToolDefinition[] {
     date_to: stringValue,
     sort: stringValue,
     limit: integerValue,
+    cursor: stringValue,
+  });
+  const listWorkoutsParameters = parameters({
+    exercise_id: integerValue,
+    muscle_group: stringValue,
+    date_from: stringValue,
+    date_to: stringValue,
+    sort: stringValue,
+    limit: integerValue,
+    cursor: stringValue,
+  });
+  const listMealsParameters = parameters({
+    date_from: stringValue,
+    date_to: stringValue,
+    meal_type: { type: "string", enum: ["早餐", "午餐", "下午点心", "晚餐", "加餐"] },
+    query: stringValue,
+    include_items: booleanValue,
+    sort: stringValue,
+    limit: integerValue,
+    cursor: stringValue,
   });
   const recordIDParameters = parameters(
     { record_id: integerValue },
@@ -204,7 +224,7 @@ function recordDomainDefinitions(): DeviceToolDefinition[] {
     safety_note: stringValue,
   };
   return [
-    { name: "list_workouts", schemaVersion: 2, mutation: false, parameters: listParameters },
+    { name: "list_workouts", schemaVersion: 2, mutation: false, parameters: listWorkoutsParameters },
     { name: "get_workout", schemaVersion: 2, mutation: false, parameters: recordIDParameters },
     {
       name: "create_workout",
@@ -218,7 +238,7 @@ function recordDomainDefinitions(): DeviceToolDefinition[] {
       mutation: true,
       parameters: recordIDParameters,
     },
-    { name: "list_meals", schemaVersion: 2, mutation: false, parameters: listParameters },
+    { name: "list_meals", schemaVersion: 2, mutation: false, parameters: listMealsParameters },
     { name: "get_meal", schemaVersion: 2, mutation: false, parameters: recordIDParameters },
     {
       name: "create_meal",
