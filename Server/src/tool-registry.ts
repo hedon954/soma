@@ -227,6 +227,15 @@ function recordDomainDefinitions(): DeviceToolDefinition[] {
     { name: "list_workouts", schemaVersion: 2, mutation: false, parameters: listWorkoutsParameters },
     { name: "get_workout", schemaVersion: 2, mutation: false, parameters: recordIDParameters },
     {
+      name: "get_training_summary",
+      schemaVersion: 1,
+      mutation: false,
+      parameters: parameters({
+        date_from: stringValue,
+        date_to: stringValue,
+      }),
+    },
+    {
       name: "create_workout",
       schemaVersion: 2,
       mutation: true,

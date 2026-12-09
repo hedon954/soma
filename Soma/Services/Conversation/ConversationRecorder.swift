@@ -57,7 +57,7 @@ enum ConversationRecorder {
             AgentEnergyContextTool.execute(call.arguments, sourceDate: resolvedSourceDate, sourceTurnID: sourceTurnID, in: context)
         case .searchExercises, .createExercise, .updateExercise,
              .archiveExercise, .mergeExercises, .listWorkouts,
-             .getWorkout, .createWorkout, .updateWorkout, .deleteWorkout, .listMeals,
+             .getWorkout, .getTrainingSummary, .createWorkout, .updateWorkout, .deleteWorkout, .listMeals,
              .getMeal, .createMeal, .updateMeal, .deleteMeal, .listBodyEntries,
              .getBodyEntry, .createBodyEntry, .deleteBodyEntry,
              .updateBody,

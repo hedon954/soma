@@ -8,6 +8,7 @@ enum AgentToolName: String, Codable, CaseIterable, Equatable, Sendable {
     case mergeExercises = "merge_exercises"
     case listWorkouts = "list_workouts"
     case getWorkout = "get_workout"
+    case getTrainingSummary = "get_training_summary"
     case createWorkout = "create_workout"
     case deleteWorkout = "delete_workout"
     case listMeals = "list_meals"
@@ -43,7 +44,7 @@ enum AgentToolName: String, Codable, CaseIterable, Equatable, Sendable {
         switch self {
         case .searchExercises, .createExercise, .updateExercise,
              .archiveExercise, .mergeExercises, .listWorkouts,
-             .getWorkout, .createWorkout, .deleteWorkout, .listMeals,
+             .getWorkout, .getTrainingSummary, .createWorkout, .deleteWorkout, .listMeals,
              .updateWorkout, .getMeal, .createMeal, .updateMeal, .deleteMeal, .listBodyEntries,
              .getBodyEntry, .createBodyEntry, .deleteBodyEntry,
              .updateBody,
@@ -61,6 +62,7 @@ enum AgentToolName: String, Codable, CaseIterable, Equatable, Sendable {
         case .searchExercises,
              .listWorkouts,
              .getWorkout,
+             .getTrainingSummary,
              .listMeals,
              .getMeal,
              .getDailyEnergy,
@@ -77,7 +79,7 @@ enum AgentToolName: String, Codable, CaseIterable, Equatable, Sendable {
 
     var schemaVersion: Int {
         switch self {
-        case .askUserQuestions, .proposeTrainingSchedule, .recordEnergyContext, .getDailyEnergy, .readSessionMedia: 1
+        case .askUserQuestions, .proposeTrainingSchedule, .recordEnergyContext, .getDailyEnergy, .readSessionMedia, .getTrainingSummary: 1
         case .createExercise:
             5
         case .searchExercises, .updateExercise, .createWorkout,
@@ -142,6 +144,7 @@ enum AgentToolName: String, Codable, CaseIterable, Equatable, Sendable {
         case .mergeExercises: "合并动作"
         case .listWorkouts: "读取训练列表"
         case .getWorkout: "读取训练详情"
+        case .getTrainingSummary: "读取周期训练汇总"
         case .createWorkout: "创建训练记录"
         case .deleteWorkout: "删除训练记录"
         case .listMeals: "读取饮食列表"

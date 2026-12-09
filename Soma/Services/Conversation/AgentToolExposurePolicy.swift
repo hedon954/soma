@@ -26,7 +26,7 @@ enum AgentToolGroup: String, CaseIterable, Sendable {
                 .mergeExercises
             ]
         case .workouts:
-            [.listWorkouts, .getWorkout, .createWorkout, .updateWorkout, .deleteWorkout]
+            [.listWorkouts, .getWorkout, .getTrainingSummary, .createWorkout, .updateWorkout, .deleteWorkout]
         case .meals:
             [.listMeals, .getMeal, .createMeal, .updateMeal, .deleteMeal, .getDailyEnergy]
         case .body:

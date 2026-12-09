@@ -38,30 +38,26 @@ enum AgentContextPackBuilder {
         try? BusinessIDAllocator.assignMissingIDs(in: context)
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = timeZone
-        let day7 = calendar.date(byAdding: .day, value: -7, to: businessDate)
-            ?? businessDate
-        let day28 = calendar.date(byAdding: .day, value: -28, to: businessDate)
+        let dayStart = calendar.startOfDay(for: businessDate)
+        let dayEnd = calendar.date(byAdding: .day, value: 1, to: dayStart)
             ?? businessDate
 
-        let workouts = fetchRecent(
-            WorkoutEntry.self,
-            sort: \WorkoutEntry.date,
-            limit: 80,
-            in: context
-        ).filter { !$0.isDailyActivity }
-        let meals = fetchRecent(
-            MealEntry.self,
-            sort: \MealEntry.date,
+        let workouts = fetchRecentWorkouts(
+            before: dayEnd,
             limit: 40,
             in: context
         )
-        let bodies = fetchRecent(
-            BodyEntry.self,
-            sort: \BodyEntry.date,
+        let meals = fetchRecentMeals(
+            before: dayEnd,
+            limit: 40,
+            in: context
+        )
+        let bodies = fetchRecentManualBodies(
+            before: dayEnd,
             limit: 14,
             in: context
-        ).filter { $0.externalSource == nil }
-        let latestWeightBody = latestRecordedWeight(in: context)
+        )
+        let latestWeightBody = latestRecordedWeight(before: dayEnd, in: context)
         let profiles = fetchRecent(
             UserProfile.self,
             sort: \UserProfile.updatedAt,
@@ -74,9 +70,8 @@ enum AgentContextPackBuilder {
         )
         programDescriptor.fetchLimit = 10
         let programs = (try? context.fetch(programDescriptor)) ?? []
-        let sessions = fetchRecent(
-            WorkoutSession.self,
-            sort: \WorkoutSession.startedAt,
+        let sessions = fetchRecentSessions(
+            before: dayEnd,
             limit: 8,
             in: context
         )
@@ -104,19 +99,16 @@ enum AgentContextPackBuilder {
                 calendar: calendar
             ))
         }
-        if focus == .full || focus == .trends {
-            sections.append(trainingFrequencyLine(workouts: workouts, since: day7, label: "近7天"))
-            sections.append(trainingFrequencyLine(workouts: workouts, since: day28, label: "近28天"))
-            if let muscle = muscleDistribution(
+        if focus == .full || focus == .workouts || focus == .trends {
+            if let recentDays = recentTrainingDays(
                 workouts: workouts,
-                since: day28,
-                definitions: definitions
+                calendar: calendar,
+                limit: 3
             ) {
-                sections.append(muscle)
-            }
-            if let recentDays = recentTrainingDays(workouts: workouts, limit: 3) {
                 sections.append(recentDays)
             }
+        }
+        if focus == .full || focus == .trends {
             if let weight = weightTrendLine(bodies: bodies) {
                 sections.append(weight)
             }
@@ -167,9 +159,9 @@ enum AgentContextPackBuilder {
         }.values)
     }
 
-    private static func latestRecordedWeight(in context: ModelContext) -> BodyEntry? {
+    private static func latestRecordedWeight(before dayEnd: Date, in context: ModelContext) -> BodyEntry? {
         var descriptor = FetchDescriptor<BodyEntry>(
-            predicate: #Predicate { $0.weight != nil },
+            predicate: #Predicate { $0.weight != nil && $0.date < dayEnd },
             sortBy: [SortDescriptor(\.date, order: .reverse)]
         )
         descriptor.fetchLimit = 1
@@ -224,19 +216,6 @@ enum AgentContextPackBuilder {
         return "当前健身房：\(current.name)\(gearText)"
     }
 
-    private static func trainingFrequencyLine(
-        workouts: [WorkoutEntry],
-        since: Date,
-        label: String
-    ) -> String {
-        let days = Set(
-            workouts
-                .filter { $0.date >= since && $0.externalSource == nil }
-                .map { Calendar.current.startOfDay(for: $0.date) }
-        )
-        return days.isEmpty ? "" : "\(label)训练：\(days.count) 天"
-    }
-
     private static func dayWorkoutLine(
         workouts: [WorkoutEntry],
         businessDate: Date,
@@ -283,40 +262,25 @@ enum AgentContextPackBuilder {
         return "Session 业务日饮食：\(rows.joined(separator: "；"))"
     }
 
-    private static func muscleDistribution(
+    private static func recentTrainingDays(
         workouts: [WorkoutEntry],
-        since: Date,
-        definitions: [ExerciseDefinition]
+        calendar: Calendar,
+        limit: Int
     ) -> String? {
-        let byID = Dictionary(uniqueKeysWithValues: definitions.map { ($0.id, $0) })
-        var counts: [String: Int] = [:]
-        for workout in workouts where workout.date >= since && workout.externalSource == nil {
-            let sets = workout.setCount ?? 0
-            guard sets > 0 else { continue }
-            let muscles = workout.exerciseID.flatMap { byID[$0]?.primaryMuscles } ?? []
-            for group in MuscleGroupMapping.resolve(muscles) {
-                counts[group.displayName, default: 0] += sets
-            }
-        }
-        guard !counts.isEmpty else { return nil }
-        let top = counts.sorted { $0.value > $1.value }.prefix(5)
-            .map { "\($0.key)\($0.value)组" }
-            .joined(separator: "、")
-        return "近28天肌群组数：\(top)"
-    }
-
-    private static func recentTrainingDays(workouts: [WorkoutEntry], limit: Int) -> String? {
-        let local = workouts.filter { $0.externalSource == nil }
+        let local = workouts.filter { $0.externalSource == nil && !$0.isDailyActivity }
         let grouped = Dictionary(grouping: local) {
-            Calendar.current.startOfDay(for: $0.date)
+            calendar.startOfDay(for: $0.date)
         }
         let days = grouped.keys.sorted(by: >).prefix(limit)
         guard !days.isEmpty else { return nil }
         let formatter = DateFormatter()
+        formatter.calendar = calendar
+        formatter.timeZone = calendar.timeZone
         formatter.locale = Locale(identifier: "zh_CN")
         formatter.dateFormat = "M/d"
         let lines = days.compactMap { day -> String? in
-            let items = (grouped[day] ?? []).prefix(4).compactMap { workout -> String? in
+            let dayWorkouts = grouped[day] ?? []
+            let items = dayWorkouts.prefix(4).compactMap { workout -> String? in
                 guard let recordID = workout.businessID else { return nil }
                 let weight = workout.representativeWeight
                     .map { " \($0.formatted(.number.precision(.fractionLength(0 ... 1))))kg" }
@@ -324,10 +288,11 @@ enum AgentContextPackBuilder {
                 return "\(workout.exercise)\(weight) record_id:\(recordID)"
             }
             guard !items.isEmpty else { return nil }
-            return "\(formatter.string(from: day)) \(items.joined(separator: "、"))"
+            let extra = dayWorkouts.count > 4 ? " 等\(dayWorkouts.count)项" : ""
+            return "\(formatter.string(from: day)) \(items.joined(separator: "、"))\(extra)"
         }
         guard !lines.isEmpty else { return nil }
-        return "最近训练日：\(lines.joined(separator: "；"))"
+        return "最近训练日索引：\(lines.joined(separator: "；"))（完整周期统计或更早记录请调用 get_training_summary / list_workouts）"
     }
 
     private static func activePlanLine(
@@ -413,6 +378,59 @@ enum AgentContextPackBuilder {
         guard text.count > maximumCharacters else { return text }
         let end = text.index(text.startIndex, offsetBy: maximumCharacters)
         return String(text[..<end]) + "…"
+    }
+
+    private static func fetchRecentWorkouts(
+        before dayEnd: Date,
+        limit: Int,
+        in context: ModelContext
+    ) -> [WorkoutEntry] {
+        var descriptor = FetchDescriptor<WorkoutEntry>(
+            predicate: #Predicate { $0.dailyActivityData == nil && $0.date < dayEnd },
+            sortBy: [SortDescriptor(\.date, order: .reverse)]
+        )
+        descriptor.fetchLimit = limit * 2
+        let rows = ((try? context.fetch(descriptor)) ?? []).filter { !$0.isDailyActivity }
+        return Array(rows.prefix(limit))
+    }
+
+    private static func fetchRecentMeals(
+        before dayEnd: Date,
+        limit: Int,
+        in context: ModelContext
+    ) -> [MealEntry] {
+        var descriptor = FetchDescriptor<MealEntry>(
+            predicate: #Predicate { $0.date < dayEnd },
+            sortBy: [SortDescriptor(\.date, order: .reverse)]
+        )
+        descriptor.fetchLimit = limit
+        return (try? context.fetch(descriptor)) ?? []
+    }
+
+    private static func fetchRecentManualBodies(
+        before dayEnd: Date,
+        limit: Int,
+        in context: ModelContext
+    ) -> [BodyEntry] {
+        var descriptor = FetchDescriptor<BodyEntry>(
+            predicate: #Predicate { $0.externalSource == nil && $0.date < dayEnd },
+            sortBy: [SortDescriptor(\.date, order: .reverse)]
+        )
+        descriptor.fetchLimit = limit
+        return (try? context.fetch(descriptor)) ?? []
+    }
+
+    private static func fetchRecentSessions(
+        before dayEnd: Date,
+        limit: Int,
+        in context: ModelContext
+    ) -> [WorkoutSession] {
+        var descriptor = FetchDescriptor<WorkoutSession>(
+            predicate: #Predicate { $0.startedAt < dayEnd },
+            sortBy: [SortDescriptor(\.startedAt, order: .reverse)]
+        )
+        descriptor.fetchLimit = limit
+        return (try? context.fetch(descriptor)) ?? []
     }
 
     private static func fetchRecent<T: PersistentModel>(

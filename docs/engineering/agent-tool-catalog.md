@@ -42,7 +42,7 @@ Prompt 不声明 Tool 名称或 Schema。判断发生在 ReAct Loop 开始时，
 | core | `read_session_media` | 本机直连只读工具；按当前会话的 `turn_id`（及可选图片序号）重新载入未附带像素的历史原图 |
 | core | `ask_user_questions` | 提问后结束本轮；未设置 selection 时点按即发送。带 selection 时单选或多选，每题自填后一次发送 |
 | exercises | `search_exercises`、`create_exercise`、`update_exercise`、`archive_exercise`、`merge_exercises` | 动作搜索、创建、修正、归档和合并 |
-| workouts | `list_workouts`、`get_workout`、`create_workout`、`update_workout`、`delete_workout` | 训练记录单一职责 CRUD |
+| workouts | `list_workouts`、`get_workout`、`get_training_summary`、`create_workout`、`update_workout`、`delete_workout` | 训练记录单一职责 CRUD 与确定性周期训练汇总（不读取 Apple 健康数据） |
 | meals | `list_meals`、`get_meal`、`create_meal`、`update_meal`、`delete_meal` | 饮食记录单一职责 CRUD |
 | meals | `get_daily_energy` | 无参数，读取调用时「进展」所见的当日日账 |
 | body | `list_body_entries`、`get_body_entry`、`create_body_entry`、`update_body`、`delete_body_entry` | 身体与体态记录单一职责 CRUD |

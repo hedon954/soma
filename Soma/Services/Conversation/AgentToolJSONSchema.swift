@@ -43,6 +43,8 @@ extension AgentToolName {
             "按可选日期范围、动作或肌群分页读取训练摘要，返回 exercise_id、肌群与课程信息；支持 cursor 翻页。已预加载的当日记录无需重复读取。"
         case .getWorkout:
             "按 Int64 record_id 读取一条训练详情。"
+        case .getTrainingSummary:
+            "按日期范围确定性统计周期训练天数、全量主/辅/缺标注肌群逻辑组数、近期训练日摘要与活跃计划顺序提示；默认统计截至当前业务日的近 28 天闭区间。不读取健康步数或心率。"
         case .createWorkout:
             "一次创建一条或多条训练。必须显式给出 target_kind、laterality 和逐 effort evidence：‘左右各12次’用 laterality=both，并为同一 logical_set_index 各写 left/right；双腿同时才用 none。"
         case .deleteWorkout:
@@ -195,6 +197,11 @@ extension AgentToolName {
             object([
                 "record_id": integer("记录 Int64 ID")
             ], required: ["record_id"])
+        case .getTrainingSummary:
+            object([
+                "date_from": string("可选起始日期 yyyy-MM-dd（含）；省略时默认从结束日前推 27 天（共 28 天）"),
+                "date_to": string("可选结束日期 yyyy-MM-dd（含）；省略时默认当前会话业务日，严格闭区间")
+            ])
         case .deleteWorkout, .deleteMeal, .deleteBodyEntry:
             object([
                 "record_id": integer("要删除的记录 Int64 ID")

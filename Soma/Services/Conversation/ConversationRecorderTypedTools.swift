@@ -23,7 +23,7 @@ extension ConversationRecorder {
         case .searchExercises, .createExercise, .updateExercise,
              .archiveExercise, .mergeExercises:
             executeExerciseTool(call, in: context)
-        case .listWorkouts, .getWorkout, .createWorkout,
+        case .listWorkouts, .getWorkout, .getTrainingSummary, .createWorkout,
              .updateWorkout, .deleteWorkout:
             executeWorkoutTool(
                 call,
@@ -75,6 +75,12 @@ extension ConversationRecorder {
             typedList(scope: call.arguments.exerciseID == nil ? "workouts" : "exercise_history", arguments: call.arguments, in: context)
         case .getWorkout:
             typedGet(scope: "workouts", arguments: call.arguments, in: context)
+        case .getTrainingSummary:
+            AgentTrainingSummaryTool.execute(
+                call.arguments,
+                defaultEndDate: source.date,
+                in: context
+            )
         case .createWorkout:
             createTypedWorkout(
                 call.arguments,
