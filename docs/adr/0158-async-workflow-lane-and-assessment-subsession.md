@@ -6,7 +6,7 @@
 - 维护者：Soma maintainers
 - 修订自：[ADR 0000](0000-origin-through-0.0.11.md)（Agent Job 执行队列隔离、专用子会话边界与双端事件投影）
 - 后续替代：暂无
-- 上游依据：[PRD 086](../prd/086-soma-0.0.40-first-principles.md)
+- 上游依据：[PRD 085](../prd/085-coach-history-and-async-assessment.md)
 
 ## 背景
 
@@ -92,8 +92,8 @@ Soma 的日常教练主流程采用单数据空间全局 FIFO 的 `AgentJob` 队
 
 ## 参考
 
-- [PRD 086 · Soma 0.0.40 第一性原理重构提案](../prd/086-soma-0.0.40-first-principles.md)
-- [0.0.40 第一性原理技术方案](../../.cursor/plans/2026-12-09-soma-0.0.40-first-principles-tdd.md)
+- [PRD 085 · Soma 0.0.40 教练历史查询、边界收口与独立异步评估](../prd/085-coach-history-and-async-assessment.md)
+- [0.0.40 技术方案](../../.cursor/plans/2026-12-09-soma-0.0.40-tdd.md)
 - [ADR 0000 · 0.0.35 及更早收口](0000-origin-through-0.0.11.md)
 - [ReAct 协议](../react-agent.md)
 - [远程 Job 协议](../engineering/agent-job-protocol.md)
