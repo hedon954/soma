@@ -51,11 +51,7 @@ enum ChatMessageMetaLine {
         formatter.timeZone = calendar.timeZone
         let includesYear = calendar.component(.year, from: date)
             != calendar.component(.year, from: now)
-        formatter.dateFormat = includesYear ? "yyyy年M月d日" : "M月d日"
-        let day = formatter.string(from: date)
-        formatter.dateFormat = "HH:mm"
-        let clock = formatter.string(from: date)
-        let weekday = ChineseWeekday.name(for: date, calendar: calendar)
-        return "\(day)（\(weekday)） \(clock)"
+        formatter.dateFormat = includesYear ? "yyyy年M月d日 HH:mm" : "M月d日 HH:mm"
+        return formatter.string(from: date)
     }
 }

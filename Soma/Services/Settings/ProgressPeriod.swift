@@ -83,7 +83,10 @@ struct ProgressPeriodWindow: Hashable, Sendable {
         formatter.calendar = calendar
         formatter.timeZone = calendar.timeZone
         switch period {
-        case .day: formatter.dateFormat = "yyyy年M月d日"
+        case .day:
+            formatter.dateFormat = "yyyy年M月d日"
+            let weekday = ChineseWeekday.name(for: start, calendar: calendar)
+            return "\(formatter.string(from: start))（\(weekday)）"
         case .week: formatter.dateFormat = "M月d日"
         case .month: formatter.dateFormat = "yyyy年M月"
         case .year: formatter.dateFormat = "yyyy年"

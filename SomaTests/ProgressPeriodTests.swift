@@ -45,6 +45,20 @@ final class ProgressPeriodTests: XCTestCase {
         XCTAssertTrue(month.shifted(by: -1, calendar: calendar).canMoveForward(now: now, calendar: calendar))
     }
 
+    func testDayTitleIncludesChineseWeekdayConsistentWithCalendar() throws {
+        let shanghai = try calendar("Asia/Shanghai")
+        let tuesday = ProgressPeriod.day.window(containing: date(2026, 12, 1, shanghai), calendar: shanghai)
+        XCTAssertEqual(tuesday.title(calendar: shanghai), "2026年12月1日（周二）")
+
+        let sunday = ProgressPeriod.day.window(containing: date(2026, 12, 6, shanghai), calendar: shanghai)
+        XCTAssertEqual(sunday.title(calendar: shanghai), "2026年12月6日（周日）")
+
+        let utc = try calendar("UTC")
+        let boundaryInstant = try XCTUnwrap(shanghai.date(from: DateComponents(year: 2026, month: 1, day: 1, hour: 1)))
+        XCTAssertEqual(ProgressPeriod.day.window(containing: boundaryInstant, calendar: shanghai).title(calendar: shanghai), "2026年1月1日（周四）")
+        XCTAssertEqual(ProgressPeriod.day.window(containing: boundaryInstant, calendar: utc).title(calendar: utc), "2025年12月31日（周三）")
+    }
+
     private func calendar(_ zone: String) throws -> Calendar {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = try XCTUnwrap(TimeZone(identifier: zone))
