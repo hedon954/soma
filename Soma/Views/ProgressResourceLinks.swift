@@ -1,14 +1,14 @@
 import SwiftUI
 
 enum ProgressResourceDestination: CaseIterable, Hashable {
-    case workouts, meals, body, footprints, gyms, exercises
+    case workouts, meals, body, foodProfiles, gyms, exercises
 
     var label: (String, String, AppSemanticRole) {
         switch self {
         case .workouts: ("全部训练", "dumbbell.fill", .training)
         case .meals: ("全部饮食", "fork.knife", .meal)
         case .body: ("身体记录", "scalemass.fill", .body)
-        case .footprints: ("足迹", "shoeprints.fill", .trend)
+        case .foodProfiles: ("常吃标品", "tag.fill", .meal)
         case .gyms: ("健身房", "building.2.fill", .training)
         case .exercises: ("动作库", "figure.strengthtraining.traditional", .training)
         }
@@ -19,7 +19,7 @@ enum ProgressResourceDestination: CaseIterable, Hashable {
         case .workouts: WorkoutHistoryView()
         case .meals: MealHistoryView()
         case .body: BodyHistoryView()
-        case .footprints: FootprintsView()
+        case .foodProfiles: FoodProfileListView()
         case .gyms: GymLibraryView()
         case .exercises: ExerciseLibraryView()
         }

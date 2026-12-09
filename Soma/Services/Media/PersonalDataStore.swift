@@ -40,6 +40,7 @@ enum PersonalDataStore {
         try context.delete(model: PersistentAgentEvent.self)
         try context.delete(model: AgentJob.self)
         try context.delete(model: MovementAssessment.self)
+        try context.delete(model: FoodProfile.self)
     }
 
     static func clear(

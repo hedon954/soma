@@ -70,7 +70,8 @@ enum SomaDataSchema {
             DataMigrationMarker.self,
             BusinessIDSequence.self,
             ConversationCompactionSummary.self,
-            MovementAssessment.self
+            MovementAssessment.self,
+            FoodProfile.self
         ]
     }
 }

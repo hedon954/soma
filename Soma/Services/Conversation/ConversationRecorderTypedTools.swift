@@ -30,7 +30,8 @@ extension ConversationRecorder {
                 source: source,
                 in: context
             )
-        case .listMeals, .getMeal, .createMeal, .updateMeal, .deleteMeal:
+        case .listMeals, .getMeal, .createMeal, .updateMeal, .deleteMeal,
+             .searchFoodProfiles, .saveFoodProfile:
             executeMealTool(
                 call,
                 source: source,
@@ -144,6 +145,16 @@ extension ConversationRecorder {
             )
         case .deleteMeal:
             typedDelete(type: "meal", arguments: call.arguments, sourceText: source.text, in: context)
+        case .searchFoodProfiles:
+            searchFoodProfiles(call.arguments, in: context)
+        case .saveFoodProfile:
+            saveFoodProfile(
+                call.arguments,
+                mediaKind: source.mediaKind,
+                mediaPath: source.mediaPath,
+                mediaAttachments: source.mediaAttachments,
+                in: context
+            )
         default:
             .failure("饮食 Tool 路由异常。", code: "internal_error")
         }

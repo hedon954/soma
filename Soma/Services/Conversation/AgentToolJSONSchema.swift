@@ -57,6 +57,10 @@ extension AgentToolName {
             "创建一餐新记录；同一轮可多次调用，每次都新增。未知营养字段省略。纠正、补图或同一餐新视角必须先读取再用 update_meal，不要用本工具代替更新。"
         case .deleteMeal:
             "删除指定 Int64 饮食记录；仅在当前用户消息明确授权删除时使用。"
+        case .searchFoodProfiles:
+            "按商品名、规格、别名或条码搜索本地常吃标品档案，返回基准量、单位与营养基准供精确按比例缩放。"
+        case .saveFoodProfile:
+            "将带清晰营养标签的包装食品或标准饮品沉淀为本地常吃标品档案（自动沿用本次首张实拍图作配图）；同名不同规格/口味不自动合并，未知营养字段省略。"
         case .listBodyEntries:
             "按可选日期范围读取体重与体态摘要；已预加载的近期记录无需重复读取。"
         case .getBodyEntry:
@@ -206,6 +210,27 @@ extension AgentToolName {
             object([
                 "record_id": integer("要删除的记录 Int64 ID")
             ], required: ["record_id"])
+        case .searchFoodProfiles:
+            object([
+                "query": string("商品名、口味规格、别名或条码关键词"),
+                "limit": integer("最多返回多少条，默认 10，最大 20")
+            ], required: ["query"])
+        case .saveFoodProfile:
+            object([
+                "canonical_name": string("规范商品名（例如：瑞幸生椰拿铁、某品牌无糖酸奶）"),
+                "variant_spec": string("可选规格或口味（例如：大杯480mL、原味0蔗糖）；同名不同规格必须区分"),
+                "aliases": array(string("可选常见口语别名"), description: "便于后续口语复购命中"),
+                "reference_amount": number("营养表标示基准量（如 100 或 1），必须大于 0"),
+                "reference_unit": string("标示基准单位", values: FoodReferenceUnit.allCases.map(\.rawValue)),
+                "serving_grams": number("可选单份对应克重或毫升数，用于按份与按克换算"),
+                "calories": integer("每基准的千卡 kcal（与 kilojoules 二选一；无则省略）"),
+                "kilojoules": number("每基准的千焦 kJ；设备自动按 4.184 单次换算为 kcal"),
+                "protein": number("每基准蛋白质克数"),
+                "carbs": number("每基准碳水化合物克数"),
+                "fat": number("每基准脂肪克数"),
+                "barcode": string("可选商品条码"),
+                "note": string("可选备注或营养表说明")
+            ], required: ["canonical_name", "reference_amount", "reference_unit"])
         case .loadSkill:
             object(
                 ["skill_id": string(

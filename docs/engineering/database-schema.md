@@ -1,5 +1,6 @@
 # 数据库结构与 ER 图
 
+- 后续修订：[ADR 0160](../adr/0160-local-food-profile-and-progress-grid.md)（新增本地常吃标品档案模型 `FoodProfile`）
 - 后续修订：[ADR 0159](../adr/0159-meal-skip-timeline-events.md)（`CoachMessage.systemEventData` 与 `EnergyContextEntry.skippedMealTokensData`）
 - 后续修订：[ADR 0158](../adr/0158-async-workflow-lane-and-assessment-subsession.md)（`AgentJob.laneRaw`、`ConversationSession.kindRaw` 与 `MovementAssessment`）
 - 后续修订：[ADR 0157](../adr/0157-context-window-and-prefix-dedup.md)（滚动摘要窗口扩大至 100 轮 / 200k tokens）
@@ -45,7 +46,7 @@
 
 ## 设备端 SwiftData
 
-个人空间与演示空间各自使用独立 `ModelContainer`，当前注册完全相同的 32 个模型。两个空间
+个人空间与演示空间各自使用独立 `ModelContainer`，当前注册完全相同的 33 个模型。两个空间
 不能互相连接，也不启用 CloudKit。App 启动时先迁移个人空间、再迁移演示空间；两者均写入并
 复核当前 `DataMigrationMarker` 前，根界面与 Agent 队列都不会挂载。
 
@@ -124,6 +125,7 @@ WorkoutEntry.calorieScopeRaw 为新增可空字符串，明确 active / gross / 
 | <!-- schema-model: AgentMutationReceipt | key,turnID,signature,resultData,createdAt,statusRaw --> `AgentMutationReceipt` | `key: String [unique]`、`turnID: UUID`、`signature: String`、`resultData: Data`、`createdAt: Date`、`statusRaw: String` | 本地业务 Tool 写入的幂等回执。 |
 | <!-- schema-model: AgentJob | clientJobKey,id,turnID,sessionID,userMessageID,responseMessageID,dataSpaceRaw,backendRaw,stateRaw,userText,mediaAttachmentsData,contextSnapshotData,createdAt,updatedAt,completedAt,activeAttemptNumber,submissionAttemptCount,nextRetryAt,lastError,remoteJobID,remoteEventCursor,remoteRequestAttempt,leaseOwner,leaseExpiresAt,leaseEpoch,lastEventSequence,chatProjectionCursor,traceProjectionCursor,liveActivityProjectionCursor,notificationProjectionCursor,responseTextSnapshot,lastCompletedStep,loopCheckpointData,loopStartedAt,loopActiveDuration,loopActiveStartedAt,firstStepDeadlineConsumed,executionKindRaw,deterministicPayloadData,turnSentAt,effectiveBusinessDate,businessTimeZoneIdentifier,defaultOccurredAt,selectedSkillID,selectedShortcutID,laneRaw --> `AgentJob` | durable ReAct Job 字段，以及冻结的 `turnSentAt`、`effectiveBusinessDate`、时区、`defaultOccurredAt`、`selectedSkillID`、`selectedShortcutID` 与执行轨道 `laneRaw` | `responseMessageID` 在入队事务中绑定唯一响应；排队、恢复、失败和人工重试原位更新。`laneRaw` 隔离 `.chat`（全局 FIFO）与 `.workflow`（独立并发，不阻塞主聊天）。 |
 | <!-- schema-model: MovementAssessment | id,dataSpaceRaw,exerciseID,exerciseName,childSessionID,originSessionID,originMessageID,statusRaw,planStepsData,latestSummaryText,skillIDsData,createdAt,updatedAt --> `MovementAssessment` | `id: UUID`、`dataSpaceRaw: String`、`exerciseID: UUID?`、`exerciseName: String`、`childSessionID: UUID`、`originSessionID: UUID?`、`originMessageID: UUID?`、`statusRaw: String`、`planStepsData: Data`、`latestSummaryText: String`、`skillIDsData: Data`、`createdAt: Date`、`updatedAt: Date` | ADR 0158 独立异步动作评估聚合根；绑定专属 `.workflow` 子会话，按 `dataSpace` 隔离，主 Session 概览卡按 ID 原位订阅更新。 |
+| <!-- schema-model: FoodProfile | id,businessID,canonicalName,variantSpec,aliasesData,referenceAmount,referenceUnitRaw,servingGrams,caloriesPerReference,proteinPerReference,carbsPerReference,fatPerReference,barcode,coverImagePath,mediaAttachmentsData,notes,updatedAt --> `FoodProfile` | `id: UUID`、`businessID: Int64?`、`canonicalName: String`、`variantSpec: String?`、`aliasesData: Data`、`referenceAmount: Double`、`referenceUnitRaw: String`、`servingGrams: Double?`、`caloriesPerReference: Double?`、`proteinPerReference: Double?`、`carbsPerReference: Double?`、`fatPerReference: Double?`、`barcode: String?`、`coverImagePath: String?`、`mediaAttachmentsData: Data`、`notes: String`、`updatedAt: Date` | ADR 0160 本地常吃标品营养档案；按 `(canonicalName, variantSpec, referenceAmount, referenceUnit)` 区分变体，配图持有独立本地媒体副本，个人/演示空间隔离。 |
 | <!-- schema-model: PersistentAgentEvent | eventKey,id,jobID,turnID,sequence,attemptNumber,kindRaw,payloadData,createdAt --> `PersistentAgentEvent` | `eventKey: String [unique]`、`id: UUID`、`jobID: UUID`、`turnID: UUID`、`sequence: Int`、`attemptNumber: Int`、`kindRaw: String`、`payloadData: Data`、`createdAt: Date` | Job 的语义事件日志；`jobID + sequence` 形成消费顺序，`eventKey` 负责幂等。 |
 | <!-- schema-model: ConversationCompactionSummary | sessionKey,id,sessionID,summary,coveredTurnIDsData,strategyRaw,updatedAt --> `ConversationCompactionSummary` | `sessionKey: String [unique]`、摘要、版本化覆盖 Turn / 内容指纹和策略 | Loop 前滚动替代超出最近 100 个完整来回或 200k 历史文本的内容；原生帧仍在 Job 上下文编码字段中。 |
 | <!-- schema-model: DataMigrationMarker | key,schemaVersion,completedAt --> `DataMigrationMarker` | `key: String [unique]`、`schemaVersion: Int`、`completedAt: Date` | 每个数据空间独立的启动迁移完成证明。 |

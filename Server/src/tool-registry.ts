@@ -260,6 +260,41 @@ function recordDomainDefinitions(): DeviceToolDefinition[] {
     },
     { name: "delete_meal", schemaVersion: 2, mutation: true, parameters: recordIDParameters },
     {
+      name: "search_food_profiles",
+      schemaVersion: 1,
+      mutation: false,
+      parameters: parameters(
+        {
+          query: stringValue,
+          limit: { type: "integer", minimum: 1, maximum: 20 },
+        },
+        ["query"],
+      ),
+    },
+    {
+      name: "save_food_profile",
+      schemaVersion: 1,
+      mutation: true,
+      parameters: parameters(
+        {
+          canonical_name: stringValue,
+          variant_spec: stringValue,
+          aliases: { type: "array", items: stringValue },
+          reference_amount: numberValue,
+          reference_unit: { type: "string", enum: ["g", "mL", "serving"] },
+          serving_grams: numberValue,
+          calories: integerValue,
+          kilojoules: numberValue,
+          protein: numberValue,
+          carbs: numberValue,
+          fat: numberValue,
+          barcode: stringValue,
+          note: stringValue,
+        },
+        ["canonical_name", "reference_amount", "reference_unit"],
+      ),
+    },
+    {
       name: "list_body_entries",
       schemaVersion: 2,
       mutation: false,

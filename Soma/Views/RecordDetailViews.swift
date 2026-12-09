@@ -646,6 +646,7 @@ private struct MealRecordEditor: View {
     @State private var notes: String
     @State private var macrosExpanded = false
     @State private var notesExpanded = false
+    @State private var foodProfileToast: String?
     init(meal: MealEntry) {
         self.meal = meal
         _date = State(initialValue: meal.date)
@@ -687,6 +688,12 @@ private struct MealRecordEditor: View {
                     }
                 }
                 DatePicker("时间", selection: $date)
+                Button {
+                    saveAsFoodProfile()
+                } label: {
+                    Label("存为常吃标品", systemImage: "tag.fill")
+                }
+                .accessibilityLabel("将此餐保存为常吃标品档案")
             }
 
             Section("食物项") {
@@ -804,6 +811,21 @@ private struct MealRecordEditor: View {
             Button("好", role: .cancel) {}
         } message: {
             Text(saveError ?? "")
+        }
+        .appToast(
+            $foodProfileToast,
+            duration: 2.5,
+            systemImage: "checkmark.circle.fill",
+            tint: AppTheme.success
+        )
+    }
+
+    private func saveAsFoodProfile() {
+        do {
+            let saved = try FoodProfileStore.saveFromMeal(meal, in: modelContext)
+            foodProfileToast = saved.created ? "已存为常吃标品" : "已更新同规格常吃标品"
+        } catch {
+            saveError = AppErrorMessage.message(for: error, operation: .save)
         }
     }
 

@@ -356,6 +356,14 @@ struct AgentToolArguments: Codable, Equatable {
     var imageIndices: [Int]?
     var muscleGroup: String?
     var includeItems: Bool?
+    var canonicalName: String?
+    var variantSpec: String?
+    var aliases: [String]?
+    var referenceAmount: Double?
+    var referenceUnit: String?
+    var servingGrams: Double?
+    var kilojoules: Double?
+    var barcode: String?
 
     enum CodingKeys: String, CodingKey {
         case caloriesScope = "calories_scope"
@@ -409,6 +417,14 @@ struct AgentToolArguments: Codable, Equatable {
         case imageIndices = "image_indices"
         case muscleGroup = "muscle_group"
         case includeItems = "include_items"
+        case canonicalName = "canonical_name"
+        case variantSpec = "variant_spec"
+        case aliases
+        case referenceAmount = "reference_amount"
+        case referenceUnit = "reference_unit"
+        case servingGrams = "serving_grams"
+        case kilojoules
+        case barcode
     }
 
     init(
@@ -488,7 +504,15 @@ struct AgentToolArguments: Codable, Equatable {
         turnID: String? = nil,
         imageIndices: [Int]? = nil,
         muscleGroup: String? = nil,
-        includeItems: Bool? = nil
+        includeItems: Bool? = nil,
+        canonicalName: String? = nil,
+        variantSpec: String? = nil,
+        aliases: [String]? = nil,
+        referenceAmount: Double? = nil,
+        referenceUnit: String? = nil,
+        servingGrams: Double? = nil,
+        kilojoules: Double? = nil,
+        barcode: String? = nil
     ) {
         self.energyContext = energyContext
         self.questions = questions
@@ -567,5 +591,13 @@ struct AgentToolArguments: Codable, Equatable {
         self.imageIndices = imageIndices
         self.muscleGroup = muscleGroup
         self.includeItems = includeItems
+        self.canonicalName = canonicalName
+        self.variantSpec = variantSpec
+        self.aliases = aliases
+        self.referenceAmount = referenceAmount
+        self.referenceUnit = referenceUnit
+        self.servingGrams = servingGrams
+        self.kilojoules = kilojoules
+        self.barcode = barcode
     }
 }
