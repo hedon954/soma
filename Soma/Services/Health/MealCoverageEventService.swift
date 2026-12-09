@@ -17,6 +17,7 @@ struct MealSkipTimelineEvent: Codable, Equatable, Sendable {
 
 enum CoachSystemEvent: Codable, Equatable, Sendable {
     case mealSkip(MealSkipTimelineEvent)
+    case movementAssessmentOverview(MovementAssessmentOverviewRef)
 }
 
 enum MealSkipRevertStatus: Equatable, Sendable {

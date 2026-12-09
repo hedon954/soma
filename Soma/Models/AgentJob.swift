@@ -1,6 +1,11 @@
 import Foundation
 import SwiftData
 
+enum AgentJobLane: String, Codable, CaseIterable, Sendable {
+    case chat
+    case workflow
+}
+
 enum AgentExecutionBackendKind: String, Codable, CaseIterable, Sendable {
     case local
     case remote
@@ -229,6 +234,8 @@ final class AgentJob {
     var selectedSkillID: String?
     /// PRD 033：用户单选的快捷按钮；决定本 Turn 曝光哪些 Tool，排队与恢复都沿用。
     var selectedShortcutID: String?
+    /// ADR 0158：执行轨道隔离（chat 保持单 FIFO 串行；workflow 并发运行不阻塞主聊天）。
+    var laneRaw: String = AgentJobLane.chat.rawValue
 
     init(
         id: UUID = UUID(),
@@ -237,6 +244,7 @@ final class AgentJob {
         userMessageID: UUID,
         dataSpace: DataSpace,
         backend: AgentExecutionBackendKind = .local,
+        lane: AgentJobLane = .chat,
         state: AgentJobState = .queued,
         userText: String,
         mediaAttachments: [MediaAttachmentReference],
@@ -255,6 +263,7 @@ final class AgentJob {
         self.userMessageID = userMessageID
         dataSpaceRaw = dataSpace.rawValue
         backendRaw = backend.rawValue
+        laneRaw = lane.rawValue
         stateRaw = state.rawValue
         self.userText = userText
         mediaAttachmentsData = AgentJobCoding.encode(mediaAttachments)
@@ -297,6 +306,11 @@ final class AgentJob {
     var backend: AgentExecutionBackendKind {
         get { AgentExecutionBackendKind(rawValue: backendRaw) ?? .local }
         set { backendRaw = newValue.rawValue }
+    }
+
+    var lane: AgentJobLane {
+        get { AgentJobLane(rawValue: laneRaw) ?? .chat }
+        set { laneRaw = newValue.rawValue }
     }
 
     var state: AgentJobState {
@@ -617,18 +631,21 @@ enum AgentJobStore {
 
     static func claimNext(
         dataSpace: DataSpace,
+        lane: AgentJobLane = .chat,
         owner: String,
         now: Date = .now,
         leaseDuration: TimeInterval = 25,
         in context: ModelContext
     ) throws -> AgentJob? {
         let dataSpaceRaw = dataSpace.rawValue
+        let laneRaw = lane.rawValue
         let completed = AgentJobState.succeeded.rawValue
         let failed = AgentJobState.failed.rawValue
         let cancelled = AgentJobState.cancelled.rawValue
         var descriptor = FetchDescriptor<AgentJob>(
             predicate: #Predicate {
                 $0.dataSpaceRaw == dataSpaceRaw
+                    && $0.laneRaw == laneRaw
                     && $0.stateRaw != completed
                     && $0.stateRaw != failed
                     && $0.stateRaw != cancelled
@@ -690,34 +707,41 @@ enum AgentJobStore {
 
     static func recoverExpiredLeases(
         dataSpace: DataSpace,
+        lane: AgentJobLane? = nil,
         now: Date = .now,
         in context: ModelContext
     ) throws -> [UUID] {
         let dataSpaceRaw = dataSpace.rawValue
         let runningRaw = AgentJobState.running.rawValue
-        var descriptor = FetchDescriptor<AgentJob>(
-            predicate: #Predicate {
-                $0.dataSpaceRaw == dataSpaceRaw && $0.stateRaw == runningRaw
-            },
-            sortBy: [SortDescriptor(\.createdAt)]
-        )
-        descriptor.fetchLimit = 1
-        let jobs = (try? context.fetch(descriptor)) ?? []
+        let targetLanes = lane.map { [$0] } ?? AgentJobLane.allCases
         var recovered: [UUID] = []
-        for job in jobs where (job.leaseExpiresAt ?? .distantPast) <= now {
-            // App 被系统结束后，离线等待不能被算作 ReAct 实际执行时间。
-            job.pauseLoopRuntime(at: min(job.leaseExpiresAt ?? now, now))
-            try job.transition(to: .waitingForForeground, at: now)
-            job.leaseOwner = nil
-            job.leaseExpiresAt = nil
-            recovered.append(job.id)
-            _ = try append(
-                kind: .waitingForForeground,
-                payload: .init(message: "上一次执行租约已过期，等待前台恢复。"),
-                to: job,
-                in: context,
-                at: now
+        for targetLane in targetLanes {
+            let laneRaw = targetLane.rawValue
+            var descriptor = FetchDescriptor<AgentJob>(
+                predicate: #Predicate {
+                    $0.dataSpaceRaw == dataSpaceRaw
+                        && $0.laneRaw == laneRaw
+                        && $0.stateRaw == runningRaw
+                },
+                sortBy: [SortDescriptor(\.createdAt)]
             )
+            descriptor.fetchLimit = 1
+            let jobs = (try? context.fetch(descriptor)) ?? []
+            for job in jobs where (job.leaseExpiresAt ?? .distantPast) <= now {
+                // App 被系统结束后，离线等待不能被算作 ReAct 实际执行时间。
+                job.pauseLoopRuntime(at: min(job.leaseExpiresAt ?? now, now))
+                try job.transition(to: .waitingForForeground, at: now)
+                job.leaseOwner = nil
+                job.leaseExpiresAt = nil
+                recovered.append(job.id)
+                _ = try append(
+                    kind: .waitingForForeground,
+                    payload: .init(message: "上一次执行租约已过期，等待前台恢复。"),
+                    to: job,
+                    in: context,
+                    at: now
+                )
+            }
         }
         return recovered
     }

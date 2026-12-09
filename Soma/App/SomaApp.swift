@@ -347,6 +347,7 @@ struct SomaApp: App { // 组合根：只装配依赖并注入 environment
     @State private var captureRouter = SomaCaptureRouter.shared
     @State private var dataManagement = DataManagementCoordinator()
     @State private var workoutRuntime = WorkoutRuntime()
+    @State private var movementAssessmentRunner = MovementAssessmentRunner()
     @State private var agentSystemProjection =
         AgentSystemProjectionCoordinator()
 
@@ -372,6 +373,7 @@ struct SomaApp: App { // 组合根：只装配依赖并注入 environment
             .environment(workoutRuntime)
             .environment(workoutRuntime.coordinator)
             .environment(workoutRuntime.camera)
+            .environment(movementAssessmentRunner)
             .environment(agentSystemProjection)
             .onOpenURL { url in
                 captureRouter.route(url)

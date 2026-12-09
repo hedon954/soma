@@ -5,10 +5,15 @@ import UIKit
 
 struct ExerciseDetailView: View {
     @Environment(\.modelContext) private var modelContext
+    @Environment(DataSpaceController.self) private var dataSpace
+    @Environment(ConversationSessionController.self) private var conversationSessions
+    @Environment(MovementAssessmentRunner.self) private var movementAssessmentRunner
 
     let exercise: ExerciseDefinition
     let planPrescription: TemplateExercisePrescription?
 
+    @State private var pastAssessments: [MovementAssessment] = []
+    @State private var activeAssessment: MovementAssessment?
     @State private var workouts: [WorkoutEntry] = []
     @State private var performances: [ExercisePerformance] = []
     @State private var historyLimit = 50
@@ -118,6 +123,41 @@ struct ExerciseDetailView: View {
                         Text("训练橙表示通用主要/辅助肌群，不是个人受力测量。轻点可放大。")
                             .font(.caption)
                             .foregroundStyle(.secondary)
+                    }
+                }
+            }
+
+            Section("动作评估") {
+                Button {
+                    startMovementAssessment()
+                } label: {
+                    Label("发起动作评估", systemImage: "figure.strengthtraining.traditional")
+                }
+                .accessibilityLabel("为\(exercise.canonicalName)发起独立异步动作评估")
+
+                if !pastAssessments.isEmpty {
+                    ForEach(pastAssessments.prefix(5), id: \.id) { assessment in
+                        NavigationLink {
+                            MovementAssessmentView(assessment: assessment)
+                        } label: {
+                            VStack(alignment: .leading, spacing: 4) {
+                                HStack {
+                                    Text(assessment.createdAt.formatted(date: .abbreviated, time: .shortened))
+                                        .font(.subheadline.weight(.medium))
+                                    Spacer()
+                                    Text(assessment.status.displayLabel)
+                                        .font(.caption2.weight(.semibold))
+                                        .foregroundStyle(assessment.status == .completed ? AppTheme.success : AppTheme.tint)
+                                }
+                                if !assessment.latestSummaryText.isEmpty {
+                                    Text(assessment.latestSummaryText)
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                        .lineLimit(2)
+                                }
+                            }
+                            .padding(.vertical, 2)
+                        }
                     }
                 }
             }
@@ -253,6 +293,9 @@ struct ExerciseDetailView: View {
             }
         }
         .navigationTitle(exercise.canonicalName)
+        .navigationDestination(item: $activeAssessment) { assessment in
+            MovementAssessmentView(assessment: assessment)
+        }
         .navigationBarTitleDisplayMode(.inline)
         .task(id: ExerciseHistoryLoadRequest(
             limit: historyLimit,
@@ -341,6 +384,21 @@ struct ExerciseDetailView: View {
         }
     }
 
+    private func startMovementAssessment() {
+        let originSession = conversationSessions.activeSession(in: modelContext)
+        do {
+            activeAssessment = try movementAssessmentRunner.startAssessment(
+                exercise: exercise,
+                exerciseName: exercise.canonicalName,
+                dataSpace: dataSpace.activeSpace,
+                originSession: originSession,
+                in: modelContext
+            )
+        } catch {
+            demoVideoError = AppErrorMessage.message(for: error, operation: .save)
+        }
+    }
+
     private func muscleSummaryRow(title: String, muscles: [String]) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 12) {
             Text(title)
@@ -397,6 +455,14 @@ struct ExerciseDetailView: View {
             || (historyLimit < 200 && fetchedPerformances.count > historyLimit)
         workouts = Array(fetchedWorkouts.prefix(historyLimit))
         performances = Array(fetchedPerformances.prefix(min(historyLimit, 200)))
+
+        let optionalExerciseID: UUID? = exerciseID
+        var assessmentDescriptor = FetchDescriptor<MovementAssessment>(
+            predicate: #Predicate { $0.exerciseID == optionalExerciseID },
+            sortBy: [SortDescriptor(\.updatedAt, order: .reverse)]
+        )
+        assessmentDescriptor.fetchLimit = 5
+        pastAssessments = (try? modelContext.fetch(assessmentDescriptor)) ?? []
     }
 
     @ViewBuilder

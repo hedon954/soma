@@ -1,12 +1,13 @@
 # ADR 0158 · 异步工作流执行轨道与动作评估独立子会话
 
-- 状态：提议
+- 状态：已采纳
 - 日期：2026-12-10
 - 版本：0.0.40
 - 维护者：Soma maintainers
 - 修订自：[ADR 0000](0000-origin-through-0.0.11.md)（Agent Job 执行队列隔离、专用子会话边界与双端事件投影）
 - 后续替代：暂无
 - 上游依据：[PRD 085](../prd/085-coach-history-and-async-assessment.md)
+- 下游落地：[数据库结构与 ER 图](../engineering/database-schema.md)
 
 ## 背景
 

@@ -55,6 +55,8 @@ struct CoachBubble: View, Equatable {
 
                 if case let .mealSkip(event)? = message.systemEvent {
                     MealSkipEventCardView(message: message, event: event)
+                } else if case let .movementAssessmentOverview(ref)? = message.systemEvent {
+                    MovementAssessmentOverviewCard(assessmentID: ref.assessmentID)
                 } else if let raw = message.deviceReadKindRaw, let read = DeviceCoachRead(rawValue: raw) {
                     CoachDeviceReadView(read: read, date: message.date)
                 } else if message.isFromCoach,

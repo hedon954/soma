@@ -34,12 +34,17 @@ struct AgentPromptConfiguration: Codable, Equatable, Sendable {
         defaults: UserDefaults,
         selectedSkillID: String?,
         selectedShortcutID: String?,
-        scene: AgentPromptScene = .coach
+        scene: AgentPromptScene = .coach,
+        overrideTools: [AgentToolName]? = nil
     ) throws -> Self {
         let shortcut = selectedShortcutID.flatMap { AgentInputShortcutStore.shortcut(id: $0, defaults: defaults) }
-        let names: [AgentToolName] = scene == .performanceReview
-            ? [.recordPerformanceAnalysis]
-            : AgentToolExposurePolicy.tools(selectedShortcut: shortcut)
+        let names: [AgentToolName] = if let overrideTools {
+            overrideTools
+        } else if scene == .performanceReview {
+            [.recordPerformanceAnalysis]
+        } else {
+            AgentToolExposurePolicy.tools(selectedShortcut: shortcut)
+        }
         return try Self(
             systemPrompt: scene == .performanceReview
                 ? SomaPrompt.text("performance_review_system_prompt")

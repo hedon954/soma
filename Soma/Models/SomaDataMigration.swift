@@ -69,7 +69,8 @@ enum SomaDataSchema {
             PersistentAgentEvent.self,
             DataMigrationMarker.self,
             BusinessIDSequence.self,
-            ConversationCompactionSummary.self
+            ConversationCompactionSummary.self,
+            MovementAssessment.self
         ]
     }
 }

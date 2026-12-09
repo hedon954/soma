@@ -29,8 +29,9 @@ final class ConversationSessionHistory {
         bind(to: context)
         guard hasMore else { return }
         let cachedIDs = sessions.map(\.id)
+        let coachKindRaw = ConversationSessionKind.coach.rawValue
         var descriptor = FetchDescriptor<ConversationSession>(
-            predicate: #Predicate { !cachedIDs.contains($0.id) },
+            predicate: #Predicate { $0.kindRaw == coachKindRaw && !cachedIDs.contains($0.id) },
             sortBy: [SortDescriptor(\.updatedAt, order: .reverse), SortDescriptor(\.id)]
         )
         descriptor.fetchLimit = Self.pageSize
@@ -65,7 +66,9 @@ final class ConversationSessionHistory {
         guard !deleted.isEmpty || !changed.isEmpty else { return }
         sessions.removeAll { deleted.contains($0.persistentModelID) }
         for identifier in changed {
-            guard let session = context.model(for: identifier) as? ConversationSession else { continue }
+            guard let session = context.model(for: identifier) as? ConversationSession,
+                  session.kind == .coach
+            else { continue }
             if let index = sessions.firstIndex(where: { $0.id == session.id }) {
                 sessions[index] = session
             } else {

@@ -2,6 +2,11 @@ import Foundation
 import Observation
 import SwiftData
 
+enum ConversationSessionKind: String, Codable, CaseIterable, Sendable {
+    case coach
+    case workflow
+}
+
 @Model
 final class ConversationSession {
     var id: UUID
@@ -14,6 +19,8 @@ final class ConversationSession {
     var businessDate: Date?
     /// 业务日期对应的 IANA 时区。不能用重试时的当前时区覆盖。
     var businessTimeZoneIdentifier: String?
+    /// ADR 0158：会话类型（coach 为日常教练主会话；workflow 为动作评估等独立子会话）。
+    var kindRaw: String = ConversationSessionKind.coach.rawValue
 
     init(
         id: UUID = UUID(),
@@ -21,7 +28,8 @@ final class ConversationSession {
         updatedAt: Date? = nil,
         title: String? = nil,
         businessDate: Date? = nil,
-        businessTimeZoneIdentifier: String = TimeZone.current.identifier
+        businessTimeZoneIdentifier: String = TimeZone.current.identifier,
+        kind: ConversationSessionKind = .coach
     ) {
         self.id = id
         self.startedAt = startedAt
@@ -33,6 +41,12 @@ final class ConversationSession {
         calendar.timeZone = zone
         self.businessDate = businessDate ?? calendar.startOfDay(for: startedAt)
         self.businessTimeZoneIdentifier = zone.identifier
+        kindRaw = kind.rawValue
+    }
+
+    var kind: ConversationSessionKind {
+        get { ConversationSessionKind(rawValue: kindRaw) ?? .coach }
+        set { kindRaw = newValue.rawValue }
     }
 
     var effectiveBusinessDate: Date {
@@ -116,15 +130,19 @@ enum ConversationSessionStore {
         calendar: Calendar = .current,
         in context: ModelContext
     ) -> ConversationSession {
-        var availableSessions = sessions
+        var availableSessions = sessions.filter { $0.kind == .coach }
+        let workflowSessionIDs = Set(sessions.filter { $0.kind == .workflow }.map(\.id))
+        let coachMessages = messages.filter { message in
+            message.sessionID.map { !workflowSessionIDs.contains($0) } ?? true
+        }
         migrateLegacyMessages(
-            messages,
+            coachMessages,
             sessions: &availableSessions,
             calendar: calendar,
             in: context
         )
 
-        let latestUserMessage = messages
+        let latestUserMessage = coachMessages
             .filter { !$0.isFromCoach }
             .max { $0.date < $1.date }
         if let latestUserMessage,
@@ -297,7 +315,8 @@ final class ConversationSessionController {
         if let latest = try? context.fetch(latestMessageDescriptor).first,
            calendar.isDate(latest.date, inSameDayAs: now),
            let sessionID = latest.sessionID,
-           let existing = session(id: sessionID, in: context)
+           let existing = self.session(id: sessionID, in: context),
+           existing.kind == .coach
         {
             activate(existing, dataSpace: dataSpace)
             return existing
@@ -306,14 +325,26 @@ final class ConversationSessionController {
         let dayStart = calendar.startOfDay(for: now)
         let nextDay = calendar.date(byAdding: .day, value: 1, to: dayStart)
             ?? now.addingTimeInterval(86400)
+        let coachKindRaw = ConversationSessionKind.coach.rawValue
         var todayDescriptor = FetchDescriptor<ConversationSession>(
             predicate: #Predicate {
-                $0.startedAt >= dayStart && $0.startedAt < nextDay
+                $0.kindRaw == coachKindRaw && $0.startedAt >= dayStart && $0.startedAt < nextDay
             },
-            sortBy: [SortDescriptor(\.startedAt)]
+            sortBy: [SortDescriptor(\.updatedAt, order: .reverse)]
         )
         todayDescriptor.fetchLimit = 100
         let todaySessions = (try? context.fetch(todayDescriptor)) ?? []
+        if let activeWithMessages = todaySessions.first(where: { candidate in
+            let candidateID = candidate.id
+            var messageDescriptor = FetchDescriptor<CoachMessage>(
+                predicate: #Predicate { $0.sessionID == candidateID && !$0.isFromCoach }
+            )
+            messageDescriptor.fetchLimit = 1
+            return (try? context.fetch(messageDescriptor).isEmpty) == false
+        }) {
+            activate(activeWithMessages, dataSpace: dataSpace)
+            return activeWithMessages
+        }
         let emptySessions = todaySessions.filter { candidate in
             let candidateID = candidate.id
             var messageDescriptor = FetchDescriptor<CoachMessage>(
@@ -346,9 +377,12 @@ final class ConversationSessionController {
     func returnToToday(dataSpace: DataSpace, now: Date = .now, calendar: Calendar = .current, in context: ModelContext) throws {
         let start = calendar.startOfDay(for: now)
         guard let end = calendar.date(byAdding: .day, value: 1, to: start) else { return }
+        let coachKindRaw = ConversationSessionKind.coach.rawValue
         var query = FetchDescriptor<ConversationSession>(
             predicate: #Predicate { item in
-                (item.businessDate ?? item.startedAt) >= start && (item.businessDate ?? item.startedAt) < end
+                item.kindRaw == coachKindRaw
+                    && (item.businessDate ?? item.startedAt) >= start
+                    && (item.businessDate ?? item.startedAt) < end
             },
             sortBy: [SortDescriptor(\.updatedAt, order: .reverse), SortDescriptor(\.id)]
         )
