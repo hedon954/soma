@@ -79,9 +79,20 @@ final class LibraryAndMealsUITests: XCTestCase {
             skip.tap()
             let hidden = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: dinner)
             XCTAssertEqual(XCTWaiter.wait(for: [hidden], timeout: 5), .completed)
-            let undo = app.buttons["撤销\(visibleDate)的晚餐没吃"]
-            XCTAssertTrue(undo.waitForExistence(timeout: 5))
+            // ADR 0159: 撤回改为聊天时间线持久化事件卡，关闭历史弹层后在时间线原位撤回。
+            let doneButton = app.navigationBars["过去几天的饮食"].buttons["完成"]
+            XCTAssertTrue(doneButton.waitForExistence(timeout: 5))
+            doneButton.tap()
+            let sheetClosed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: title)
+            XCTAssertEqual(XCTWaiter.wait(for: [sheetClosed], timeout: 5), .completed)
+            let undo = app.buttons["meal-skip-revert-button"].firstMatch
+            XCTAssertTrue(undo.waitForExistence(timeout: 5), app.debugDescription)
+            XCTAssertTrue(undo.isHittable, app.debugDescription)
             undo.tap()
+            keep(app, "meal-backfill-timeline-reverted-\(appearance)")
+            XCTAssertTrue(recentMeals.waitForExistence(timeout: 5))
+            recentMeals.tap()
+            XCTAssertTrue(title.waitForExistence(timeout: 5), app.debugDescription)
             XCTAssertTrue(dinner.waitForExistence(timeout: 5))
             keep(app, "meal-backfill-history-\(appearance)")
             dinner.tap()

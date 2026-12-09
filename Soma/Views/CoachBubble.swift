@@ -200,7 +200,7 @@ struct CoachBubble: View, Equatable {
                 .displayName,
             isFromCoach: message.isFromCoach
         )
-        if message.isFromCoach, isLive {
+        if message.isFromCoach, isLive || message.isSystemEventMessage {
             AssistantLiveMetadataLine(
                 timestamp: content.text,
                 timestampAccessibilityLabel: content.accessibilityLabel

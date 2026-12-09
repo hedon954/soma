@@ -1,7 +1,7 @@
 import XCTest
 
 final class ProgressResourceLinksUITests: XCTestCase {
-    private let titles = ["全部训练", "全部饮食", "身体记录", "足迹", "健身房", "动作库"]
+    private let titles = ["全部训练", "全部饮食", "身体记录", "常吃标品", "健身房", "动作库"]
 
     override func setUp() {
         super.setUp()

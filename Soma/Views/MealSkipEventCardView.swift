@@ -3,6 +3,7 @@ import SwiftUI
 
 struct MealSkipEventCardView: View {
     @Environment(\.modelContext) private var modelContext
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(ConversationSessionController.self) private var conversationSessions
     @Query private var energyEntries: [EnergyContextEntry]
     @Query private var meals: [MealEntry]
@@ -37,32 +38,41 @@ struct MealSkipEventCardView: View {
     }
 
     var body: some View {
-        HStack(alignment: .center, spacing: 12) {
-            Image(systemName: event.action == .markedSkipped ? "fork.knife" : "arrow.uturn.backward.circle.fill")
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(event.action == .markedSkipped ? AppTheme.mealEmphasis : AppTheme.tint)
-                .frame(width: 28, height: 28)
-                .background(AppTheme.insetBackground, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-                .accessibilityHidden(true)
+        let layout = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10))
+            : AnyLayout(HStackLayout(alignment: .center, spacing: 12))
+        layout {
+            HStack(alignment: .top, spacing: 12) {
+                Image(systemName: event.action == .markedSkipped ? "fork.knife" : "arrow.uturn.backward.circle.fill")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(event.action == .markedSkipped ? AppTheme.mealEmphasis : AppTheme.tint)
+                    .frame(width: 28, height: 28)
+                    .background(AppTheme.insetBackground, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                    .accessibilityHidden(true)
 
-            VStack(alignment: .leading, spacing: 2) {
-                if event.action == .markedSkipped {
-                    Text("已标记「\(dayLabel) \(event.mealType.rawValue)」没吃")
-                        .font(.subheadline.weight(.medium))
-                        .foregroundStyle(AppTheme.accent)
-                    Text(statusSubtitle)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                } else {
-                    Text("已撤回「\(dayLabel) \(event.mealType.rawValue)」没吃标记")
-                        .font(.subheadline.weight(.medium))
-                        .foregroundStyle(AppTheme.accent)
-                    Text("该餐次已恢复待补，可直接回复补记")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                VStack(alignment: .leading, spacing: 2) {
+                    if event.action == .markedSkipped {
+                        Text("已标记「\(dayLabel) \(event.mealType.rawValue)」没吃")
+                            .font(.subheadline.weight(.medium))
+                            .foregroundStyle(AppTheme.accent)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Text(statusSubtitle)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    } else {
+                        Text("已撤回「\(dayLabel) \(event.mealType.rawValue)」没吃标记")
+                            .font(.subheadline.weight(.medium))
+                            .foregroundStyle(AppTheme.accent)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Text("该餐次已恢复待补，可直接回复补记")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
 
             if event.action == .markedSkipped {
                 if status == .available {
@@ -78,6 +88,7 @@ struct MealSkipEventCardView: View {
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel("撤回\(dayLabel)\(event.mealType.rawValue)没吃标记")
+                    .accessibilityIdentifier("meal-skip-revert-button")
                 } else {
                     Text(status == .alreadyReverted ? "已撤回" : "已更新")
                         .font(.caption.weight(.medium))
