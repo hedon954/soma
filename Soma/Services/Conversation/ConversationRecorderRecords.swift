@@ -42,12 +42,6 @@ extension ConversationRecorder {
                 expected: failure.expected
             )
         }
-        if let targetKind = arguments.targetKind {
-            definition.targetKind = targetKind
-        }
-        if let laterality = arguments.laterality {
-            definition.laterality = laterality
-        }
         if let rest = arguments.restSeconds, !(0 ... 3600).contains(rest) {
             return .failure("rest_seconds 必须在 0 到 3600 之间。")
         }
@@ -420,12 +414,6 @@ extension ConversationRecorder {
         }
         if let setEntries {
             entry.setEntries = setEntries
-        }
-        if let targetKind = arguments.targetKind {
-            entry.exerciseDefinition?.targetKind = targetKind
-        }
-        if let laterality = arguments.laterality {
-            entry.exerciseDefinition?.laterality = laterality
         }
         entry.restSeconds = arguments.restSeconds ?? entry.restSeconds
         if arguments.durationMinutes != nil {

@@ -383,7 +383,7 @@ final class AgentBatchCreateToolTests: XCTestCase {
         XCTAssertEqual(workout.setCount, 1)
         XCTAssertEqual(Set(workout.setEntries.compactMap(\.side)), [.left, .right])
         XCTAssertEqual(workout.setEntries.map(\.logicalSetIndex), [1, 1])
-        XCTAssertEqual(splitSquat.laterality, .both)
+        XCTAssertEqual(splitSquat.laterality, .none)
         XCTAssertEqual(splitSquat.targetKind, .repetitions)
     }
 

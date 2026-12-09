@@ -181,6 +181,9 @@ private struct WorkoutRecordEditor: View {
     @State private var analysisExpanded = false
     @State private var notesExpanded = false
     @State private var hasCalorieReferenceWeight: Bool?
+    @State private var pendingSideModeChange: WorkoutRecordSideMode?
+    @State private var showsSplitConfirmation = false
+    @State private var showsMergeConfirmation = false
     init(workout: WorkoutEntry) {
         self.workout = workout
         _date = State(initialValue: workout.date)
@@ -208,6 +211,19 @@ private struct WorkoutRecordEditor: View {
 
     private var linkedExercise: ExerciseDefinition? {
         workout.exerciseDefinition
+    }
+
+    private func handleSideModeSelection(_ target: WorkoutRecordSideMode) {
+        guard target != workoutDraft.uniformSideMode else { return }
+        if target == .alternating, workoutDraft.requiresSplitConfirmationForAlternating {
+            pendingSideModeChange = target
+            showsSplitConfirmation = true
+        } else if target != .alternating, workoutDraft.requiresMergeConfirmationFromAlternating {
+            pendingSideModeChange = target
+            showsMergeConfirmation = true
+        } else {
+            workoutDraft.convertSideMode(to: target)
+        }
     }
 
     var body: some View {
@@ -288,6 +304,25 @@ private struct WorkoutRecordEditor: View {
             }
 
             Section {
+                VStack(alignment: .leading, spacing: 6) {
+                    Picker(
+                        "本次做法",
+                        selection: Binding(
+                            get: { workoutDraft.uniformSideMode ?? .simultaneous },
+                            set: { target in
+                                handleSideModeSelection(target)
+                            }
+                        )
+                    ) {
+                        ForEach(WorkoutRecordSideMode.allCases) { mode in
+                            Text(mode.displayName).tag(mode)
+                        }
+                    }
+                    .accessibilityLabel("本次记录做法")
+                    Text("仅修改本次记录，不影响动作库默认做法。")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
                 WorkoutLogicalGroupsEditor(
                     draft: $workoutDraft,
                     isEditable: true,
@@ -298,7 +333,53 @@ private struct WorkoutRecordEditor: View {
             } header: {
                 Text("训练数据")
             } footer: {
-                Text("次数、时长和重量留空代表没有数据。完成方式和左右方式在动作中统一设置。")
+                Text("次数、时长和重量留空代表没有数据。上方「本次做法」仅改本次记录；动作库默认可在关联动作详情中修改。")
+            }
+            .confirmationDialog(
+                "改为左右各做",
+                isPresented: $showsSplitConfirmation,
+                titleVisibility: .visible
+            ) {
+                Button("原数值是每侧各做（左右保持相同）") {
+                    workoutDraft.convertSideMode(to: .alternating, splitStrategy: .perSideSameReps)
+                    pendingSideModeChange = nil
+                }
+                if workoutDraft.canSplitTotalEvenlyToAlternating {
+                    Button("原数值是两侧总和（均分到左右）") {
+                        workoutDraft.convertSideMode(to: .alternating, splitStrategy: .splitTotalEvenly)
+                        pendingSideModeChange = nil
+                    }
+                }
+                Button("清空每侧次数/时长，稍后手填") {
+                    workoutDraft.convertSideMode(to: .alternating, splitStrategy: .clearRepsForManualInput)
+                    pendingSideModeChange = nil
+                }
+                Button("取消", role: .cancel) {
+                    pendingSideModeChange = nil
+                }
+            } message: {
+                Text("为避免拆侧后容量翻倍，请确认原有次数或时长的含义。未确认前不自动复制。")
+            }
+            .confirmationDialog(
+                "改为单条记录",
+                isPresented: $showsMergeConfirmation,
+                titleVisibility: .visible
+            ) {
+                if let target = pendingSideModeChange {
+                    Button("保留单侧数值") {
+                        workoutDraft.convertSideMode(to: target, mergeStrategy: .keepSingleSideValue)
+                        pendingSideModeChange = nil
+                    }
+                    Button("清空次数/时长，稍后手填") {
+                        workoutDraft.convertSideMode(to: target, mergeStrategy: .clearValuesForManualInput)
+                        pendingSideModeChange = nil
+                    }
+                }
+                Button("取消", role: .cancel) {
+                    pendingSideModeChange = nil
+                }
+            } message: {
+                Text("将左右两条记录合并为单条，仅影响本次记录。")
             }
 
             // PRD 020：热量估算、AI 解析与原始记录默认折叠，展开后仍可完整编辑。

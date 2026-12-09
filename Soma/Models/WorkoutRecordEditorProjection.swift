@@ -1,5 +1,16 @@
 import Foundation
 
+enum AlternatingSplitStrategy: Equatable, Sendable {
+    case perSideSameReps
+    case splitTotalEvenly
+    case clearRepsForManualInput
+}
+
+enum AlternatingMergeStrategy: Equatable, Sendable {
+    case keepSingleSideValue
+    case clearValuesForManualInput
+}
+
 enum WorkoutRecordSideMode: String, CaseIterable, Identifiable, Sendable {
     case simultaneous
     case alternating
@@ -482,6 +493,177 @@ struct WorkoutRecordDraft: Equatable, Sendable {
                 side: side,
                 targetKind: loggingProfile.targetKind
             )
+        }
+    }
+
+    var uniformSideMode: WorkoutRecordSideMode? {
+        let hasExplicitSide = groups.flatMap(\.efforts).contains { $0.side != nil }
+        if !hasExplicitSide, let loggingProfile {
+            return switch loggingProfile.laterality {
+            case .none: .simultaneous
+            case .both: .alternating
+            case .left: .leftOnly
+            case .right: .rightOnly
+            }
+        }
+        let modes = Set(groups.map(\.sideMode))
+        return modes.count == 1 ? modes.first : nil
+    }
+
+    var requiresSplitConfirmationForAlternating: Bool {
+        groups.contains { group in
+            group.sideMode != .alternating
+                && group.efforts.contains { $0.reps != nil || $0.durationSeconds != nil }
+        }
+    }
+
+    var canSplitTotalEvenlyToAlternating: Bool {
+        groups.allSatisfy { group in
+            guard group.sideMode != .alternating, let effort = group.efforts.first else {
+                return true
+            }
+            switch effort.targetKind {
+            case .repetitions:
+                guard let reps = effort.reps else { return true }
+                return reps >= 2 && reps % 2 == 0
+            case .duration:
+                guard let seconds = effort.durationSeconds else { return true }
+                return seconds >= 2 && seconds % 2 == 0
+            }
+        }
+    }
+
+    var requiresMergeConfirmationFromAlternating: Bool {
+        groups.contains { group in
+            group.sideMode == .alternating
+                && group.efforts.contains { $0.reps != nil || $0.durationSeconds != nil }
+        }
+    }
+
+    /// 仅转换当前单次训练草稿的侧别；拆成左右各做时严禁静默复制数值导致容量翻倍。
+    mutating func convertSideMode(
+        to target: WorkoutRecordSideMode,
+        splitStrategy: AlternatingSplitStrategy? = nil,
+        mergeStrategy: AlternatingMergeStrategy? = nil
+    ) {
+        var nextEffortOrder = 0
+        for groupIndex in groups.indices {
+            let group = groups[groupIndex]
+            let ordered = group.efforts.sorted { $0.sourceOrder < $1.sourceOrder }
+            let converted: [WorkoutEffortDraft]
+            switch target {
+            case .alternating:
+                if group.sideMode == .alternating, ordered.count >= 2 {
+                    converted = ordered.map { effort in
+                        var updated = effort
+                        updated.sourceOrder = nextEffortOrder
+                        nextEffortOrder += 1
+                        return updated
+                    }
+                } else {
+                    let source = ordered.first ?? WorkoutEffortDraft(sourceOrder: nextEffortOrder)
+                    let leftRightTarget = splitTargetValues(
+                        for: source,
+                        strategy: splitStrategy ?? .clearRepsForManualInput
+                    )
+                    let left = WorkoutEffortDraft(
+                        sourceOrder: nextEffortOrder,
+                        side: .left,
+                        kind: source.kind,
+                        targetKind: source.targetKind,
+                        persistsTargetKind: source.persistsTargetKind,
+                        reps: leftRightTarget.reps,
+                        durationSeconds: leftRightTarget.durationSeconds,
+                        externalWeightKG: source.externalWeightKG,
+                        restSeconds: nil
+                    )
+                    let right = WorkoutEffortDraft(
+                        sourceOrder: nextEffortOrder + 1,
+                        side: .right,
+                        kind: source.kind,
+                        targetKind: source.targetKind,
+                        persistsTargetKind: source.persistsTargetKind,
+                        reps: leftRightTarget.reps,
+                        durationSeconds: leftRightTarget.durationSeconds,
+                        externalWeightKG: source.externalWeightKG,
+                        restSeconds: source.restSeconds
+                    )
+                    nextEffortOrder += 2
+                    converted = [left, right]
+                }
+            case .simultaneous, .leftOnly, .rightOnly:
+                let side: WorkoutEffortSide = switch target {
+                case .simultaneous: .none
+                case .leftOnly: .left
+                case .rightOnly: .right
+                case .alternating: .none
+                }
+                if ordered.count <= 1 {
+                    var single = ordered.first ?? WorkoutEffortDraft(sourceOrder: nextEffortOrder)
+                    single.sourceOrder = nextEffortOrder
+                    single.side = side
+                    nextEffortOrder += 1
+                    converted = [single]
+                } else {
+                    let first = ordered[0]
+                    let last = ordered[ordered.count - 1]
+                    let mergedTarget = mergeTargetValues(
+                        from: ordered,
+                        strategy: mergeStrategy ?? .clearValuesForManualInput
+                    )
+                    let mergedWeight: Double? = {
+                        let weights = ordered.compactMap(\.externalWeightKG)
+                        guard let firstWeight = weights.first else { return nil }
+                        return weights.allSatisfy { $0 == firstWeight } ? firstWeight : firstWeight
+                    }()
+                    let merged = WorkoutEffortDraft(
+                        sourceOrder: nextEffortOrder,
+                        side: side,
+                        kind: first.kind,
+                        targetKind: first.targetKind,
+                        persistsTargetKind: first.persistsTargetKind,
+                        reps: mergedTarget.reps,
+                        durationSeconds: mergedTarget.durationSeconds,
+                        externalWeightKG: mergedWeight,
+                        restSeconds: last.restSeconds
+                    )
+                    nextEffortOrder += 1
+                    converted = [merged]
+                }
+            }
+            groups[groupIndex].efforts = converted
+        }
+    }
+
+    private func splitTargetValues(
+        for source: WorkoutEffortDraft,
+        strategy: AlternatingSplitStrategy
+    ) -> (reps: Int?, durationSeconds: Int?) {
+        switch strategy {
+        case .perSideSameReps:
+            (source.reps, source.durationSeconds)
+        case .splitTotalEvenly:
+            (
+                source.reps.flatMap { $0 >= 2 && $0 % 2 == 0 ? $0 / 2 : nil },
+                source.durationSeconds.flatMap { $0 >= 2 && $0 % 2 == 0 ? $0 / 2 : nil }
+            )
+        case .clearRepsForManualInput:
+            (nil, nil)
+        }
+    }
+
+    private func mergeTargetValues(
+        from efforts: [WorkoutEffortDraft],
+        strategy: AlternatingMergeStrategy
+    ) -> (reps: Int?, durationSeconds: Int?) {
+        switch strategy {
+        case .keepSingleSideValue:
+            (
+                efforts.compactMap(\.reps).first,
+                efforts.compactMap(\.durationSeconds).first
+            )
+        case .clearValuesForManualInput:
+            (nil, nil)
         }
     }
 
