@@ -18,6 +18,7 @@ final class EnergyContextEntry {
     var lifestyleData: Data?
     var confirmationData: Data?
     var skippedMealsData: Data?
+    var skippedMealTokensData: Data?
     var learningPaused: Bool?
     var sourceTurnID: UUID?
     var updatedAt: Date

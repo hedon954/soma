@@ -11,12 +11,13 @@ struct MealBackfillView: View {
     @Environment(\.dynamicTypeSize) private var textSize
     @Environment(\.coachTabIsActive) private var isCoachTabActive
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(ConversationSessionController.self) private var conversationSessions
+    @Environment(DataSpaceController.self) private var dataSpace
     @Query private var meals: [MealEntry]
     @Query private var evidence: [EnergyContextEntry]
     @State private var isReminderDismissed = false
     @State private var showsHistory = false
     @State private var expandedDays: [Date: Bool] = [:]
-    @State private var undo: MealBackfillTarget?
     @State private var error: String?
     private let day: Date
     private let pastDays: Int
@@ -43,15 +44,12 @@ struct MealBackfillView: View {
             if isCoach {
                 if Calendar.current.isDate(day, inSameDayAs: timeline.date),
                    !isReminderDismissed,
-                   !days.isEmpty || undo != nil
+                   !days.isEmpty
                 {
                     reminder(days)
                 }
             } else {
                 List {
-                    if let undo {
-                        undoButton(undo)
-                    }
                     daySections(days)
                     if days.isEmpty {
                         Text("没有待补的餐次")
@@ -147,9 +145,6 @@ struct MealBackfillView: View {
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("coach-meal-backfill-history")
             }
-            if let undo, !showsHistory {
-                undoButton(undo)
-            }
         }
         .padding(.horizontal, 14)
         .padding(.bottom, 8)
@@ -157,9 +152,6 @@ struct MealBackfillView: View {
         .sheet(isPresented: $showsHistory) {
             NavigationStack {
                 List {
-                    if let undo {
-                        undoButton(undo)
-                    }
                     daySections(history)
                 }
                 .navigationTitle("过去几天的饮食")
@@ -215,7 +207,7 @@ struct MealBackfillView: View {
                     .buttonStyle(.borderless)
                     .accessibilityLabel("记录\(date)的\(type.rawValue)")
                     Button {
-                        update(target, skipped: true)
+                        markSkipped(target)
                     } label: {
                         mealActionLabel("没吃")
                     }
@@ -224,15 +216,6 @@ struct MealBackfillView: View {
                 }
             }
         }
-    }
-
-    private func undoButton(_ target: MealBackfillTarget) -> some View {
-        Button {
-            update(target, skipped: false)
-        } label: {
-            mealActionLabel("撤销\(target.meal.rawValue)没吃")
-        }
-        .accessibilityLabel("撤销\(dateLabel(target.day))的\(target.meal.rawValue)没吃")
     }
 
     private func mealActionLabel(_ title: String) -> some View {
@@ -245,10 +228,18 @@ struct MealBackfillView: View {
         Calendar.current.isDateInToday(date) ? "今天" : date.formatted(.dateTime.month().day().locale(Locale(identifier: "zh_CN")))
     }
 
-    private func update(_ target: MealBackfillTarget, skipped: Bool) {
+    private func markSkipped(_ target: MealBackfillTarget) {
         do {
-            try MealCoverageStore.setSkipped(skipped, meal: target.meal, day: target.day, in: context)
-            undo = skipped ? target : nil
+            let session = conversationSessions.ensureActiveSession(
+                dataSpace: dataSpace.activeSpace,
+                in: context
+            )
+            _ = try MealCoverageEventService.markSkipped(
+                day: target.day,
+                meal: target.meal,
+                in: session,
+                context: context
+            )
         } catch {
             self.error = AppErrorMessage.message(for: error, operation: .save)
         }

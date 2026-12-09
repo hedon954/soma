@@ -4,7 +4,7 @@
 - 日期：2026-12-09
 - 基线：0.0.39（43），目标版本 0.0.40
 - 修订自：[PRD 082](082-coach-progress-reliability.md)（缺餐撤回、饮食纠错与训练依据）、[PRD 084](084-coach-context-and-weekday.md)（星期的展示位置）
-- 下游落地：[ADR 0158](../adr/0158-async-workflow-lane-and-assessment-subsession.md)（提议：异步工作流轨道与动作评估独立子会话）
+- 下游落地：[ADR 0158](../adr/0158-async-workflow-lane-and-assessment-subsession.md)（提议：异步工作流轨道与动作评估独立子会话）、[ADR 0159](../adr/0159-meal-skip-timeline-events.md)（饮食「没吃」与撤回时间线持久化事件卡）
 - 技术设计：[0.0.40 技术方案](../../.cursor/plans/2026-12-09-soma-0.0.40-tdd.md)
 
 ## 背景：从 12 个表面症状回到 4 个系统根因

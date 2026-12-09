@@ -53,7 +53,9 @@ struct CoachBubble: View, Equatable {
                     StoredMediaStrip(attachments: payload.mediaAttachments)
                 }
 
-                if let raw = message.deviceReadKindRaw, let read = DeviceCoachRead(rawValue: raw) {
+                if case let .mealSkip(event)? = message.systemEvent {
+                    MealSkipEventCardView(message: message, event: event)
+                } else if let raw = message.deviceReadKindRaw, let read = DeviceCoachRead(rawValue: raw) {
                     CoachDeviceReadView(read: read, date: message.date)
                 } else if message.isFromCoach,
                           !payload.turnItems.isEmpty || isLive

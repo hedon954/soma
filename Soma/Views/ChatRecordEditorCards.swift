@@ -23,7 +23,9 @@ enum ChatRecordEditPolicy {
     static func latestEditableAssistantMessageID(
         in messages: [CoachMessage]
     ) -> UUID? {
-        guard let last = messages.last(where: { !$0.isManualCorrectionReceipt }), last.isFromCoach else { return nil }
+        guard let last = messages.last(where: {
+            !$0.isManualCorrectionReceipt && !$0.isSystemEventMessage
+        }), last.isFromCoach else { return nil }
         return last.id
     }
 }

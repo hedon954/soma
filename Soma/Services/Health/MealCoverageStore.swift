@@ -36,26 +36,50 @@ enum MealCoverageStore {
         return try Set(JSONDecoder().decode([MealType].self, from: data))
     }
 
-    static func setSkipped(_ skip: Bool, meal: MealType, day: Date, in context: ModelContext,
-                           calendar: Calendar = .current, now: Date = .now, save: Bool = true) throws
-    {
+    static func skippedTokens(_ entry: EnergyContextEntry?) -> [String: UUID] {
+        guard let data = entry?.skippedMealTokensData, !data.isEmpty else { return [:] }
+        return (try? JSONDecoder().decode([String: UUID].self, from: data)) ?? [:]
+    }
+
+    static func activeSkipToken(for meal: MealType, in entry: EnergyContextEntry?) -> UUID? {
+        skippedTokens(entry)[meal.rawValue]
+    }
+
+    static func setSkipped(
+        _ skip: Bool,
+        meal: MealType,
+        day: Date,
+        skipToken: UUID? = nil,
+        in context: ModelContext,
+        calendar: Calendar = .current,
+        now: Date = .now,
+        save: Bool = true
+    ) throws {
         let start = calendar.startOfDay(for: day)
         guard start <= now, MealCoverage.mainMeals.contains(meal) else { return }
         let existing = try EnergyEvidenceStore.contextEntry(for: day, in: context, calendar: calendar)
         var meals = try skipped(existing)
-        guard meals.contains(meal) != skip else { return }
+        var tokens = skippedTokens(existing)
         if skip {
             meals.insert(meal)
+            tokens[meal.rawValue] = skipToken ?? UUID()
         } else {
+            guard meals.contains(meal) || tokens[meal.rawValue] != nil else { return }
             meals.remove(meal)
+            tokens.removeValue(forKey: meal.rawValue)
         }
         let data = try EnergyInputCoding.encode(MealCoverage.mainMeals.filter(meals.contains))
-        let entry = existing ?? EnergyContextEntry(key: EnergyEvidenceStore.contextKey(for: day, calendar: calendar),
-                                                   date: start, timeZoneIdentifier: calendar.timeZone.identifier)
+        let tokenData = tokens.isEmpty ? nil : try JSONEncoder().encode(tokens)
+        let entry = existing ?? EnergyContextEntry(
+            key: EnergyEvidenceStore.contextKey(for: day, calendar: calendar),
+            date: start,
+            timeZoneIdentifier: calendar.timeZone.identifier
+        )
         if existing == nil {
             context.insert(entry)
         }
         entry.skippedMealsData = meals.isEmpty ? nil : data
+        entry.skippedMealTokensData = tokenData
         entry.updatedAt = now
         if save {
             do { try context.save() } catch { context.rollback(); throw error }

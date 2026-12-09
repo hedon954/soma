@@ -23,6 +23,7 @@ final class CoachMessage {
     /// 最新回复卡片内的用户修订摘要；下一轮作为结构化纠错块注入历史。
     var manualCorrectionSummary: String?
     var deviceReadKindRaw: String?
+    var systemEventData: Data?
 
     init(
         date: Date = .now,
@@ -63,6 +64,20 @@ final class CoachMessage {
 
     var isManualCorrectionReceipt: Bool {
         isFromCoach && turnID == nil && text.isEmpty && manualCorrectionSummary != nil
+    }
+
+    var systemEvent: CoachSystemEvent? {
+        get {
+            guard let systemEventData, !systemEventData.isEmpty else { return nil }
+            return try? JSONDecoder().decode(CoachSystemEvent.self, from: systemEventData)
+        }
+        set {
+            systemEventData = try? newValue.map { try JSONEncoder().encode($0) }
+        }
+    }
+
+    var isSystemEventMessage: Bool {
+        systemEventData != nil && !(systemEventData?.isEmpty ?? true)
     }
 
     func recordManualCorrection(_ summary: String) {
