@@ -97,7 +97,8 @@ final class MovementAssessmentLaneTests: XCTestCase {
     func testWorkflowSubSessionIsHiddenFromDailyHistoryAndEntryResolution() throws {
         let container = try makeContainer()
         let context = container.mainContext
-        let now = Date()
+        let calendar = Calendar.current
+        let now = try XCTUnwrap(calendar.date(from: DateComponents(year: 2026, month: 12, day: 10, hour: 12)))
 
         let coachSession = ConversationSession(startedAt: now.addingTimeInterval(-60), title: "日常会话", kind: .coach)
         let workflowSession = ConversationSession(startedAt: now, title: "动作评估 · 深蹲", kind: .workflow)
