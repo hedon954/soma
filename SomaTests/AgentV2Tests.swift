@@ -22,7 +22,7 @@ final class AgentV2Tests: XCTestCase {
             [.getProgram, .createProgram, .updateProgram]
         )
         let v1Tools: Set<AgentToolName> = [
-            .getTrainingSummary, .getDailyEnergy, .searchFoodProfiles, .proposeFoodProfile, .saveFoodProfile,
+            .getTrainingSummary, .getDailyEnergy, .searchFoodProfiles, .proposeFoodProfile, .updateFoodProfile,
             .recordEnergyContext, .proposeTrainingSchedule
         ]
         XCTAssertEqual(Set(tools.filter { $0.schemaVersion == 1 }), v1Tools)

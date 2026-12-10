@@ -60,9 +60,9 @@ extension AgentToolName {
         case .searchFoodProfiles:
             "按商品名、规格、别名或条码搜索本地常吃标品档案，返回基准量、单位与营养基准供精确按比例缩放。"
         case .proposeFoodProfile:
-            "当餐食中包含带清晰营养标签或固定规格的标品且本地尚未建档时调用，在对话流中生成一张一键确认存入卡片（不直接落库）；严禁把同餐里的非标品（如散装面包、家常菜）混入。"
-        case .saveFoodProfile:
-            "仅在用户明确要求直接保存常吃标品时调用，将带清晰营养标签的包装食品或标准饮品直接写入本地档案；同名不同规格/口味不自动合并，未知营养字段省略。"
+            "当餐食中包含带清晰营养标签或固定规格的标品且本地尚未建档时调用，在对话流中生成一张一键确认存入卡片（不直接落库）；严禁把同餐里的非标品（如散装面包、家常菜）混入。所有新建标品必须走本工具由用户点卡片确认。"
+        case .updateFoodProfile:
+            "按已有 Int64 food_profile_id 更新常吃标品的名称、规格、营养基准或封面图；支持传入 source_turn_id 与 source_image_index 直接复用历史会话原图作封面，无需用户重新上传。禁止用于新建标品。"
         case .listBodyEntries:
             "按可选日期范围读取体重与体态摘要；已预加载的近期记录无需重复读取。"
         case .getBodyEntry:
@@ -231,25 +231,29 @@ extension AgentToolName {
                 "carbs": number("每基准碳水化合物克数"),
                 "fat": number("每基准脂肪克数"),
                 "barcode": string("可选商品条码"),
+                "source_turn_id": string("可选历史回合 turn_id（UUID）；当标品照片在更早的回合里时指定该回合 ID 以直接复用原图"),
                 "source_image_index": integer("可选 1-based 图片序号；一次发了多张图时，指明哪张图是该标品的实拍图，避免混入其他菜品照片"),
                 "note": string("可选备注或营养表说明")
             ], required: ["canonical_name", "reference_amount", "reference_unit"])
-        case .saveFoodProfile:
+        case .updateFoodProfile:
             object([
-                "canonical_name": string("规范商品名（例如：瑞幸生椰拿铁、某品牌无糖酸奶）"),
-                "variant_spec": string("可选规格或口味（例如：大杯480mL、原味0蔗糖）；同名不同规格必须区分"),
-                "aliases": array(string("可选常见口语别名"), description: "便于后续口语复购命中"),
-                "reference_amount": number("营养表标示基准量（如 100 或 1），必须大于 0"),
-                "reference_unit": string("标示基准单位", values: FoodReferenceUnit.allCases.map(\.rawValue)),
-                "serving_grams": number("可选单份对应克重或毫升数，用于按份与按克换算"),
-                "calories": integer("每基准的千卡 kcal（与 kilojoules 二选一；无则省略）"),
-                "kilojoules": number("每基准的千焦 kJ；设备自动按 4.184 单次换算为 kcal"),
-                "protein": number("每基准蛋白质克数"),
-                "carbs": number("每基准碳水化合物克数"),
-                "fat": number("每基准脂肪克数"),
+                "food_profile_id": integer("要更新的已有常吃标品 Int64 ID（从 search_food_profiles 获取）"),
+                "canonical_name": string("可选修正后的规范商品名"),
+                "variant_spec": string("可选修正后的规格或口味"),
+                "aliases": array(string("可选追加别名"), description: "追加便于口语复购命中的别名"),
+                "reference_amount": number("可选修正后的营养表基准量，必须大于 0"),
+                "reference_unit": string("可选修正后的基准单位", values: FoodReferenceUnit.allCases.map(\.rawValue)),
+                "serving_grams": number("可选修正后的单份克重或毫升数"),
+                "calories": integer("可选修正后的每基准千卡 kcal"),
+                "kilojoules": number("可选每基准千焦 kJ，自动按 4.184 换算为 kcal"),
+                "protein": number("可选每基准蛋白质克数"),
+                "carbs": number("可选每基准碳水化合物克数"),
+                "fat": number("可选每基准脂肪克数"),
                 "barcode": string("可选商品条码"),
-                "note": string("可选备注或营养表说明")
-            ], required: ["canonical_name", "reference_amount", "reference_unit"])
+                "source_turn_id": string("可选历史回合 turn_id（UUID）；无需用户重发图，直接复用该回合已保存原图作为封面"),
+                "source_image_index": integer("可选 1-based 图片序号，指定使用本回合或 source_turn_id 中的第几张图作为封面图"),
+                "note": string("可选备注")
+            ], required: ["food_profile_id"])
         case .loadSkill:
             object(
                 ["skill_id": string(

@@ -173,6 +173,7 @@ struct FoodProfileDetailView: View {
     @State private var coverPath: String?
     @State private var attachments: [MediaAttachmentReference]
     @State private var showsPhotoPicker = false
+    @State private var showsHistoryPhotoPicker = false
     @State private var errorMessage: String?
 
     init(profile: FoodProfile, onUpdated: @escaping () -> Void = {}) {
@@ -215,21 +216,50 @@ struct FoodProfileDetailView: View {
         Form {
             Section("实拍配图与营养表") {
                 HStack(spacing: 14) {
-                    FoodProfileCoverThumbnail(path: coverPath, size: 72)
-                    VStack(alignment: .leading, spacing: 8) {
+                    Menu {
+                        Button {
+                            showsHistoryPhotoPicker = true
+                        } label: {
+                            Label("从历史饮食与聊天照片选择", systemImage: "clock.arrow.circlepath")
+                        }
                         Button {
                             showsPhotoPicker = true
                         } label: {
-                            Label(coverPath == nil ? "添加实拍配图" : "更换配图", systemImage: "photo")
+                            Label("从系统相册选择", systemImage: "photo.on.rectangle")
                         }
                         if coverPath != nil {
                             Button(role: .destructive) {
                                 coverPath = nil
                                 attachments = []
                             } label: {
-                                Label("清除配图", systemImage: "trash")
-                                    .font(.caption)
+                                Label("清除封面图", systemImage: "trash")
                             }
+                        }
+                    } label: {
+                        ZStack(alignment: .bottomTrailing) {
+                            FoodProfileCoverThumbnail(path: coverPath, size: 72)
+                            Image(systemName: "camera.fill")
+                                .font(.system(size: 11, weight: .semibold))
+                                .foregroundStyle(AppTheme.onAccent)
+                                .padding(5)
+                                .background(AppTheme.accent, in: Circle())
+                                .offset(x: 4, y: 4)
+                        }
+                    }
+                    .accessibilityLabel("修改标品封面图")
+
+                    VStack(alignment: .leading, spacing: 8) {
+                        Button {
+                            showsHistoryPhotoPicker = true
+                        } label: {
+                            Label("选用历史记录照片", systemImage: "clock.arrow.circlepath")
+                                .font(.subheadline)
+                        }
+                        Button {
+                            showsPhotoPicker = true
+                        } label: {
+                            Label(coverPath == nil ? "从相册添加配图" : "从相册更换配图", systemImage: "photo")
+                                .font(.subheadline)
                         }
                     }
                 }
@@ -311,6 +341,11 @@ struct FoodProfileDetailView: View {
                 handlePickedImages(picked)
             }
         }
+        .sheet(isPresented: $showsHistoryPhotoPicker) {
+            FoodProfileHistoricalPhotoPickerSheet { selectedPath in
+                handlePickedHistoricalImage(path: selectedPath)
+            }
+        }
         .alert("操作未完成", isPresented: Binding(get: { errorMessage != nil }, set: {
             if !$0 {
                 errorMessage = nil
@@ -344,6 +379,18 @@ struct FoodProfileDetailView: View {
         guard !added.isEmpty else { return }
         attachments = added
         coverPath = added.first?.path
+    }
+
+    private func handlePickedHistoricalImage(path: String) {
+        let copy = FoodProfileStore.cloneImageAttachments([
+            MediaAttachmentReference(kind: .image, path: path)
+        ])
+        guard let newCover = copy.coverPath else {
+            errorMessage = "无法读取该历史原图，请尝试其他照片。"
+            return
+        }
+        attachments = copy.cloned
+        coverPath = newCover
     }
 
     private func save() {
@@ -384,5 +431,95 @@ struct FoodProfileDetailView: View {
         } catch {
             errorMessage = AppErrorMessage.message(for: error, operation: .save)
         }
+    }
+}
+
+private struct FoodProfileHistoricalPhotoPickerSheet: View {
+    @Environment(\.modelContext) private var modelContext
+    @Environment(\.dismiss) private var dismiss
+    let onSelect: (String) -> Void
+
+    @State private var photoPaths: [String] = []
+
+    private let columns = [
+        GridItem(.flexible(), spacing: 8),
+        GridItem(.flexible(), spacing: 8),
+        GridItem(.flexible(), spacing: 8)
+    ]
+
+    var body: some View {
+        NavigationStack {
+            Group {
+                if photoPaths.isEmpty {
+                    ContentUnavailableView(
+                        "暂无可复用的历史照片",
+                        systemImage: "photo.on.rectangle.angled",
+                        description: Text("你拍照记录饮食或发给教练的照片都会显示在这里，无需重复拍摄。")
+                    )
+                } else {
+                    ScrollView {
+                        LazyVGrid(columns: columns, spacing: 8) {
+                            ForEach(photoPaths, id: \.self) { path in
+                                Button {
+                                    onSelect(path)
+                                    dismiss()
+                                } label: {
+                                    FoodProfileCoverThumbnail(path: path, size: 110)
+                                }
+                                .buttonStyle(.plain)
+                                .accessibilityLabel("选用这张历史照片作为标品封面")
+                            }
+                        }
+                        .padding(16)
+                    }
+                }
+            }
+            .background(AppTheme.pageBackground)
+            .navigationTitle("选择历史照片")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("取消") { dismiss() }
+                }
+            }
+            .task {
+                await Task.yield()
+                loadHistoricalPhotos()
+            }
+        }
+    }
+
+    private func loadHistoricalPhotos() {
+        var seen = Set<String>()
+        var collected: [String] = []
+
+        var mealDescriptor = FetchDescriptor<MealEntry>(
+            sortBy: [SortDescriptor(\.date, order: .reverse)]
+        )
+        mealDescriptor.fetchLimit = 60
+        let meals = (try? modelContext.fetch(mealDescriptor)) ?? []
+        for meal in meals {
+            for attachment in meal.mediaAttachments where attachment.kind == .image {
+                if seen.insert(attachment.path).inserted {
+                    collected.append(attachment.path)
+                }
+            }
+        }
+
+        var messageDescriptor = FetchDescriptor<CoachMessage>(
+            predicate: #Predicate { !$0.isFromCoach },
+            sortBy: [SortDescriptor(\.date, order: .reverse)]
+        )
+        messageDescriptor.fetchLimit = 80
+        let messages = (try? modelContext.fetch(messageDescriptor)) ?? []
+        for message in messages {
+            for attachment in message.mediaAttachments where attachment.kind == .image {
+                if seen.insert(attachment.path).inserted {
+                    collected.append(attachment.path)
+                }
+            }
+        }
+
+        photoPaths = Array(collected.prefix(60))
     }
 }

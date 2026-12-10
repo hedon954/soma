@@ -87,6 +87,12 @@ struct CoachFoodProfileDraftCard: View {
         .task(id: payload.variantIdentityKey) {
             lookupExistingProfile()
         }
+        .onReceive(NotificationCenter.default.publisher(for: ModelContext.didSave)) { notification in
+            guard let source = notification.object as? ModelContext,
+                  source.container === modelContext.container
+            else { return }
+            lookupExistingProfile()
+        }
         .alert("标品未保存", isPresented: Binding(get: { errorMessage != nil }, set: {
             if !$0 {
                 errorMessage = nil

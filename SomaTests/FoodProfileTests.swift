@@ -134,32 +134,102 @@ final class FoodProfileTests: XCTestCase {
         XCTAssertFalse(FileManager.default.fileExists(atPath: coverURL.path))
     }
 
-    func testAgentFoodProfileToolsRoundTripWithKJConversion() throws {
+    func testUpdateFoodProfileReusesHistoricalTurnPhotoWithoutCreatingNewProfile() throws {
         let container = try makeContainer()
         let context = container.mainContext
+        let session = ConversationSession(title: "今日教练")
+        context.insert(session)
 
-        let saveResult = ConversationRecorder.saveFoodProfile(
-            AgentToolArguments(
-                protein: 3.6,
-                carbs: 4.8,
-                fat: 0.0,
-                canonicalName: "脱脂纯牛奶",
-                variantSpec: "250mL 盒装",
-                aliases: ["脱脂奶"],
-                referenceAmount: 100,
-                referenceUnit: "mL",
-                servingGrams: 250,
-                kilojoules: 146.44
+        let pngData = Data([
+            0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A,
+            0x00, 0x00, 0x00, 0x0D, 0x49, 0x48, 0x44, 0x52,
+            0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01,
+            0x08, 0x02, 0x00, 0x00, 0x00, 0x90, 0x77, 0x53,
+            0xDE, 0x00, 0x00, 0x00, 0x0C, 0x49, 0x44, 0x41,
+            0x54, 0x08, 0xD7, 0x63, 0xF8, 0xCF, 0xC0, 0x00,
+            0x00, 0x03, 0x01, 0x01, 0x00, 0x18, 0xDD, 0x8D,
+            0xB0, 0x00, 0x00, 0x00, 0x00, 0x49, 0x45, 0x4E,
+            0x44, 0xAE, 0x42, 0x60, 0x82
+        ])
+        let yogurtPhoto = try MediaStore.saveImage(pngData)
+        let nutPhoto = try MediaStore.saveImage(pngData)
+        defer {
+            MediaStore.removeStoredFile(at: yogurtPhoto)
+            MediaStore.removeStoredFile(at: nutPhoto)
+        }
+
+        let earlierTurnID = UUID()
+        let earlierMessage = CoachMessage(
+            date: Date().addingTimeInterval(-300),
+            sessionID: session.id,
+            isFromCoach: false,
+            text: "希腊酸奶和每日坚果",
+            mediaKind: .image,
+            mediaPath: yogurtPhoto,
+            mediaAttachments: [
+                MediaAttachmentReference(kind: .image, path: yogurtPhoto),
+                MediaAttachmentReference(kind: .image, path: nutPhoto)
+            ],
+            turnID: earlierTurnID
+        )
+        context.insert(earlierMessage)
+
+        let created = try FoodProfileStore.saveOrUpdate(
+            FoodProfileStore.SaveInput(
+                canonicalName: "每日坚果",
+                variantSpec: "25g 小包",
+                aliases: ["坚果"],
+                referenceAmount: 25,
+                referenceUnit: .gram,
+                servingGrams: 25,
+                caloriesPerReference: 128,
+                proteinPerReference: 3.2,
+                carbsPerReference: 6.0,
+                fatPerReference: 7.6,
+                barcode: nil,
+                notes: "",
+                sourceAttachments: []
             ),
-            mediaKind: .none,
-            mediaPath: nil,
-            mediaAttachments: [],
             in: context
         )
-        XCTAssertTrue(saveResult.ok)
+        XCTAssertNil(created.profile.coverImagePath)
+
+        // Updating without an existing food_profile_id must fail (cannot silently create).
+        let textOnlySource = TypedAgentToolSource(
+            text: "把每日坚果的封面换成刚才那张坚果图",
+            date: .now,
+            explicitOccurredAt: nil,
+            sessionID: session.id,
+            turnID: UUID(),
+            mediaKind: .none,
+            mediaPath: nil,
+            mediaAttachments: []
+        )
+        let missingIDResult = ConversationRecorder.updateFoodProfile(
+            AgentToolArguments(canonicalName: "每日坚果"),
+            source: textOnlySource,
+            in: context
+        )
+        XCTAssertFalse(missingIDResult.ok)
+
+        // Updating existing profile with source_turn_id + source_image_index binds historical photo #2 as independent cover!
+        let updateResult = ConversationRecorder.updateFoodProfile(
+            AgentToolArguments(
+                sourceImageIndex: 2,
+                sourceTurnID: earlierTurnID.uuidString,
+                foodProfileID: created.profile.businessID
+            ),
+            source: textOnlySource,
+            in: context
+        )
+        XCTAssertTrue(updateResult.ok, updateResult.message)
+        let cover = try XCTUnwrap(created.profile.coverImagePath)
+        defer { MediaStore.removeStoredFile(at: cover) }
+        XCTAssertNotEqual(cover, nutPhoto)
+        XCTAssertNotEqual(cover, yogurtPhoto)
 
         let searchResult = ConversationRecorder.searchFoodProfiles(
-            AgentToolArguments(query: "脱脂奶"),
+            AgentToolArguments(query: "坚果"),
             in: context
         )
         XCTAssertTrue(searchResult.ok)
@@ -169,9 +239,8 @@ final class FoodProfileTests: XCTestCase {
         else {
             return XCTFail("Expected food profile search hit")
         }
-        XCTAssertEqual(first["canonical_name"], .string("脱脂纯牛奶"))
-        XCTAssertEqual(first["calories"], .number(35.0))
-        XCTAssertEqual(first["reference_unit"], .string("mL"))
+        XCTAssertEqual(first["canonical_name"], .string("每日坚果"))
+        XCTAssertEqual(first["has_cover_photo"], .bool(true))
     }
 
     func testProposeFoodProfileResolvesCrossTurnItemPhotoWithoutWritingAndSuppressesDuplicates() throws {

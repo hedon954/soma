@@ -176,6 +176,7 @@ enum FoodProfileDraftTool {
 
         let imagePaths = resolveSourceImagePaths(
             source: source,
+            sourceTurnID: arguments.sourceTurnID,
             sourceImageIndex: arguments.sourceImageIndex,
             in: context
         )
@@ -214,25 +215,49 @@ enum FoodProfileDraftTool {
         )
     }
 
-    /// 优先取当前回合图片；若本轮是跨轮追问回答（无新图），回溯同一会话最近一条带图用户消息，
-    /// 并按可选 1-based `source_image_index` 精确选取该标品对应的实拍图（避免混入同餐非标品照片）。
+    /// 优先按可选 `source_turn_id` 定位指定历史回合原图；未指定时先取当前回合图片，
+    /// 若本轮是跨轮追问回答（无新图），自动回溯同一会话最近一条带图用户消息；
+    /// 并按可选 1-based `source_image_index` 精确选取该标品对应的实拍图。
     static func resolveSourceImagePaths(
         source: TypedAgentToolSource,
+        sourceTurnID: String? = nil,
         sourceImageIndex: Int?,
         in context: ModelContext
     ) -> [String] {
-        var candidates = ConversationRecorder.resolvedMediaAttachments(
-            source.mediaAttachments,
-            legacyKind: source.mediaKind,
-            legacyPath: source.mediaPath
-        ).filter { $0.kind == .image }.map(\.path)
+        var candidates: [String] = []
+
+        if let rawTurnID = sourceTurnID?.trimmingCharacters(in: .whitespacesAndNewlines),
+           let targetTurnID = UUID(uuidString: rawTurnID)
+        {
+            var turnDescriptor = FetchDescriptor<CoachMessage>(
+                predicate: #Predicate { $0.turnID == targetTurnID && !$0.isFromCoach },
+                sortBy: [SortDescriptor(\.date, order: .reverse)]
+            )
+            turnDescriptor.fetchLimit = 4
+            let matched = (try? context.fetch(turnDescriptor)) ?? []
+            for message in matched {
+                let images = message.mediaAttachments.filter { $0.kind == .image }.map(\.path)
+                if !images.isEmpty {
+                    candidates = images
+                    break
+                }
+            }
+        }
+
+        if candidates.isEmpty {
+            candidates = ConversationRecorder.resolvedMediaAttachments(
+                source.mediaAttachments,
+                legacyKind: source.mediaKind,
+                legacyPath: source.mediaPath
+            ).filter { $0.kind == .image }.map(\.path)
+        }
 
         if candidates.isEmpty, let sessionID = source.sessionID {
             var descriptor = FetchDescriptor<CoachMessage>(
                 predicate: #Predicate { $0.sessionID == sessionID && !$0.isFromCoach },
                 sortBy: [SortDescriptor(\.date, order: .reverse)]
             )
-            descriptor.fetchLimit = 12
+            descriptor.fetchLimit = 20
             let recentUserMessages = (try? context.fetch(descriptor)) ?? []
             for message in recentUserMessages {
                 let images = message.mediaAttachments.filter { $0.kind == .image }.map(\.path)

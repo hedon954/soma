@@ -289,6 +289,7 @@ function recordDomainDefinitions(): DeviceToolDefinition[] {
           carbs: numberValue,
           fat: numberValue,
           barcode: stringValue,
+          source_turn_id: stringValue,
           source_image_index: { type: "integer", minimum: 1, maximum: 20 },
           note: stringValue,
         },
@@ -296,11 +297,12 @@ function recordDomainDefinitions(): DeviceToolDefinition[] {
       ),
     },
     {
-      name: "save_food_profile",
+      name: "update_food_profile",
       schemaVersion: 1,
       mutation: true,
       parameters: parameters(
         {
+          food_profile_id: integerValue,
           canonical_name: stringValue,
           variant_spec: stringValue,
           aliases: { type: "array", items: stringValue },
@@ -313,9 +315,11 @@ function recordDomainDefinitions(): DeviceToolDefinition[] {
           carbs: numberValue,
           fat: numberValue,
           barcode: stringValue,
+          source_turn_id: stringValue,
+          source_image_index: { type: "integer", minimum: 1, maximum: 20 },
           note: stringValue,
         },
-        ["canonical_name", "reference_amount", "reference_unit"],
+        ["food_profile_id"],
       ),
     },
     {

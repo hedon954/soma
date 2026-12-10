@@ -1,6 +1,6 @@
 # Agent Tool 目录
 
-- 后续修订：[ADR 0160](../adr/0160-local-food-profile-and-progress-grid.md)（新增本地常吃标品工具 `search_food_profiles` / `propose_food_profile` / `save_food_profile`）
+- 后续修订：[ADR 0160](../adr/0160-local-food-profile-and-progress-grid.md)（新增本地常吃标品工具 `search_food_profiles` / `propose_food_profile` / `update_food_profile`）
 - 后续修订：[ADR 0153](../archive/0.0.37/adr/0153-agent-daily-energy-read.md)（本机 Agent 只读当日日账）
 - 后续修订：[ADR 0141](../archive/0.0.27/adr/0141-coach-training-schedule-draft.md)（增加不落库的 `propose_training_schedule`）
 - 后续修订：[ADR 0000](../adr/0000-origin-through-0.0.11.md)（固定提问工具与曝光例外）
@@ -44,7 +44,7 @@ Prompt 不声明 Tool 名称或 Schema。判断发生在 ReAct Loop 开始时，
 | core | `ask_user_questions` | 提问后结束本轮；未设置 selection 时点按即发送。带 selection 时单选或多选，每题自填后一次发送 |
 | exercises | `search_exercises`、`create_exercise`、`update_exercise`、`archive_exercise`、`merge_exercises` | 动作搜索、创建、修正、归档和合并 |
 | workouts | `list_workouts`、`get_workout`、`get_training_summary`、`create_workout`、`update_workout`、`delete_workout` | 训练记录单一职责 CRUD 与确定性周期训练汇总（不读取 Apple 健康数据） |
-| meals | `list_meals`、`get_meal`、`create_meal`、`update_meal`、`delete_meal`、`search_food_profiles`、`propose_food_profile`、`save_food_profile` | 饮食记录单一职责 CRUD、本地常吃标品检索、对话流内一键确认推荐卡与直接沉淀 |
+| meals | `list_meals`、`get_meal`、`create_meal`、`update_meal`、`delete_meal`、`search_food_profiles`、`propose_food_profile`、`update_food_profile` | 饮食记录单一职责 CRUD、本地常吃标品检索、对话流内一键确认推荐卡与已有档案更新（支持复用历史原图改封面） |
 | meals | `get_daily_energy` | 无参数，读取调用时「进展」所见的当日日账 |
 | body | `list_body_entries`、`get_body_entry`、`create_body_entry`、`update_body`、`delete_body_entry` | 身体与体态记录单一职责 CRUD |
 | body | `record_energy_context` | 明确工作、通勤、家务与逐日饮食/训练/携带完整性；未知保持未知，不返回健康推导 |

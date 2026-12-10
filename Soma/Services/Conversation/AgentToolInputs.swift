@@ -365,6 +365,8 @@ struct AgentToolArguments: Codable, Equatable {
     var kilojoules: Double?
     var barcode: String?
     var sourceImageIndex: Int?
+    var sourceTurnID: String?
+    var foodProfileID: Int64?
 
     enum CodingKeys: String, CodingKey {
         case caloriesScope = "calories_scope"
@@ -427,6 +429,8 @@ struct AgentToolArguments: Codable, Equatable {
         case kilojoules
         case barcode
         case sourceImageIndex = "source_image_index"
+        case sourceTurnID = "source_turn_id"
+        case foodProfileID = "food_profile_id"
     }
 
     init(
@@ -515,7 +519,9 @@ struct AgentToolArguments: Codable, Equatable {
         servingGrams: Double? = nil,
         kilojoules: Double? = nil,
         barcode: String? = nil,
-        sourceImageIndex: Int? = nil
+        sourceImageIndex: Int? = nil,
+        sourceTurnID: String? = nil,
+        foodProfileID: Int64? = nil
     ) {
         self.energyContext = energyContext
         self.questions = questions
@@ -603,5 +609,7 @@ struct AgentToolArguments: Codable, Equatable {
         self.kilojoules = kilojoules
         self.barcode = barcode
         self.sourceImageIndex = sourceImageIndex
+        self.sourceTurnID = sourceTurnID
+        self.foodProfileID = foodProfileID
     }
 }

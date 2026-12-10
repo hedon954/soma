@@ -17,7 +17,7 @@ enum AgentToolName: String, Codable, CaseIterable, Equatable, Sendable {
     case deleteMeal = "delete_meal"
     case searchFoodProfiles = "search_food_profiles"
     case proposeFoodProfile = "propose_food_profile"
-    case saveFoodProfile = "save_food_profile"
+    case updateFoodProfile = "update_food_profile"
     case listBodyEntries = "list_body_entries"
     case getBodyEntry = "get_body_entry"
     case createBodyEntry = "create_body_entry"
@@ -49,7 +49,7 @@ enum AgentToolName: String, Codable, CaseIterable, Equatable, Sendable {
              .archiveExercise, .mergeExercises, .listWorkouts,
              .getWorkout, .getTrainingSummary, .createWorkout, .deleteWorkout, .listMeals,
              .updateWorkout, .getMeal, .createMeal, .updateMeal, .deleteMeal,
-             .searchFoodProfiles, .proposeFoodProfile, .saveFoodProfile, .listBodyEntries,
+             .searchFoodProfiles, .proposeFoodProfile, .updateFoodProfile, .listBodyEntries,
              .getBodyEntry, .createBodyEntry, .deleteBodyEntry,
              .updateBody,
              .listPrograms, .getProgram, .createProgram,
@@ -87,7 +87,7 @@ enum AgentToolName: String, Codable, CaseIterable, Equatable, Sendable {
         switch self {
         case .askUserQuestions, .proposeTrainingSchedule, .recordEnergyContext,
              .getDailyEnergy, .readSessionMedia, .getTrainingSummary,
-             .searchFoodProfiles, .proposeFoodProfile, .saveFoodProfile:
+             .searchFoodProfiles, .proposeFoodProfile, .updateFoodProfile:
             1
         case .createExercise:
             5
@@ -162,7 +162,7 @@ enum AgentToolName: String, Codable, CaseIterable, Equatable, Sendable {
         case .deleteMeal: "删除饮食记录"
         case .searchFoodProfiles: "搜索常吃标品"
         case .proposeFoodProfile: "推荐常吃标品"
-        case .saveFoodProfile: "保存常吃标品"
+        case .updateFoodProfile: "更新常吃标品"
         case .listBodyEntries: "读取身体记录列表"
         case .getBodyEntry: "读取身体记录详情"
         case .createBodyEntry: "创建身体记录"

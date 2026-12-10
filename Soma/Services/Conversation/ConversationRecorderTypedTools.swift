@@ -31,7 +31,7 @@ extension ConversationRecorder {
                 in: context
             )
         case .listMeals, .getMeal, .createMeal, .updateMeal, .deleteMeal,
-             .searchFoodProfiles, .proposeFoodProfile, .saveFoodProfile:
+             .searchFoodProfiles, .proposeFoodProfile, .updateFoodProfile:
             executeMealTool(
                 call,
                 source: source,
@@ -149,12 +149,10 @@ extension ConversationRecorder {
             searchFoodProfiles(call.arguments, in: context)
         case .proposeFoodProfile:
             FoodProfileDraftTool.propose(call.arguments, source: source, in: context)
-        case .saveFoodProfile:
-            saveFoodProfile(
+        case .updateFoodProfile:
+            updateFoodProfile(
                 call.arguments,
-                mediaKind: source.mediaKind,
-                mediaPath: source.mediaPath,
-                mediaAttachments: source.mediaAttachments,
+                source: source,
                 in: context
             )
         default:

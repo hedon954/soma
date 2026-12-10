@@ -41,82 +41,46 @@ extension ConversationRecorder {
         )
     }
 
-    static func saveFoodProfile(
+    /// 仅更新已存在的 `FoodProfile`（含从当前回合或同会话历史原图直接补绑/更换封面图），
+    /// 禁止用此工具新建标品——新建必须经 `propose_food_profile` 由用户在卡片点击确认。
+    static func updateFoodProfile(
         _ arguments: AgentToolArguments,
-        mediaKind: MediaKind,
-        mediaPath: String?,
-        mediaAttachments: [MediaAttachmentReference],
+        source: TypedAgentToolSource,
         in context: ModelContext
     ) -> AgentToolResult {
-        guard let name = arguments.canonicalName?.trimmingCharacters(in: .whitespacesAndNewlines),
-              !name.isEmpty
-        else {
+        try? BusinessIDAllocator.assignMissingIDs(in: context)
+        guard let targetID = arguments.foodProfileID, targetID > 0 else {
             return .failure(
-                "canonical_name 不能为空。",
+                "update_food_profile 需要有效的 food_profile_id；新建标品请使用 propose_food_profile 生成确认卡。",
                 code: "invalid_argument",
-                field: "canonical_name",
-                expected: "non-empty product name"
+                field: "food_profile_id",
+                expected: "existing positive Int64 food_profile_id"
             )
         }
-        guard let amount = arguments.referenceAmount, amount > 0, amount.isFinite else {
-            return .failure(
-                "reference_amount 必须大于 0。",
-                code: "invalid_argument",
-                field: "reference_amount",
-                expected: "positive number"
-            )
-        }
-        guard let rawUnit = arguments.referenceUnit,
-              let unit = FoodReferenceUnit.parse(rawUnit)
-        else {
-            return .failure(
-                "reference_unit 必须是 g、mL 或 serving。",
-                code: "invalid_argument",
-                field: "reference_unit",
-                expected: "g | mL | serving"
-            )
-        }
-        if let servingGrams = arguments.servingGrams, servingGrams <= 0 {
-            return .failure("serving_grams 必须大于 0。", code: "invalid_argument", field: "serving_grams")
+        var descriptor = FetchDescriptor<FoodProfile>(
+            predicate: #Predicate { $0.businessID == targetID }
+        )
+        descriptor.fetchLimit = 1
+        guard let profile = try? context.fetch(descriptor).first else {
+            return .failure("未找到指定常吃标品，请先用 search_food_profiles 查询。", code: "not_found")
         }
 
-        let resolvedCalories: Double? = if let kcal = arguments.calories {
-            Double(kcal)
-        } else if let kj = arguments.kilojoules {
-            FoodProfileNutritionScaler.kilocalories(fromKilojoules: kj)
-        } else {
-            nil
+        if let failure = applyFoodProfileFieldUpdates(arguments, to: profile) {
+            return failure
         }
-
-        let resolvedMedia = resolvedMediaAttachments(
-            mediaAttachments,
-            legacyKind: mediaKind,
-            legacyPath: mediaPath
+        let updatedCover = applyFoodProfileCoverUpdateIfRequested(
+            arguments,
+            source: source,
+            to: profile,
+            in: context
         )
 
+        profile.updatedAt = .now
         do {
-            let result = try FoodProfileStore.saveOrUpdate(
-                FoodProfileStore.SaveInput(
-                    canonicalName: name,
-                    variantSpec: arguments.variantSpec,
-                    aliases: arguments.aliases ?? [],
-                    referenceAmount: amount,
-                    referenceUnit: unit,
-                    servingGrams: arguments.servingGrams,
-                    caloriesPerReference: resolvedCalories,
-                    proteinPerReference: arguments.protein,
-                    carbsPerReference: arguments.carbs,
-                    fatPerReference: arguments.fat,
-                    barcode: arguments.barcode,
-                    notes: arguments.note ?? "",
-                    sourceAttachments: resolvedMedia
-                ),
-                in: context
-            )
-            let profile = result.profile
-            let actionText = result.created ? "已沉淀常吃标品" : "已更新同规格标品"
+            try context.save()
+            let suffix = updatedCover ? "，并已更新封面配图" : ""
             return .success(
-                "\(actionText)：\(profile.displayTitle)（\(profile.referenceSummary)）。",
+                "已更新常吃标品：\(profile.displayTitle)（\(profile.referenceSummary)）\(suffix)。",
                 data: .object([
                     "food_profile_id": businessIDValue(profile.businessID),
                     "canonical_name": .string(profile.canonicalName),
@@ -125,11 +89,106 @@ extension ConversationRecorder {
                     "reference_unit": .string(profile.referenceUnit.rawValue),
                     "calories": profile.caloriesPerReference.map(AgentJSONValue.number) ?? .null,
                     "has_cover_photo": .bool(profile.coverImagePath != nil),
-                    "created": .bool(result.created)
+                    "updated_cover": .bool(updatedCover)
                 ])
             )
         } catch {
-            return .failure("常吃标品未保存，请重试。", code: "save_failed")
+            context.rollback()
+            return .failure("常吃标品未更新，请重试。", code: "save_failed")
         }
+    }
+
+    private static func applyFoodProfileFieldUpdates(
+        _ arguments: AgentToolArguments,
+        to profile: FoodProfile
+    ) -> AgentToolResult? {
+        if let name = arguments.canonicalName?.trimmingCharacters(in: .whitespacesAndNewlines), !name.isEmpty {
+            profile.canonicalName = name
+        }
+        if let rawSpec = arguments.variantSpec {
+            let trimmed = rawSpec.trimmingCharacters(in: .whitespacesAndNewlines)
+            profile.variantSpec = trimmed.isEmpty ? nil : trimmed
+        }
+        if let aliases = arguments.aliases {
+            let cleaned = aliases.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
+            profile.aliases = Array(Set(profile.aliases + cleaned)).sorted()
+        }
+        if let amount = arguments.referenceAmount {
+            guard amount > 0, amount.isFinite else {
+                return .failure("reference_amount 必须大于 0。", code: "invalid_argument", field: "reference_amount")
+            }
+            profile.referenceAmount = amount
+        }
+        if let rawUnit = arguments.referenceUnit {
+            guard let unit = FoodReferenceUnit.parse(rawUnit) else {
+                return .failure("reference_unit 必须是 g、mL 或 serving。", code: "invalid_argument", field: "reference_unit")
+            }
+            profile.referenceUnit = unit
+        }
+        if let servingGrams = arguments.servingGrams {
+            guard servingGrams > 0, servingGrams.isFinite else {
+                return .failure("serving_grams 必须大于 0。", code: "invalid_argument", field: "serving_grams")
+            }
+            profile.servingGrams = servingGrams
+        }
+        applyFoodProfileNutritionUpdates(arguments, to: profile)
+        return nil
+    }
+
+    private static func applyFoodProfileNutritionUpdates(
+        _ arguments: AgentToolArguments,
+        to profile: FoodProfile
+    ) {
+        if let kcal = arguments.calories {
+            profile.caloriesPerReference = Double(kcal)
+        } else if let kj = arguments.kilojoules {
+            profile.caloriesPerReference = FoodProfileNutritionScaler.kilocalories(fromKilojoules: kj)
+        }
+        if let protein = arguments.protein {
+            profile.proteinPerReference = protein
+        }
+        if let carbs = arguments.carbs {
+            profile.carbsPerReference = carbs
+        }
+        if let fat = arguments.fat {
+            profile.fatPerReference = fat
+        }
+        if let barcode = arguments.barcode?.trimmingCharacters(in: .whitespacesAndNewlines), !barcode.isEmpty {
+            profile.barcode = barcode
+        }
+        if let note = arguments.note?.trimmingCharacters(in: .whitespacesAndNewlines), !note.isEmpty {
+            profile.notes = note
+        }
+    }
+
+    private static func applyFoodProfileCoverUpdateIfRequested(
+        _ arguments: AgentToolArguments,
+        source: TypedAgentToolSource,
+        to profile: FoodProfile,
+        in context: ModelContext
+    ) -> Bool {
+        let requestsPhotoUpdate = arguments.sourceTurnID != nil
+            || arguments.sourceImageIndex != nil
+            || source.mediaAttachments.contains { $0.kind == .image }
+        guard requestsPhotoUpdate else { return false }
+        let paths = FoodProfileDraftTool.resolveSourceImagePaths(
+            source: source,
+            sourceTurnID: arguments.sourceTurnID,
+            sourceImageIndex: arguments.sourceImageIndex,
+            in: context
+        )
+        guard !paths.isEmpty else { return false }
+        let copy = FoodProfileStore.cloneImageAttachments(
+            paths.map { MediaAttachmentReference(kind: .image, path: $0) }
+        )
+        guard let newCover = copy.coverPath else { return false }
+        let oldPaths = Set(profile.mediaAttachments.map(\.path))
+            .union(profile.coverImagePath.map { [$0] } ?? [])
+        profile.mediaAttachments = copy.cloned
+        profile.coverImagePath = newCover
+        for oldPath in oldPaths where oldPath != newCover {
+            MediaStore.removeStoredFile(at: oldPath)
+        }
+        return true
     }
 }
