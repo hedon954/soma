@@ -9,6 +9,7 @@ struct AgentTurnTranscript: View, Equatable {
     var isEditable = false
     var canRetry = false
     var allowsDeferredLoad = false
+    var showsLiveExercisePreview = false
     var onRetry: () -> Void = {}
 
     static func == (lhs: AgentTurnTranscript, rhs: AgentTurnTranscript) -> Bool {
@@ -19,6 +20,7 @@ struct AgentTurnTranscript: View, Equatable {
             && lhs.isEditable == rhs.isEditable
             && lhs.canRetry == rhs.canRetry
             && lhs.allowsDeferredLoad == rhs.allowsDeferredLoad
+            && lhs.showsLiveExercisePreview == rhs.showsLiveExercisePreview
     }
 
     private var turnSucceeded: Bool {
@@ -65,7 +67,7 @@ struct AgentTurnTranscript: View, Equatable {
                 }
             }
 
-            if !isLive {
+            if showsLiveExercisePreview {
                 let previewExerciseIDs = AgentTurnExerciseReferences.extract(from: items)
                 if !previewExerciseIDs.isEmpty {
                     CoachLocalExercisePreviewStrip(exerciseIDs: previewExerciseIDs)
@@ -111,6 +113,7 @@ struct LiveAgentTurnTranscriptContent: View {
                     isEditable: isEditable,
                     canRetry: canRetry,
                     allowsDeferredLoad: true,
+                    showsLiveExercisePreview: true,
                     onRetry: onRetry
                 )
                 .equatable()
