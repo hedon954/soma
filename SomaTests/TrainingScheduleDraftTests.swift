@@ -25,6 +25,25 @@ final class TrainingScheduleDraftTests: XCTestCase {
         XCTAssertTrue(ScheduleDraftAnswerText.requiresSelection(userText: ScheduleDraftAnswerText.opening))
         XCTAssertTrue(try ScheduleDraftAnswerText.requiresSelection(userText: XCTUnwrap(text)))
         XCTAssertFalse(ScheduleDraftAnswerText.requiresSelection(userText: "今天练了深蹲"))
+
+        let nonSchedule = ScheduleDraftAnswerText.compose(
+            [
+                ScheduleDraftAnswerText.Item(
+                    question: "牛奶这盒 220 mL 是全部喝掉吗？",
+                    selections: ["整盒 220 mL 都喝了"],
+                    supplement: ""
+                )
+            ],
+            includeSchedulePrefix: false
+        )
+        XCTAssertEqual(
+            nonSchedule,
+            """
+            【牛奶这盒 220 mL 是全部喝掉吗？】
+            整盒 220 mL 都喝了
+            """
+        )
+        XCTAssertFalse(try ScheduleDraftAnswerText.requiresSelection(userText: XCTUnwrap(nonSchedule)))
     }
 
     func testSingleSelectReplacesAndClearsWhileMultipleToggles() {
@@ -56,12 +75,19 @@ final class TrainingScheduleDraftTests: XCTestCase {
         )
         var selected = plain
         selected.selection = .single
-        XCTAssertTrue(
-            AgentUserQuestionsTool.result(
-                questions: [selected],
-                requiresSelection: true
-            ).ok
+        let scheduleResult = AgentUserQuestionsTool.result(
+            questions: [selected],
+            requiresSelection: true
         )
+        XCTAssertTrue(scheduleResult.ok)
+        XCTAssertEqual(AgentUserQuestionRequest.from(scheduleResult)?.isScheduleDraft, true)
+
+        let generalResult = AgentUserQuestionsTool.result(
+            questions: [selected],
+            requiresSelection: false
+        )
+        XCTAssertTrue(generalResult.ok)
+        XCTAssertNil(AgentUserQuestionRequest.from(generalResult)?.isScheduleDraft)
         selected.allowsCustomInput = false
         XCTAssertFalse(AgentUserQuestionsTool.result(questions: [selected]).ok)
         selected.allowsCustomInput = true

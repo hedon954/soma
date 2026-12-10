@@ -98,6 +98,7 @@ enum AgentQuestionError: LocalizedError {
 
 struct AgentUserQuestionRequest: Codable, Equatable, Sendable {
     var questions: [AgentUserQuestion]
+    var isScheduleDraft: Bool?
 
     var historyText: String {
         questions.map { item in
@@ -166,7 +167,10 @@ enum AgentUserQuestionsTool {
             if requiresSelection, selectionCount != questions.count {
                 throw AgentQuestionError.invalidQuestions
             }
-            let request = AgentUserQuestionRequest(questions: questions)
+            let request = AgentUserQuestionRequest(
+                questions: questions,
+                isScheduleDraft: requiresSelection ? true : nil
+            )
             let data = try JSONDecoder().decode(AgentJSONValue.self, from: JSONEncoder().encode(request))
             return .success(request.historyText, code: "user_questions", data: data)
         } catch {

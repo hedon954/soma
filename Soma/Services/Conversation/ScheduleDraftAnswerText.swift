@@ -15,7 +15,10 @@ enum ScheduleDraftAnswerText {
         return trimmed == opening || trimmed.hasPrefix(answerPrefix)
     }
 
-    static func compose(_ items: [Item]) -> String? {
+    static func compose(
+        _ items: [Item],
+        includeSchedulePrefix: Bool = true
+    ) -> String? {
         let blocks = items.compactMap { item -> String? in
             let selections = item.selections.map {
                 $0.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -30,7 +33,8 @@ enum ScheduleDraftAnswerText {
             return lines.joined(separator: "\n")
         }
         guard !blocks.isEmpty else { return nil }
-        return ([answerPrefix] + blocks).joined(separator: "\n\n")
+        let sections = includeSchedulePrefix ? ([answerPrefix] + blocks) : blocks
+        return sections.joined(separator: "\n\n")
     }
 
     static func toggle(

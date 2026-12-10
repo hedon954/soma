@@ -52,16 +52,19 @@ struct CoachUserQuestionsView: View {
     }
 
     private var composedText: String? {
-        ScheduleDraftAnswerText.compose(request.questions.map { question in
-            let chosen = question.options.filter {
-                selected[question.id, default: []].contains($0.id)
-            }.map(\.text)
-            return ScheduleDraftAnswerText.Item(
-                question: question.question,
-                selections: chosen,
-                supplement: drafts[question.id] ?? ""
-            )
-        })
+        ScheduleDraftAnswerText.compose(
+            request.questions.map { question in
+                let chosen = question.options.filter {
+                    selected[question.id, default: []].contains($0.id)
+                }.map(\.text)
+                return ScheduleDraftAnswerText.Item(
+                    question: question.question,
+                    selections: chosen,
+                    supplement: drafts[question.id] ?? ""
+                )
+            },
+            includeSchedulePrefix: request.isScheduleDraft == true
+        )
     }
 
     private func customField(for question: AgentUserQuestion) -> some View {
