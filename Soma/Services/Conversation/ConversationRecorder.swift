@@ -59,7 +59,7 @@ enum ConversationRecorder {
              .archiveExercise, .mergeExercises, .listWorkouts,
              .getWorkout, .getTrainingSummary, .createWorkout, .updateWorkout, .deleteWorkout, .listMeals,
              .getMeal, .createMeal, .updateMeal, .deleteMeal,
-             .searchFoodProfiles, .saveFoodProfile, .listBodyEntries,
+             .searchFoodProfiles, .proposeFoodProfile, .saveFoodProfile, .listBodyEntries,
              .getBodyEntry, .createBodyEntry, .deleteBodyEntry,
              .updateBody,
              .listPrograms, .getProgram, .createProgram,

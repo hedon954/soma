@@ -307,6 +307,7 @@ struct CoachMessageRenderProjection {
 struct CoachMessageRenderPayload {
     let userQuestions: AgentUserQuestionRequest?
     let scheduleDraft: TrainingScheduleDraftPayload?
+    let foodProfileDrafts: [FoodProfileDraftPayload]
     let visibleText: String
     let turnItems: [AgentTurnItem]
     let transcriptSegments: [AgentTurnTranscriptSegment]
@@ -368,11 +369,15 @@ enum CoachMessageRenderPayloadCache {
         let storedItems = message.agentTurnItems
         let questions = AgentUserQuestionRequest.from(items: storedItems)
         let scheduleDraft = TrainingScheduleDraftPayload.from(items: storedItems)
+        let foodProfileDrafts = FoodProfileDraftPayload.from(items: storedItems)
         let items = storedItems.filter { item in
             if item.kind == .text, item.text == questions?.historyText {
                 return false
             }
             if TrainingScheduleDraftPayload.from(items: [item]) != nil {
+                return false
+            }
+            if !FoodProfileDraftPayload.from(items: [item]).isEmpty {
                 return false
             }
             // 问题由固定组件呈现；避免再显示一张重复问题文字的工具卡。
@@ -384,6 +389,7 @@ enum CoachMessageRenderPayloadCache {
         let payload = CoachMessageRenderPayload(
             userQuestions: questions,
             scheduleDraft: scheduleDraft,
+            foodProfileDrafts: foodProfileDrafts,
             visibleText: message.isFromCoach
                 ? (questions == nil ? AgentVisibleTextSanitizer.sanitize(message.text) : "")
                 : message.text,

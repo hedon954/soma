@@ -31,7 +31,7 @@ extension ConversationRecorder {
                 in: context
             )
         case .listMeals, .getMeal, .createMeal, .updateMeal, .deleteMeal,
-             .searchFoodProfiles, .saveFoodProfile:
+             .searchFoodProfiles, .proposeFoodProfile, .saveFoodProfile:
             executeMealTool(
                 call,
                 source: source,
@@ -147,6 +147,8 @@ extension ConversationRecorder {
             typedDelete(type: "meal", arguments: call.arguments, sourceText: source.text, in: context)
         case .searchFoodProfiles:
             searchFoodProfiles(call.arguments, in: context)
+        case .proposeFoodProfile:
+            FoodProfileDraftTool.propose(call.arguments, source: source, in: context)
         case .saveFoodProfile:
             saveFoodProfile(
                 call.arguments,

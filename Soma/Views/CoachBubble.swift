@@ -141,6 +141,11 @@ struct CoachBubble: View, Equatable {
                 if let draft = payload.scheduleDraft {
                     CoachScheduleDraftCard(payload: draft)
                 }
+                if !payload.foodProfileDrafts.isEmpty {
+                    ForEach(payload.foodProfileDrafts) { draft in
+                        CoachFoodProfileDraftCard(payload: draft)
+                    }
+                }
                 if message.isFromCoach, !isLive, let corrections = message.manualCorrectionSummary {
                     VStack(alignment: .leading, spacing: 4) {
                         Label("我已按你的编辑更新记录。", systemImage: "checkmark.circle")

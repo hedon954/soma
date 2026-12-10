@@ -59,8 +59,10 @@ extension AgentToolName {
             "删除指定 Int64 饮食记录；仅在当前用户消息明确授权删除时使用。"
         case .searchFoodProfiles:
             "按商品名、规格、别名或条码搜索本地常吃标品档案，返回基准量、单位与营养基准供精确按比例缩放。"
+        case .proposeFoodProfile:
+            "当餐食中包含带清晰营养标签或固定规格的标品且本地尚未建档时调用，在对话流中生成一张一键确认存入卡片（不直接落库）；严禁把同餐里的非标品（如散装面包、家常菜）混入。"
         case .saveFoodProfile:
-            "将带清晰营养标签的包装食品或标准饮品沉淀为本地常吃标品档案（自动沿用本次首张实拍图作配图）；同名不同规格/口味不自动合并，未知营养字段省略。"
+            "仅在用户明确要求直接保存常吃标品时调用，将带清晰营养标签的包装食品或标准饮品直接写入本地档案；同名不同规格/口味不自动合并，未知营养字段省略。"
         case .listBodyEntries:
             "按可选日期范围读取体重与体态摘要；已预加载的近期记录无需重复读取。"
         case .getBodyEntry:
@@ -215,6 +217,23 @@ extension AgentToolName {
                 "query": string("商品名、口味规格、别名或条码关键词"),
                 "limit": integer("最多返回多少条，默认 10，最大 20")
             ], required: ["query"])
+        case .proposeFoodProfile:
+            object([
+                "canonical_name": string("规范商品名（例如：低脂无乳糖牛奶、瑞幸生椰拿铁）；仅限单个标品，不含同餐非标品"),
+                "variant_spec": string("可选规格或口味（例如：220mL盒装、大杯480mL）；同名不同规格必须区分"),
+                "aliases": array(string("可选常见口语别名"), description: "便于后续口语复购命中"),
+                "reference_amount": number("营养表标示基准量（如 100 或 1），必须大于 0"),
+                "reference_unit": string("标示基准单位", values: FoodReferenceUnit.allCases.map(\.rawValue)),
+                "serving_grams": number("可选单份/整盒对应的克重或毫升数（如整盒 220mL 填 220），用于按份与按基准换算"),
+                "calories": integer("每基准的千卡 kcal（与 kilojoules 二选一；无则省略）"),
+                "kilojoules": number("每基准的千焦 kJ；设备自动按 4.184 单次换算为 kcal"),
+                "protein": number("每基准蛋白质克数"),
+                "carbs": number("每基准碳水化合物克数"),
+                "fat": number("每基准脂肪克数"),
+                "barcode": string("可选商品条码"),
+                "source_image_index": integer("可选 1-based 图片序号；一次发了多张图时，指明哪张图是该标品的实拍图，避免混入其他菜品照片"),
+                "note": string("可选备注或营养表说明")
+            ], required: ["canonical_name", "reference_amount", "reference_unit"])
         case .saveFoodProfile:
             object([
                 "canonical_name": string("规范商品名（例如：瑞幸生椰拿铁、某品牌无糖酸奶）"),

@@ -25,8 +25,8 @@
 3. **确定性缩放与历史快照隔离**：
    - `FoodProfileNutritionScaler` 统一按 `actualAmount / referenceAmount`（或经 `servingGrams` 换算 `serving ↔ g/mL`）确定性缩放；`kJ → kcal`（÷ 4.184）仅在入档时换算一次；未知宏量保持 `nil`，单位不可换算时返回 `nil` 不猜测。
    - 历史 `MealEntry` 保留当时写入的营养快照；更正或删除 `FoodProfile` 只影响之后的新引用，绝不回改历史餐食。
-4. **Chat-first 工具与进展页 3×2 入口归位**：
-   - 新增固定只读/写入工具 `search_food_profiles` 与 `save_food_profile`（iOS 与 Server 双端同步注册），支持在聊天识别清晰营养表时顺手沉淀，或在饮食详情页一键「存为常吃标品」。
+4. **Chat-first 工具、对话流一键确认推荐卡与进展页 3×2 入口归位**：
+   - 新增固定工具 `search_food_profiles`（只读检索）、`propose_food_profile`（非写入推荐草稿，在对话流内生成单品一键确认卡，不混入同餐非标品，支持跨轮定位原图序号）与 `save_food_profile`（显式授权写入），iOS 与 Server 双端同步注册；当拍照记餐识别到尚未建档的标品时，教练直接在对话流弹出 `CoachFoodProfileDraftCard` 供用户一键「确认存为标品」，无需跳转饮食详情页；饮食详情页亦保留一键「存为常吃标品」入口。
    - 在 `ProgressResourceLinks` 进展页底部 3×2 网格中**移除「足迹」界面入口并替换为「常吃标品」**（`.meal` 绿色语义色，与「健身房」「动作库」共同构成个人资产行）；底层 `CoachMessage.locationData`、`LocationContextService`、`FootprintsView` 与备份逻辑保持完整不删。
 
 ## 结果

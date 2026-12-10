@@ -173,4 +173,108 @@ final class FoodProfileTests: XCTestCase {
         XCTAssertEqual(first["calories"], .number(35.0))
         XCTAssertEqual(first["reference_unit"], .string("mL"))
     }
+
+    func testProposeFoodProfileResolvesCrossTurnItemPhotoWithoutWritingAndSuppressesDuplicates() throws {
+        let container = try makeContainer()
+        let context = container.mainContext
+        let session = ConversationSession(title: "今日教练")
+        context.insert(session)
+
+        let pngData = Data([
+            0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A,
+            0x00, 0x00, 0x00, 0x0D, 0x49, 0x48, 0x44, 0x52,
+            0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01,
+            0x08, 0x02, 0x00, 0x00, 0x00, 0x90, 0x77, 0x53,
+            0xDE, 0x00, 0x00, 0x00, 0x0C, 0x49, 0x44, 0x41,
+            0x54, 0x08, 0xD7, 0x63, 0xF8, 0xCF, 0xC0, 0x00,
+            0x00, 0x03, 0x01, 0x01, 0x00, 0x18, 0xDD, 0x8D,
+            0xB0, 0x00, 0x00, 0x00, 0x00, 0x49, 0x45, 0x4E,
+            0x44, 0xAE, 0x42, 0x60, 0x82
+        ])
+        let milkPhoto = try MediaStore.saveImage(pngData)
+        let breadPhoto = try MediaStore.saveImage(pngData)
+        defer {
+            MediaStore.removeStoredFile(at: milkPhoto)
+            MediaStore.removeStoredFile(at: breadPhoto)
+        }
+
+        // Turn 1: user uploads milk carton (#1) + bread rolls (#2).
+        let turn1User = CoachMessage(
+            date: Date().addingTimeInterval(-60),
+            sessionID: session.id,
+            isFromCoach: false,
+            text: "",
+            mediaKind: .image,
+            mediaPath: milkPhoto,
+            mediaAttachments: [
+                MediaAttachmentReference(kind: .image, path: milkPhoto),
+                MediaAttachmentReference(kind: .image, path: breadPhoto)
+            ]
+        )
+        context.insert(turn1User)
+        try context.save()
+
+        // Turn 2: user answers clarifying questions with text only (no attachments).
+        let turn2Source = TypedAgentToolSource(
+            text: "整盒 220 mL 都喝了，普通小餐包没有馅",
+            date: .now,
+            explicitOccurredAt: nil,
+            sessionID: session.id,
+            turnID: UUID(),
+            mediaKind: .none,
+            mediaPath: nil,
+            mediaAttachments: []
+        )
+        let proposalResult = FoodProfileDraftTool.propose(
+            AgentToolArguments(
+                protein: 3.2,
+                carbs: 5.0,
+                fat: 1.3,
+                canonicalName: "低脂无乳糖牛奶",
+                variantSpec: "220 mL 盒装",
+                referenceAmount: 100,
+                referenceUnit: "mL",
+                servingGrams: 220,
+                kilojoules: 188,
+                sourceImageIndex: 1
+            ),
+            source: turn2Source,
+            in: context
+        )
+
+        XCTAssertTrue(proposalResult.ok)
+        XCTAssertEqual(proposalResult.code, FoodProfileDraftPayload.code)
+        // Proposal must NOT write FoodProfile before user confirmation.
+        XCTAssertEqual(try context.fetch(FetchDescriptor<FoodProfile>()).count, 0)
+
+        let payload = try XCTUnwrap(FoodProfileDraftPayload.from(proposalResult))
+        XCTAssertEqual(payload.canonicalName, "低脂无乳糖牛奶")
+        XCTAssertEqual(payload.variantSpec, "220 mL 盒装")
+        XCTAssertEqual(payload.caloriesPerReference, 44.9)
+        XCTAssertEqual(payload.servingGrams, 220)
+        // Only the milk photo (#1) is attached, excluding the bread photo (#2).
+        XCTAssertEqual(payload.sourceImagePaths, [milkPhoto])
+
+        // Confirming the card saves the FoodProfile with an independent cover copy.
+        let saved = try FoodProfileStore.saveOrUpdate(payload.saveInput(), in: context)
+        XCTAssertTrue(saved.created)
+        let savedCover = try XCTUnwrap(saved.profile.coverImagePath)
+        defer { MediaStore.removeStoredFile(at: savedCover) }
+        XCTAssertNotEqual(savedCover, milkPhoto)
+
+        // Proposing the exact same product again must not emit a duplicate draft card.
+        let duplicateResult = FoodProfileDraftTool.propose(
+            AgentToolArguments(
+                canonicalName: "低脂无乳糖牛奶",
+                variantSpec: "220 mL 盒装",
+                referenceAmount: 100,
+                referenceUnit: "mL",
+                kilojoules: 188
+            ),
+            source: turn2Source,
+            in: context
+        )
+        XCTAssertTrue(duplicateResult.ok)
+        XCTAssertNil(FoodProfileDraftPayload.from(duplicateResult))
+    }
 }
