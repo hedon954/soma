@@ -5,6 +5,41 @@ Soma 使用 [Semantic Versioning](https://semver.org/)。这里只记录可发�
 
 ## [Unreleased]
 
+## [0.0.40] - 2026-12-10
+
+### Added
+
+- 教练新增确定性只读周期汇总工具 `get_training_summary`，支持按业务日闭区间统计真实训练天数、全量主/辅/缺标注肌群逻辑组数（同组左右 effort 计 1 逻辑组）、近期训练日与活跃计划顺序提示，不读取 Apple 健康数据。
+- 新增独立异步动作评估（ADR 0158）：动作评估在独立 `.workflow` 执行轨道与专属子 `ConversationSession` 中运行，不阻塞主聊天、不混入日常会话抽屉；顶部提供可折叠 5 步评估计划头，下方支持拍前机位问答、异步提交视频与补拍第二组视频对比，主 Session 仅留单张原位刷新的概览卡，动作详情页新增发起与历史评估列表。
+- 新增带营养表本地常吃标品档案（ADR 0160）：支持聊天自动沉淀（`search_food_profiles` / `save_food_profile`）及饮食详情页一键「存为常吃标品」，自动保存首次上传实拍图的独立本地副本（删餐不影响标品配图），支持按「实际用量 / 基准量」及单份克重确定性缩放与 kJ→kcal 单次换算；同名不同规格/口味不自动合并。
+- 教练回复涉及动作库动作时，自动挂载零外发的离线本地动作预览卡（复用仓库 239+ 离线动作图，点击进入动作详情）；同步输出库外小众动作外部图搜可行性调研（0.0.40 不默认接入外部搜索）。
+
+### Changed
+
+- 进展页底部 3×2 资源网格移除长期未使用的「足迹」界面入口并替换为「常吃标品」（与「健身房」「动作库」共同构成个人资产行），底层位置数据与逻辑保留不删。
+- 进展日视图标题新增与日历一致的中文星期（如 `2026年12月10日（周四）`），教练单条消息气泡底部时间戳去掉重复星期。
+- 饮食补餐标记「没吃」改为聊天时间线内持久化事件卡与单卡单次幂等撤回（ADR 0159），移除顶部悬浮撤回条；继续聊天、切页或重启后仍可安全撤回一次。
+- 训练分享海报移除「总耗时」展示栏与热量推算时长回退，统计区精简为「完成组数」与「预计消耗」两栏（底层带练起止时间与热量计算不变）。
+- 教练上下文快照强制以会话业务日次日零点为上界并移除截断版「近 28 天前五肌群」，同时收敛系统提示词，单纯记餐等场景完成后克制结束，不再主动推销无关训练课程。
+- CodeQL Swift CI 在 `codeql-action/init` 前预解析并缓存 SwiftPM 源码包（不缓存 DerivedData），改用通用模拟器目标并输出构建耗时摘要。
+
+### Fixed
+
+- 为 `list_workouts`、`list_meals`、`list_body_entries` 正式开放 `cursor` 翻页参数、将单页上限提升至 30，并通过倍增过采样排除日常活动对训练分页配额的挤占；`list_workouts` 补充 `muscle_group` 筛选与肌群/课程摘要，`list_meals` 支持 `meal_type`、`query` 与 `include_items` 组合检索，修复 `sort=oldest` 二次反转问题。
+- 补齐中文口语餐次识别（早饭/午饭/中饭/晚饭/夜宵等），修复 `update_meal` 校验后未落盘显式 `meal_type` 参数的缺陷。
+- 切断 `create_workout` / `update_workout` 对 `ExerciseDefinition` 侧别与完成方式的静默覆盖；训练详情页新增「本次做法」单次纠错与防容量翻倍确认对话框。
+- 重构聊天历史分页为可终结状态机 `CoachHistoryPaginationState`，分离手动点按加载路径与自动滚动门禁，修复长会话点「加载更早的消息」无响应与无进展返回死锁问题。
+
+### Privacy and compatibility
+
+- 最低支持 iOS 17。不新增健康权限，不重建个人库；新增 `MovementAssessment`、`FoodProfile` 模型及向后兼容可选字段（`CoachMessage.systemEventData`、`EnergyContextEntry.skippedMealTokensData`、`AgentJob.laneRaw`、`ConversationSession.kindRaw`），个人与演示空间严格隔离。
+- `get_training_summary` 与动作评估工作流不读取 Apple 健康数据；动作评估仅在用户主动发送视频后出网，且工具白名单严格只读，不改写主业务记录。
+
+### Known limitations
+
+- 全部单元测试、Server 测试以及进展 3×2 资源网格、两栏训练分享海报、饮食没吃时间线撤回与进展日视图星期已在 iPhone 17 Pro 模拟器（浅色、深色与无障碍大字号）验证通过；真实模型历史回查、完整视频动作评估与长会话真机滚动手感仍留待真机验收。
+- 此版发布 GitHub 源码。TestFlight 和 App Store 分发受反馈凭据迁移门禁约束。
+
 ## [0.0.39] - 2026-11-29
 
 ### Removed

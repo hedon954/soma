@@ -1,7 +1,7 @@
 # BUG 0072 · 营养表列标题被遮挡后数值串列
 
 - 状态：已复现并修复，模型端到端验收待进行
-- 上游依据：[PRD 082](../prd/082-coach-progress-reliability.md)
+- 上游依据：[PRD 082](../archive/0.0.37/prd/082-coach-progress-reliability.md)
 
 ## 症状
 

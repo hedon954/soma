@@ -2,7 +2,7 @@
 
 - 后续修订：[ADR 0157](adr/0157-context-window-and-prefix-dedup.md)（100 轮 / 200k 上下文窗口、追加式 Prefix Cache 去重与超限自动减半恢复）
 - 后续修订：[ADR 0156](adr/0156-session-media-stays-in-history.md)（压缩窗口内的历史图片和视频留在原消息上，配合 `read_session_media` 按需重读）
-- 后续修订：[ADR 0152](adr/0152-coach-progress-reliability.md)（完整视频门槛与本机部分保存检查点恢复）
+- 后续修订：[ADR 0152](archive/0.0.37/adr/0152-coach-progress-reliability.md)（完整视频门槛与本机部分保存检查点恢复）
 - 后续修订：[ADR 0000](adr/0000-origin-through-0.0.11.md)（完整视频输入、受控提问与确定性按钮承接）
 - 关联协议：[Agent Job 与远程执行协议](engineering/agent-job-protocol.md) · [Agent Tool 目录](engineering/agent-tool-catalog.md) · [LLM 提示词来源](engineering/prompt-source-catalog.md) · [训练领域模型与运行时协议](engineering/training-domain-model.md)
 
@@ -293,7 +293,7 @@ flowchart TD
 - **身体（5）**：`list_body_entries`、`get_body_entry`、`create_body_entry`、`update_body`、`delete_body_entry`
 - **计划与日程（8）**：`list_programs`、`get_program`、`create_program`、`update_program`、`archive_program`、`delete_program`、`start_program`、`propose_training_schedule`（仅返回草稿，不直接写 `TrainingSchedule`）
 - **健身房（2）**：`update_gym`、`switch_gym`
-- **能量与日账（2）**：`record_energy_context`、`get_daily_energy`（明确请求时读取当日进展日账，见 [ADR 0153](adr/0153-agent-daily-energy-read.md)）
+- **能量与日账（2）**：`record_energy_context`、`get_daily_energy`（明确请求时读取当日进展日账，见 [ADR 0153](archive/0.0.37/adr/0153-agent-daily-energy-read.md)）
 - **代理与交互（5）**：`load_skill`、`read_session_media`（本机直连按需重读已压缩或未附带像素的同会话历史图片）、`ask_user_questions`、`record_performance_analysis`、`submit_feedback`
 
 完整参数、版本号与出入契约见 [Agent Tool 目录](engineering/agent-tool-catalog.md) 与 [训练领域模型与运行时协议](engineering/training-domain-model.md)。

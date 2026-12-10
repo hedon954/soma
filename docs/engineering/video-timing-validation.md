@@ -1,6 +1,6 @@
 # 训练视频时序验收
 
-[PRD 082](../prd/082-coach-progress-reliability.md) 要求按完整视频识别动作阶段，并在遮挡时说明无法观察的时间范围。以下样片为程序绘制的虚构人物，不采集相机素材。视频和标注生成到本机临时目录。
+[PRD 082](../archive/0.0.37/prd/082-coach-progress-reliability.md) 要求按完整视频识别动作阶段，并在遮挡时说明无法观察的时间范围。以下样片为程序绘制的虚构人物，不采集相机素材。视频和标注生成到本机临时目录。
 
 ```bash
 xcrun swift scripts/build-video-timing-fixtures.swift /tmp/soma-video-timing

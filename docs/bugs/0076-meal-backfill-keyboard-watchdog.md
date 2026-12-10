@@ -1,7 +1,7 @@
 # BUG 0076 · 补餐或发送时键盘焦点循环
 
 - 状态：已修复输入区缺陷，真机待复测
-- 上游依据：[PRD 082](../prd/082-coach-progress-reliability.md)
+- 上游依据：[PRD 082](../archive/0.0.37/prd/082-coach-progress-reliability.md)
 
 ## 症状
 

@@ -1,7 +1,7 @@
 # BUG 0073 · 已失效的教练建议仍可提交
 
 - 状态：已复现并修复
-- 上游依据：[PRD 082](../prd/082-coach-progress-reliability.md)
+- 上游依据：[PRD 082](../archive/0.0.37/prd/082-coach-progress-reliability.md)
 
 ## 症状
 

@@ -1,7 +1,7 @@
 # BUG 0069 · 一次记录多项训练后教练和进展掉帧
 
 - 状态：模拟器复现并验证改善，用户在原真机上确认报障操作恢复流畅
-- 上游依据：[PRD 082](../prd/082-coach-progress-reliability.md)
+- 上游依据：[PRD 082](../archive/0.0.37/prd/082-coach-progress-reliability.md)
 - 调研：[实施方案与现场证据](../../.codex/plans/2026-11-18-coach-progress-reliability.md)
 
 ## 症状

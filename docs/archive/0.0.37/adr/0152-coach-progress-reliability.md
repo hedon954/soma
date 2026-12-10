@@ -2,10 +2,10 @@
 
 - 状态：已采纳
 - 日期：2026-11-19
-- 部分替代：[ADR 0000](0000-origin-through-0.0.11.md)（教练双击、视频能力确认与降级、诊断投递与餐次完整性）
-- 后续修订：[ADR 0159](0159-meal-skip-timeline-events.md)（饮食「没吃」与撤回改为时间线持久化事件卡）
+- 部分替代：[ADR 0000](../../../adr/0000-origin-through-0.0.11.md)（教练双击、视频能力确认与降级、诊断投递与餐次完整性）
+- 后续修订：[ADR 0159](../../../adr/0159-meal-skip-timeline-events.md)（饮食「没吃」与撤回改为时间线持久化事件卡）
 - 上游依据：[PRD 082](../prd/082-coach-progress-reliability.md)
-- 下游落地：[BUG 0071](../bugs/0071-unverified-video-input.md)（本机发送门槛与手动换模型）、[ReAct 协议](../react-agent.md)、[验收矩阵](../acceptance.md)
+- 下游落地：[BUG 0071](../../../bugs/0071-unverified-video-input.md)（本机发送门槛与手动换模型）、[ReAct 协议](../../../react-agent.md)、[验收矩阵](../../../acceptance.md)
 
 ## 背景
 

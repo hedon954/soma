@@ -1,7 +1,7 @@
 # BUG 0071 · 完整视频未经能力确认就发送
 
 - 状态：已复现并修复，提供方实测待验收
-- 上游依据：[ADR 0152](../adr/0152-coach-progress-reliability.md)
+- 上游依据：[ADR 0152](../archive/0.0.37/adr/0152-coach-progress-reliability.md)
 
 ## 症状
 

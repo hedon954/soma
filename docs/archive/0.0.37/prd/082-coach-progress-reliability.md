@@ -1,15 +1,15 @@
 # PRD 082 · 教练连续性、进展可信度与记录体验
 
 - 状态：已实现，模拟器验证通过，真机验收见技术方案
-- 修订自：[PRD 000](000-origin-through-0.0.11.md)（能量明细与教练连续性）
-- 后续修订：[PRD 083](083-coach-input-and-training-metadata.md)（补餐输入、进展明细与动作元数据）、[PRD 085](085-coach-history-and-async-assessment.md)（提议：缺餐撤回、饮食纠错与训练依据）
-- 下游落地：[ADR 0152](../adr/0152-coach-progress-reliability.md)、[ADR 0153](../adr/0153-agent-daily-energy-read.md)、[BUG 0069](../bugs/0069-batch-record-rendering.md)、[BUG 0072](../bugs/0072-nutrition-label-obscured-column.md)、[BUG 0073](../bugs/0073-stale-coach-next-actions.md)、[BUG 0074](../bugs/0074-stale-workout-weight-correction.md)、[BUG 0075](../bugs/0075-already-recorded-meals-in-backfill.md)、[BUG 0076](../bugs/0076-meal-backfill-keyboard-watchdog.md)、[BUG 0077](../bugs/0077-meal-backfill-dismissal-lifetime.md)、[ADR 0154](../adr/0154-exercise-muscle-map-ids.md)、[BUG 0078](../bugs/0078-exercise-muscle-map-missing.md)
+- 修订自：[PRD 000](../../../prd/000-origin-through-0.0.11.md)（能量明细与教练连续性）
+- 后续修订：[PRD 083](../../../prd/083-coach-input-and-training-metadata.md)（补餐输入、进展明细与动作元数据）、[PRD 085](../../../prd/085-coach-history-and-async-assessment.md)（缺餐撤回、饮食纠错与训练依据）
+- 下游落地：[ADR 0152](../adr/0152-coach-progress-reliability.md)、[ADR 0153](../adr/0153-agent-daily-energy-read.md)、[BUG 0069](../../../bugs/0069-batch-record-rendering.md)、[BUG 0072](../../../bugs/0072-nutrition-label-obscured-column.md)、[BUG 0073](../../../bugs/0073-stale-coach-next-actions.md)、[BUG 0074](../../../bugs/0074-stale-workout-weight-correction.md)、[BUG 0075](../../../bugs/0075-already-recorded-meals-in-backfill.md)、[BUG 0076](../../../bugs/0076-meal-backfill-keyboard-watchdog.md)、[BUG 0077](../../../bugs/0077-meal-backfill-dismissal-lifetime.md)、[ADR 0154](../../../adr/0154-exercise-muscle-map-ids.md)、[BUG 0078](../../../bugs/0078-exercise-muscle-map-missing.md)
 - 日期：2026-11-18
 - 版本：0.0.37（构建 41），基线为 0.0.36（构建 40）
-- 现行约束：[PRD 000](000-origin-through-0.0.11.md)、[ADR 0000](../adr/0000-origin-through-0.0.11.md)
-- 调研与落地：[技术方案](../../.codex/plans/2026-11-18-coach-progress-reliability.md)
+- 现行约束：[PRD 000](../../../prd/000-origin-through-0.0.11.md)、[ADR 0000](../../../adr/0000-origin-through-0.0.11.md)
+- 调研与落地：[技术方案](../../../../.codex/plans/2026-11-18-coach-progress-reliability.md)
 
-界面图来自 Soma 0.0.38 的 iPhone 17 Pro 模拟器实拍，使用虚构演示和测试数据。更多视口见 [当前截图](../assets/ui/0.0.38/README.md)。
+界面图来自 Soma 0.0.38 的 iPhone 17 Pro 模拟器实拍，使用虚构演示和测试数据。更多视口见 [当前截图](../../../assets/ui/0.0.38/README.md)。
 
 ## 背景与交付顺序
 
@@ -32,9 +32,9 @@
 
 日常活动使用统一的记录行。同步测试注入虚构的读数变动和失败，重试状态保留最后可用的数据。
 
-<img src="../assets/ui/0.0.38/activity-light.webp" width="270" alt="日常活动记录行 · 浅色"> <img src="../assets/ui/0.0.38/activity-dark.webp" width="270" alt="日常活动记录行 · 深色">
+<img src="../../../assets/ui/0.0.38/activity-light.webp" width="270" alt="日常活动记录行 · 浅色"> <img src="../../../assets/ui/0.0.38/activity-dark.webp" width="270" alt="日常活动记录行 · 深色">
 
-<img src="../assets/ui/0.0.38/activity-retry-light.webp" width="270" alt="同步读取失败后的重试入口"> <img src="../assets/ui/0.0.38/backup.webp" width="270" alt="数据与备份"> <img src="../assets/ui/0.0.38/crash-diagnostics.webp" width="270" alt="崩溃诊断">
+<img src="../../../assets/ui/0.0.38/activity-retry-light.webp" width="270" alt="同步读取失败后的重试入口"> <img src="../../../assets/ui/0.0.38/backup.webp" width="270" alt="数据与备份"> <img src="../../../assets/ui/0.0.38/crash-diagnostics.webp" width="270" alt="崩溃诊断">
 
 ## iPhone 17 Pro Max 重量校正
 
@@ -45,7 +45,7 @@
 
 ### 真机校正记录
 
-这次校正涉及特定设备的个人历史，临时入口在处理后关闭。适用范围、预览和撤销的验收保存在[技术方案](../../.codex/plans/2026-11-18-coach-progress-reliability.md#真机与实际模型验收清单)。
+这次校正涉及特定设备的个人历史，临时入口在处理后关闭。适用范围、预览和撤销的验收保存在[技术方案](../../../../.codex/plans/2026-11-18-coach-progress-reliability.md#真机与实际模型验收清单)。
 
 ## 教练页与补餐
 
@@ -53,15 +53,15 @@
 
 历史会话标题的日期右侧显示「回到今天」。教练 Tab 已选中时双击也走同一个入口，跳到本地自然日对应的会话并定位尾部；已在今天则回尾。单击已选中的教练 Tab 保持原位。切换等待中的 Job 和草稿仍按原会话归属。当天没有会话时先显示今天的空态，第一次发送再按现有路径创建。日期选择器继续用于修改当前会话的默认记录日期。
 
-![历史会话标题旁的回到今天](../assets/ui/0.0.38/coach-return-light.webp)
+![历史会话标题旁的回到今天](../../../assets/ui/0.0.38/coach-return-light.webp)
 
 ### 输入框快捷建议
 
 「记录饮食」「训练记录」「近期分析」在输入框上方横向排布，与对话区通过留白衔接。默认使用透明底、细描边，常规字重的标签比输入区文字略小，语义色只用于图标。选中后用黑白反色底明确表示当前选择。每个按钮保留至少 44 × 44 点触达范围。窄屏和大字下保持单行横向滚动。
 
-![快捷建议默认态](../assets/ui/0.0.38/coach-shortcuts-light.webp)
+![快捷建议默认态](../../../assets/ui/0.0.38/coach-shortcuts-light.webp)
 
-![快捷建议选中态](../assets/ui/0.0.38/coach-shortcuts-selected-light.webp)
+![快捷建议选中态](../../../assets/ui/0.0.38/coach-shortcuts-selected-light.webp)
 
 ### 三餐状态
 
@@ -78,9 +78,9 @@
 
 #### 模拟器 · 待补餐次与预填草稿
 
-从教练会话里的补餐提醒打开历史列表，选定一餐后回到今日会话，输入框保留日期和餐次。标记没吃后可在列表里[撤销](../assets/ui/0.0.38/meal-undo.webp)。
+从教练会话里的补餐提醒打开历史列表，选定一餐后回到今日会话，输入框保留日期和餐次。标记没吃后可在列表里[撤销](../../../assets/ui/0.0.38/meal-undo.webp)。
 
-<img src="../assets/ui/0.0.38/meal-reminder-light.webp" width="270" alt="教练顶部补餐提醒"> <img src="../assets/ui/0.0.38/meal-history-light.webp" width="270" alt="历史补餐列表"> <img src="../assets/ui/0.0.38/meal-draft-light.webp" width="270" alt="预填日期与餐次的草稿">
+<img src="../../../assets/ui/0.0.38/meal-reminder-light.webp" width="270" alt="教练顶部补餐提醒"> <img src="../../../assets/ui/0.0.38/meal-history-light.webp" width="270" alt="历史补餐列表"> <img src="../../../assets/ui/0.0.38/meal-draft-light.webp" width="270" alt="预填日期与餐次的草稿">
 
 ## 日、周、月热量缺口
 
@@ -92,7 +92,7 @@
 
 ### 模拟器 · 日账与周月统计
 
-<img src="../assets/ui/0.0.38/progress-day-light.webp" width="270" alt="进展日页的饮食与能量"> <img src="../assets/ui/0.0.38/deficit-week-light.webp" width="270" alt="进展周页累计缺口与覆盖"> <img src="../assets/ui/0.0.38/deficit-month-light.webp" width="270" alt="进展月页累计缺口与覆盖">
+<img src="../../../assets/ui/0.0.38/progress-day-light.webp" width="270" alt="进展日页的饮食与能量"> <img src="../../../assets/ui/0.0.38/deficit-week-light.webp" width="270" alt="进展周页累计缺口与覆盖"> <img src="../../../assets/ui/0.0.38/deficit-month-light.webp" width="270" alt="进展月页累计缺口与覆盖">
 
 ## 单餐分享
 
@@ -106,7 +106,7 @@
 
 App 预览和开关跟随主题，导出图片固定为浅底深字。
 
-<img src="../assets/ui/0.0.38/meal-share-light.webp" width="270" alt="单餐分享 · 默认隐藏照片"> <img src="../assets/ui/0.0.38/meal-share-photo-light.webp" width="270" alt="单餐分享 · 显示餐图">
+<img src="../../../assets/ui/0.0.38/meal-share-light.webp" width="270" alt="单餐分享 · 默认隐藏照片"> <img src="../../../assets/ui/0.0.38/meal-share-photo-light.webp" width="270" alt="单餐分享 · 显示餐图">
 
 ## 训练分享海报的肌群高亮
 
@@ -115,7 +115,7 @@ App 预览和开关跟随主题，导出图片固定为浅底深字。
 
 ### 模拟器 · 两种主题下的同一张海报
 
-<img src="../assets/ui/0.0.38/workout-share-light.webp" width="270" alt="浅色界面中的训练分享预览"> <img src="../assets/ui/0.0.38/workout-share-dark.webp" width="270" alt="深色界面中的训练分享预览">
+<img src="../../../assets/ui/0.0.38/workout-share-light.webp" width="270" alt="浅色界面中的训练分享预览"> <img src="../../../assets/ui/0.0.38/workout-share-dark.webp" width="270" alt="深色界面中的训练分享预览">
 
 ## 教练回复与纠错
 
@@ -129,7 +129,7 @@ App 预览和开关跟随主题，导出图片固定为浅底深字。
 
 测试夹具提供已完成的训练回复，点按建议后经正常提交入口执行本地查询。
 
-<img src="../assets/ui/0.0.38/coach-actions-light.webp" width="270" alt="教练回复下方的建议操作">
+<img src="../../../assets/ui/0.0.38/coach-actions-light.webp" width="270" alt="教练回复下方的建议操作">
 
 ## 图片、视频与跨轮承接
 
@@ -140,9 +140,9 @@ App 预览和开关跟随主题，导出图片固定为浅底深字。
 
 ### 模拟器 · 多图附件
 
-截图展示三张附件在发送前的预览，以及消息进入待处理队列后的状态。实际模型对营养表、器械和视频的识别及跨轮引用，按[验收清单](../../.codex/plans/2026-11-18-coach-progress-reliability.md#真机与实际模型验收清单)验证。
+截图展示三张附件在发送前的预览，以及消息进入待处理队列后的状态。实际模型对营养表、器械和视频的识别及跨轮引用，按[验收清单](../../../../.codex/plans/2026-11-18-coach-progress-reliability.md#真机与实际模型验收清单)验证。
 
-<img src="../assets/ui/0.0.38/coach-media-composer.webp" width="270" alt="发送前三张图片的预览"> <img src="../assets/ui/0.0.38/coach-photos-light.webp" width="270" alt="带三张附件的待处理消息">
+<img src="../../../assets/ui/0.0.38/coach-media-composer.webp" width="270" alt="发送前三张图片的预览"> <img src="../../../assets/ui/0.0.38/coach-photos-light.webp" width="270" alt="带三张附件的待处理消息">
 
 ## 能量与动作历史
 
@@ -154,11 +154,11 @@ App 预览和开关跟随主题，导出图片固定为浅底深字。
 
 ### 模拟器 · 教练日账与单动作趋势
 
-<img src="../assets/ui/0.0.38/coach-energy-light.webp" width="270" alt="教练的当日能量答复"> <img src="../assets/ui/0.0.38/exercise-trend-light.webp" width="270" alt="动作详情趋势及被点选的一天">
+<img src="../../../assets/ui/0.0.38/coach-energy-light.webp" width="270" alt="教练的当日能量答复"> <img src="../../../assets/ui/0.0.38/exercise-trend-light.webp" width="270" alt="动作详情趋势及被点选的一天">
 
 ## 验收与范围决策
 
 - 真机能重复打开受影响日期及相邻日期，切换教练和进展时无持续卡住和整页闪动。批量训练、批量饮食、同步变化或无变化、切后台备份、重试和取消都有带阶段证据的对照。
 - 模拟器覆盖空日、两餐漏记、九餐待补、全部没吃、跨午夜和跨时区、周月只计有效日、双击导航、双击建议只发送一次、连续编辑合并、媒体压缩和跨轮找回。浅深色、长中文、大字号、键盘、安全区和 VoiceOver 均进入验收。
 - 评审确认三餐提醒时点和回顾窗口，核对真机重量预览覆盖基础、上斜和交替动作，以及 Agent 能量摘要和视频提供方的出设备边界。技术方案的试验和发布门禁通过后再排入发布。
-- [原始需求与后续确认对照](../../.codex/plans/2026-11-18-coach-progress-reliability.md#对照原始需求与后续确认)与[真机和实际模型验收清单](../../.codex/plans/2026-11-18-coach-progress-reliability.md#真机与实际模型验收清单)随本版本交付。
+- [原始需求与后续确认对照](../../../../.codex/plans/2026-11-18-coach-progress-reliability.md#对照原始需求与后续确认)与[真机和实际模型验收清单](../../../../.codex/plans/2026-11-18-coach-progress-reliability.md#真机与实际模型验收清单)随本版本交付。

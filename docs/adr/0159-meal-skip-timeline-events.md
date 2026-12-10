@@ -3,7 +3,7 @@
 - 状态：已采纳
 - 日期：2026-12-10
 - 维护者：Soma maintainers
-- 修订自：[ADR 0152](0152-coach-progress-reliability.md)（餐次完整性与补餐提醒撤回形态）
+- 修订自：[ADR 0000](0000-origin-through-0.0.11.md)（餐次完整性与补餐提醒撤回形态）
 - 上游依据：[PRD 085](../prd/085-coach-history-and-async-assessment.md)
 - 下游落地：[数据库结构与 ER 图](../engineering/database-schema.md)
 

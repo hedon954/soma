@@ -2,8 +2,8 @@
 
 - 状态：已采纳
 - 日期：2026-11-19
-- 上游依据：[PRD 082](../prd/082-coach-progress-reliability.md)、[工程契约](../../CLAUDE.md)
-- 下游落地：[Agent Tool 目录](../engineering/agent-tool-catalog.md)
+- 上游依据：[PRD 082](../prd/082-coach-progress-reliability.md)、[工程契约](../../../../CLAUDE.md)
+- 下游落地：[Agent Tool 目录](../../../engineering/agent-tool-catalog.md)
 
 ## 背景
 

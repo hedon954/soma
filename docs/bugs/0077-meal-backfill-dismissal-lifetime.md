@@ -1,6 +1,6 @@
 # BUG 0077 · 关闭补餐提醒的生效范围
 
-- 上游依据：[PRD 082](../prd/082-coach-progress-reliability.md)
+- 上游依据：[PRD 082](../archive/0.0.37/prd/082-coach-progress-reliability.md)
 
 ## 症状
 
