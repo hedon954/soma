@@ -3,8 +3,8 @@ import SwiftUI
 import UIKit
 
 /// 教练对话流内的「推荐存为常吃标品」一键确认卡：
-/// 当记录的餐食中包含带营养成分表/固定规格的标品且本地尚未建档时展示，
-/// 用户只需轻点一次即可直接把该标品（不含同餐非标品）及首拍配图存入「常吃标品」。
+/// 与 `MealInlineEditorCards` 保持一致的柔和语义按钮与紧凑卡片视觉语言，
+/// 并订阅 `ModelContext.didSave` 保持已存入状态实时同步。
 struct CoachFoodProfileDraftCard: View {
     @Environment(\.modelContext) private var modelContext
     let payload: FoodProfileDraftPayload
@@ -18,15 +18,20 @@ struct CoachFoodProfileDraftCard: View {
                 Image(systemName: savedProfile == nil ? "tag.fill" : "checkmark.circle.fill")
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(savedProfile == nil ? AppTheme.mealEmphasis : AppTheme.success)
-                Text(savedProfile == nil ? "发现新标品 · 可一键存入常吃标品" : "已存入常吃标品")
+                Text(savedProfile == nil ? "推荐存为常吃标品" : "已存入常吃标品")
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(savedProfile == nil ? AppTheme.mealEmphasis : AppTheme.success)
                 Spacer()
+                if let servingHint = payload.servingHint {
+                    Text(servingHint)
+                        .font(.caption2.monospacedDigit())
+                        .foregroundStyle(.secondary)
+                }
             }
 
-            HStack(alignment: .top, spacing: 12) {
-                FoodProfileCoverThumbnail(path: savedProfile?.coverImagePath ?? payload.coverImagePath, size: 52)
-                VStack(alignment: .leading, spacing: 4) {
+            HStack(alignment: .center, spacing: 12) {
+                FoodProfileCoverThumbnail(path: savedProfile?.coverImagePath ?? payload.coverImagePath, size: 50)
+                VStack(alignment: .leading, spacing: 3) {
                     Text(payload.displayTitle)
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(AppTheme.accent)
@@ -35,11 +40,6 @@ struct CoachFoodProfileDraftCard: View {
                         .font(.caption.monospacedDigit())
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
-                    if let servingHint = payload.servingHint {
-                        Text(servingHint)
-                            .font(.caption2.monospacedDigit())
-                            .foregroundStyle(.secondary)
-                    }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -49,26 +49,45 @@ struct CoachFoodProfileDraftCard: View {
                     FoodProfileDetailView(profile: savedProfile)
                 } label: {
                     HStack(spacing: 6) {
-                        Text("查看标品档案")
-                            .font(.subheadline.weight(.medium))
+                        Image(systemName: "checkmark.circle.fill")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(AppTheme.success)
+                        Text("已存入常吃标品 · 查看档案")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(AppTheme.accent)
                         Spacer()
                         Image(systemName: "chevron.right")
-                            .font(.caption.weight(.semibold))
+                            .font(.caption2.weight(.semibold))
+                            .foregroundStyle(.secondary)
                     }
-                    .foregroundStyle(AppTheme.accent)
                     .padding(.horizontal, 12)
-                    .frame(minHeight: AppTheme.minimumTapTarget)
-                    .background(AppTheme.insetBackground, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    .frame(maxWidth: .infinity, minHeight: 38)
+                    .background(
+                        AppTheme.insetBackground,
+                        in: RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    )
                 }
                 .buttonStyle(.plain)
+                .contentShape(Rectangle())
             } else {
                 Button {
                     confirmSave()
                 } label: {
-                    Label("确认存为标品", systemImage: "checkmark")
-                        .frame(maxWidth: .infinity)
+                    HStack(spacing: 6) {
+                        Image(systemName: "plus.circle.fill")
+                            .font(.caption.weight(.semibold))
+                        Text("存入常吃标品")
+                            .font(.caption.weight(.semibold))
+                    }
+                    .frame(maxWidth: .infinity, minHeight: 38)
+                    .background(
+                        AppTheme.mealSoftTint,
+                        in: RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    )
+                    .foregroundStyle(AppTheme.mealAccent)
+                    .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                 }
-                .appPrimaryButtonStyle()
+                .buttonStyle(.plain)
                 .accessibilityLabel("确认将\(payload.displayTitle)存为常吃标品")
                 .accessibilityIdentifier("coach-food-profile-draft-confirm")
             }
