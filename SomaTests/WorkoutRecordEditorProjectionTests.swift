@@ -74,6 +74,7 @@ final class WorkoutRecordEditorProjectionTests: XCTestCase {
 
         XCTAssertEqual(draft.groups.count, 1)
         XCTAssertEqual(draft.groups[0].sideMode, .alternating)
+        XCTAssertEqual(draft.headerSideLabel, "左右交替")
         XCTAssertEqual(draft.groups[0].restPresentation.betweenSidesSeconds, 15)
         XCTAssertEqual(draft.groups[0].restPresentation.afterGroupSeconds, 75)
         XCTAssertFalse(draft.groups[0].restPresentation.isAmbiguous)

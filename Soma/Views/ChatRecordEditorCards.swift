@@ -287,6 +287,9 @@ private struct InlineWorkoutCard: View {
     @State private var caloriesText: String
     @State private var showsDelete = false
     @State private var saveState: InlineRecordSaveState = .idle
+    @State private var pendingSideModeChange: WorkoutRecordSideMode?
+    @State private var showsSplitConfirmation = false
+    @State private var showsMergeConfirmation = false
 
     init(
         workout: WorkoutEntry,
@@ -326,7 +329,9 @@ private struct InlineWorkoutCard: View {
             accessory: {
                 WorkoutRecordHeaderChips(
                     targetKind: workoutDraft.headerTargetKindLabel,
-                    side: workoutDraft.headerSideLabel
+                    side: workoutDraft.headerSideLabel,
+                    selectedSideMode: workoutDraft.uniformSideMode,
+                    onSelectSideMode: isEditable ? handleSideModeSelection : nil
                 )
             }
         ) {
@@ -388,6 +393,52 @@ private struct InlineWorkoutCard: View {
         .confirmationDialog("删除这条训练记录？", isPresented: $showsDelete) {
             Button("删除记录", role: .destructive, action: deleteRecord)
         }
+        .confirmationDialog(
+            "改为左右交替",
+            isPresented: $showsSplitConfirmation,
+            titleVisibility: .visible
+        ) {
+            Button("原数值是每侧各做（左右保持相同）") {
+                workoutDraft.convertSideMode(to: .alternating, splitStrategy: .perSideSameReps)
+                pendingSideModeChange = nil
+            }
+            if workoutDraft.canSplitTotalEvenlyToAlternating {
+                Button("原数值是两侧总和（均分到左右）") {
+                    workoutDraft.convertSideMode(to: .alternating, splitStrategy: .splitTotalEvenly)
+                    pendingSideModeChange = nil
+                }
+            }
+            Button("清空每侧次数/时长，稍后手填") {
+                workoutDraft.convertSideMode(to: .alternating, splitStrategy: .clearRepsForManualInput)
+                pendingSideModeChange = nil
+            }
+            Button("取消", role: .cancel) {
+                pendingSideModeChange = nil
+            }
+        } message: {
+            Text("仅修改本次记录，不影响动作库默认。请确认原有次数或时长的含义以防容量翻倍。")
+        }
+        .confirmationDialog(
+            "改为单条记录",
+            isPresented: $showsMergeConfirmation,
+            titleVisibility: .visible
+        ) {
+            if let target = pendingSideModeChange {
+                Button("保留单侧数值") {
+                    workoutDraft.convertSideMode(to: target, mergeStrategy: .keepSingleSideValue)
+                    pendingSideModeChange = nil
+                }
+                Button("清空次数/时长，稍后手填") {
+                    workoutDraft.convertSideMode(to: target, mergeStrategy: .clearValuesForManualInput)
+                    pendingSideModeChange = nil
+                }
+            }
+            Button("取消", role: .cancel) {
+                pendingSideModeChange = nil
+            }
+        } message: {
+            Text("将左右两条记录合并为单条，仅影响本次记录。")
+        }
         .inlineRecordAutosave(
             value: WorkoutAutosaveValue(
                 exercise: exercise,
@@ -398,6 +449,19 @@ private struct InlineWorkoutCard: View {
             state: $saveState,
             save: save
         )
+    }
+
+    private func handleSideModeSelection(_ target: WorkoutRecordSideMode) {
+        guard target != workoutDraft.uniformSideMode else { return }
+        if target == .alternating, workoutDraft.requiresSplitConfirmationForAlternating {
+            pendingSideModeChange = target
+            showsSplitConfirmation = true
+        } else if target != .alternating, workoutDraft.requiresMergeConfirmationFromAlternating {
+            pendingSideModeChange = target
+            showsMergeConfirmation = true
+        } else {
+            workoutDraft.convertSideMode(to: target)
+        }
     }
 
     private func save() -> Bool {

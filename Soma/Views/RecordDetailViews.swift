@@ -336,7 +336,7 @@ private struct WorkoutRecordEditor: View {
                 Text("次数、时长和重量留空代表没有数据。上方「本次做法」仅改本次记录；动作库默认可在关联动作详情中修改。")
             }
             .confirmationDialog(
-                "改为左右各做",
+                "改为左右交替",
                 isPresented: $showsSplitConfirmation,
                 titleVisibility: .visible
             ) {

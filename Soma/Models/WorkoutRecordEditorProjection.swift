@@ -24,7 +24,7 @@ enum WorkoutRecordSideMode: String, CaseIterable, Identifiable, Sendable {
     var displayName: String {
         switch self {
         case .simultaneous: "双侧同时"
-        case .alternating: "左右各做"
+        case .alternating: "左右交替"
         case .leftOnly: "仅左"
         case .rightOnly: "仅右"
         }
@@ -40,7 +40,7 @@ private extension ExerciseLaterality {
     var workoutRecordLabel: String {
         switch self {
         case .none: "双侧同时"
-        case .both: "左右各做"
+        case .both: "左右交替"
         case .left: "仅左"
         case .right: "仅右"
         }

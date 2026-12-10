@@ -3,6 +3,8 @@ import SwiftUI
 struct WorkoutRecordHeaderChips: View {
     let targetKind: String?
     let side: String?
+    var selectedSideMode: WorkoutRecordSideMode?
+    var onSelectSideMode: ((WorkoutRecordSideMode) -> Void)?
 
     var body: some View {
         HStack(spacing: 4) {
@@ -10,7 +12,39 @@ struct WorkoutRecordHeaderChips: View {
                 chip(targetKind)
             }
             if let side {
-                chip(side)
+                if let onSelectSideMode {
+                    Menu {
+                        ForEach(WorkoutRecordSideMode.allCases) { mode in
+                            Button {
+                                onSelectSideMode(mode)
+                            } label: {
+                                if mode == selectedSideMode {
+                                    Label(mode.displayName, systemImage: "checkmark")
+                                } else {
+                                    Text(mode.displayName)
+                                }
+                            }
+                        }
+                    } label: {
+                        HStack(spacing: 3) {
+                            Text(side)
+                            Image(systemName: "chevron.up.chevron.down")
+                                .font(.system(size: 8, weight: .semibold))
+                        }
+                        .font(.caption.weight(.medium))
+                        .foregroundStyle(AppTheme.accent)
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 3)
+                        .background(
+                            AppTheme.insetBackground,
+                            in: RoundedRectangle(cornerRadius: 7, style: .continuous)
+                        )
+                    }
+                    .accessibilityLabel("修改本次做法，当前：\(side)")
+                    .accessibilityIdentifier("inline-workout-side-mode-picker")
+                } else {
+                    chip(side)
+                }
             }
         }
         .fixedSize(horizontal: true, vertical: false)
