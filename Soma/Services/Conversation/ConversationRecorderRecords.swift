@@ -272,27 +272,8 @@ extension ConversationRecorder {
             return .failure("饮食记录未保存，请重试。", code: "save_failed")
         }
         let caloriesText = created.calories.map { "约 \($0)kcal" } ?? "营养尚未估算"
-        let hasSessionImage = !resolvedMedia.filter { $0.kind == .image }.isEmpty
-            || !FoodProfileDraftTool.resolveSourceImagePaths(
-                source: TypedAgentToolSource(
-                    text: sourceText,
-                    date: date,
-                    explicitOccurredAt: nil,
-                    sessionID: sourceSessionID,
-                    turnID: sourceTurnID,
-                    mediaKind: mediaKind,
-                    mediaPath: mediaPath,
-                    mediaAttachments: resolvedMedia
-                ),
-                sourceTurnID: nil,
-                sourceImageIndex: nil,
-                in: context
-            ).isEmpty
-        let foodProfileHint = hasSessionImage
-            ? " 如本餐包含带营养表或固定规格的包装单品，请先 search_food_profiles，未建档的请逐个调用 propose_food_profile 生成推荐卡（勿混入非标品，多图请指明 source_image_index）。"
-            : ""
         return .success(
-            "已记录\(mealType.rawValue)：\(title)，\(caloriesText)。\(AgentFacingRecordID.trailing(created.businessID))\(foodProfileHint)",
+            "已记录\(mealType.rawValue)：\(title)，\(caloriesText)。\(AgentFacingRecordID.trailing(created.businessID))",
             data: mealResultData(created),
             recordRefs: [mealReference(created)],
             recordType: .meal
