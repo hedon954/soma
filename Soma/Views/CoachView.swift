@@ -253,8 +253,7 @@ struct CoachSessionView: View {
             }
             .onReceive(
                 NotificationCenter.default.publisher(
-                    for: ModelContext.didSave,
-                    object: modelContext
+                    for: ModelContext.didSave
                 )
             ) { notification in
                 if ModelContextSaveImpact.affectsCoachSuggestions(
@@ -275,6 +274,12 @@ struct CoachSessionView: View {
             .onAppear {
                 visibility.isVisible = true
                 timelineRevision &+= 1
+                if loadedSuggestionRevision != suggestionDataRevision {
+                    Task { @MainActor in
+                        await Task.yield()
+                        requestSuggestionSnapshotIfNeeded()
+                    }
+                }
             }
             .task {
                 // 先让 TabView 提交选中外观；次要快照请求不参与点击当帧。

@@ -371,9 +371,11 @@ end
 coach_snapshot_source = File.read(File.join(ROOT, service_file("CoachSuggestionSnapshot.swift")))
 if coach_snapshot_source.include?("performanceDescriptor.fetchLimit = 400") ||
    coach_snapshot_source.include?("setDescriptor.fetchLimit = 1500") ||
+   coach_snapshot_source.include?("fetchOffset") ||
+   !coach_snapshot_source.include?("workoutEntryIDs") ||
    !coach_snapshot_source.include?(".flatMap(\\.performances)") ||
    !coach_snapshot_source.include?(".flatMap(\\.workoutSets)")
-  fail_check("Coach suggestions restored global child-table scans instead of recent sessions")
+  fail_check("Coach suggestions restored global table scans instead of bidirectional index and recent sessions")
 end
 
 insights_source = File.read(File.join(ROOT, "Soma/Views/InsightsView.swift"))

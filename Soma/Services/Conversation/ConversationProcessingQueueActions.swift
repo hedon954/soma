@@ -444,18 +444,38 @@ extension ConversationProcessingService {
         let exerciseBusinessID = (
             try? context.modelContext.fetch(definitionDescriptor).first?.businessID
         ) ?? 0
+        let inferredLaterality: ExerciseLaterality? = {
+            let recordDraft = WorkoutRecordDraft(evidence: draft.setEntries)
+            switch recordDraft.uniformSideMode {
+            case .simultaneous: return nil
+            case .alternating: return .alternating
+            case .eachSide: return .both
+            case .leftOnly: return .left
+            case .rightOnly: return .right
+            case nil: return nil
+            }
+        }()
+        let mappedSetEntries: [AgentWorkoutSetInput]? = draft.setEntries.isEmpty
+            ? nil
+            : draft.setEntries.map {
+                AgentWorkoutSetInput(
+                    logicalSetIndex: $0.logicalSetIndex,
+                    side: $0.side,
+                    targetKind: $0.targetKind,
+                    reps: $0.reps,
+                    durationSeconds: $0.durationSeconds,
+                    externalWeightKG: $0.externalWeightKG,
+                    restSeconds: $0.restSeconds
+                )
+            }
         let call = AgentToolCall(
             name: .createWorkout,
             arguments: AgentToolArguments(
                 workouts: [
                     AgentWorkoutCreateInput(
                         exerciseID: exerciseBusinessID,
-                        setEntries: draft.setEntries.map {
-                            AgentWorkoutSetInput(
-                                reps: $0.reps,
-                                externalWeightKG: $0.externalWeightKG
-                            )
-                        },
+                        laterality: inferredLaterality,
+                        setEntries: mappedSetEntries,
                         restSeconds: draft.restSeconds,
                         durationMinutes: draft.durationMinutes
                     )

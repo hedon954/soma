@@ -5,6 +5,7 @@
 - 后续修订：[ADR 0161](../adr/0161-exercise-workout-bidirectional-index.md)（动作与训练记录双向索引、全量动作库联想与紧凑建议摘要）
 - 后续修订：[ADR 0143](../archive/0.0.27/adr/0143-composable-training.md)（可组合内容与课程无关的 Session 来源身份）
 - 上游依据：[PRD 000](../prd/000-origin-through-0.0.11.md)（准备页展示并调整本次分组）
+- 下游落地：[BUG 0081](../bugs/0081-coach-exercise-suggestion-misses-latest-record.md)（聊天快捷输入先匹配全量未归档动作，再按双向索引直取最近有效训练记录）
 - 下游落地：[BUG 0062](../bugs/0062-guided-replacement-retains-old-targets.md)（替换动作的最近参数确认与运行时重建）
 - 下游落地：[BUG 0066](../bugs/0066-guided-replacement-computed-predicate-crash.md)（替换列表不可变候选与 `archivedAt` 查询）
 - 下游落地：[BUG 0067](../bugs/0067-workout-live-activity-stale-progress.md)（带练 Live Activity 随进度更新）

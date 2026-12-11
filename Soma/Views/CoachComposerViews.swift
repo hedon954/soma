@@ -162,8 +162,8 @@ struct CoachComposer: View {
     private func applySuggestion(_ suggestion: CoachInputSuggestion) {
         switch suggestion {
         case let .exercise(item):
-            state.draft = item.draftText
-            state.selectedExerciseSuggestion = item
+            state.draft = item.applying(to: state.draft)
+            state.selectedExerciseSuggestion = state.trimmedDraft == item.draftText ? item : nil
         case let .foodProfile(item):
             state.draft = item.applying(to: state.draft)
             state.selectedExerciseSuggestion = nil

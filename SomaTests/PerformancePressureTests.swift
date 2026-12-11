@@ -409,6 +409,60 @@ final class PerformancePressureTests: XCTestCase {
     }
 
     @MainActor
+    func testCoachSuggestionUsesBidirectionalIndexForOlderWorkoutAndSkipsIncompleteLatest() async throws {
+        let container = try makeContainer()
+        let context = container.mainContext
+        let exercise = try ExerciseLibraryStore.resolveOrCreateExact(
+            canonicalName: "虚构旧动作",
+            in: context
+        )
+        let archived = ExerciseDefinition(canonicalName: "虚构已归档动作")
+        archived.archivedAt = Date(timeIntervalSince1970: 10)
+        context.insert(archived)
+
+        let olderConcrete = WorkoutEntry(
+            date: Date(timeIntervalSince1970: 1000),
+            exercise: exercise.canonicalName,
+            exerciseID: exercise.id,
+            setEntries: [WorkoutSetEvidence(reps: 5, externalWeightKG: 42)]
+        )
+        let newerSetsOnly = WorkoutEntry(
+            date: Date(timeIntervalSince1970: 50000),
+            exercise: exercise.canonicalName,
+            exerciseID: exercise.id,
+            sets: 3
+        )
+        context.insert(olderConcrete)
+        olderConcrete.exerciseDefinition = exercise
+        ExerciseWorkoutIndex.record(olderConcrete, on: exercise, in: context)
+
+        context.insert(newerSetsOnly)
+        newerSetsOnly.exerciseDefinition = exercise
+        ExerciseWorkoutIndex.record(newerSetsOnly, on: exercise, in: context)
+
+        for index in 0 ..< 201 {
+            context.insert(WorkoutEntry(
+                date: Date(timeIntervalSince1970: 2000 + Double(index)),
+                exercise: "虚构填充 \(index)",
+                exerciseID: UUID(),
+                setEntries: [WorkoutSetEvidence(reps: 1, externalWeightKG: 1)]
+            ))
+        }
+        try context.save()
+
+        XCTAssertEqual(exercise.workoutEntryIDs, [olderConcrete.id, newerSetsOnly.id])
+
+        let loader = CoachSuggestionSnapshotLoader(modelContainer: container)
+        let snapshot = try await loader.load()
+        let capacity = snapshot.recentCapacities.first { $0.exerciseID == exercise.id }
+
+        XCTAssertEqual(snapshot.exercises.map(\.name), ["虚构旧动作"])
+        XCTAssertEqual(capacity?.recordDraft?.setEntries.first?.externalWeightKG, 42)
+        XCTAssertEqual(capacity?.text, "42kg 5×1组")
+        XCTAssertFalse(capacity?.text.contains(" · ") == true)
+    }
+
+    @MainActor
     func testExerciseLibraryLoadsOneRecentWorkoutSnapshotForAllRows() async throws {
         let container = try makeContainer()
         let context = container.mainContext

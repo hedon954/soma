@@ -46,7 +46,10 @@ enum ModelContextSaveImpact {
         _ notification: Notification,
         in modelContext: ModelContext
     ) -> Bool {
-        affects(notification, entities: coachSuggestionEntities)
+        guard belongsToSameContainer(notification, as: modelContext) else {
+            return false
+        }
+        return affects(notification, entities: coachSuggestionEntities)
     }
 
     static func affectsInsights(

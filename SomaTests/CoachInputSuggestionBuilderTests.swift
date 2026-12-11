@@ -9,7 +9,7 @@ final class CoachInputSuggestionBuilderTests: XCTestCase {
     private let latteHalfSugarID = UUID()
     private let squatID = UUID()
 
-    func testFuzzyLikeMatchesCanonicalNameVariantSpecAndAliasesWithoutNutritionText() {
+    func testFuzzyLikeMatchesCanonicalNameVariantSpecAliasesAndCJKSubsequenceWithoutNutritionText() {
         let profiles = sampleFoodProfiles()
 
         // Mid-string LIKE match on canonicalName ("乳糖" inside "低脂无乳糖牛奶")
@@ -20,6 +20,13 @@ final class CoachInputSuggestionBuilderTests: XCTestCase {
         XCTAssertEqual(midMatch.map(\.id), [milkID])
         XCTAssertEqual(midMatch.first?.insertionText, "低脂无乳糖牛奶")
         XCTAssertEqual(midMatch.first?.detailLabel, "220 mL 盒装")
+
+        // CJK ordered subsequence match ("低脂牛奶" -> "低脂无乳糖牛奶")
+        let subsequenceMatch = CoachInputSuggestionBuilder.foodProfileSuggestions(
+            draft: "低脂牛奶",
+            foodProfiles: profiles
+        )
+        XCTAssertEqual(subsequenceMatch.map(\.id), [milkID])
 
         // Alias match ("生椰" -> both latte variants, disambiguated with variantSpec!)
         let aliasMatch = CoachInputSuggestionBuilder.foodProfileSuggestions(
@@ -72,6 +79,82 @@ final class CoachInputSuggestionBuilderTests: XCTestCase {
         XCTAssertTrue(CoachInputSuggestionBuilder.foodProfileSuggestions(draft: "低脂无乳糖牛奶 ", foodProfiles: profiles).isEmpty)
         XCTAssertTrue(CoachInputSuggestionBuilder.foodProfileSuggestions(draft: "低脂无乳糖牛奶 220ml", foodProfiles: profiles).isEmpty)
         XCTAssertTrue(CoachInputSuggestionBuilder.foodProfileSuggestions(draft: "25g", foodProfiles: profiles).isEmpty)
+    }
+
+    func testExerciseSentencePrefixReplacementAndSuppressionWhileEditingNumbers() {
+        let inclineID = UUID()
+        let exercises = [
+            ExerciseInputSuggestionBuilder.ExerciseInput(id: squatID, name: "卧推"),
+            ExerciseInputSuggestionBuilder.ExerciseInput(id: inclineID, name: "上斜哑铃卧推")
+        ]
+        let capacities = [
+            ExerciseInputSuggestionBuilder.RecentCapacityInput(
+                exerciseID: squatID,
+                date: Date(timeIntervalSince1970: 5000),
+                text: "60kg 8×4组"
+            ),
+            ExerciseInputSuggestionBuilder.RecentCapacityInput(
+                exerciseID: inclineID,
+                date: Date(timeIntervalSince1970: 6000),
+                text: "20kg 10×4组"
+            )
+        ]
+
+        // 1. 句首动作上下文前缀剥离 + 中文有序子序列匹配 + 局部替换
+        let sentenceDraft = "今天练了上斜卧推"
+        let sentenceMatches = CoachInputSuggestionBuilder.suggestions(
+            draft: sentenceDraft,
+            exercises: exercises,
+            recentCapacities: capacities,
+            foodProfiles: []
+        )
+        guard case let .exercise(inclineMatch)? = sentenceMatches.first else {
+            return XCTFail("Expected incline dumbbell press suggestion")
+        }
+        XCTAssertEqual(inclineMatch.id, inclineID)
+        XCTAssertEqual(inclineMatch.applying(to: sentenceDraft), "今天练了上斜哑铃卧推：20kg 10×4组")
+
+        // 2. 点选后修改重量/组数时，不再反复弹出遮挡编辑
+        XCTAssertTrue(
+            CoachInputSuggestionBuilder.suggestions(
+                draft: "卧推：60kg 8×4组",
+                exercises: exercises,
+                recentCapacities: capacities,
+                foodProfiles: []
+            ).isEmpty
+        )
+        XCTAssertTrue(
+            CoachInputSuggestionBuilder.suggestions(
+                draft: "卧推：65kg 8×4组",
+                exercises: exercises,
+                recentCapacities: capacities,
+                foodProfiles: []
+            ).isEmpty
+        )
+        XCTAssertTrue(
+            CoachInputSuggestionBuilder.suggestions(
+                draft: "卧推 65kg",
+                exercises: exercises,
+                recentCapacities: capacities,
+                foodProfiles: []
+            ).isEmpty
+        )
+
+        // 3. 逗号后继续输入第二个动作，仅替换句尾片段，不清空第一项
+        let multiDraft = "卧推：65kg 8×4组，上斜"
+        let secondMatches = CoachInputSuggestionBuilder.suggestions(
+            draft: multiDraft,
+            exercises: exercises,
+            recentCapacities: capacities,
+            foodProfiles: []
+        )
+        guard case let .exercise(second)? = secondMatches.first else {
+            return XCTFail("Expected second exercise suggestion after comma")
+        }
+        XCTAssertEqual(
+            second.applying(to: multiDraft),
+            "卧推：65kg 8×4组，上斜哑铃卧推：20kg 10×4组"
+        )
     }
 
     func testUnifiedSuggestionsMixExercisesAndFoodProfilesAndRespectPreferredKind() {

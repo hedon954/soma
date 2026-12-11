@@ -7,7 +7,7 @@
 - 修订自：[ADR 0000](0000-origin-through-0.0.11.md)（聊天快捷输入读取最近训练数据的方式与动作库持久字段）
 - 后续替代：暂无
 - 上游依据：[PRD 000](../prd/000-origin-through-0.0.11.md)
-- 下游落地：[数据库结构与 ER 图](../engineering/database-schema.md)、[训练领域模型与运行时协议](../engineering/training-domain-model.md)
+- 下游落地：[数据库结构与 ER 图](../engineering/database-schema.md)、[训练领域模型与运行时协议](../engineering/training-domain-model.md)、[BUG 0081](../bugs/0081-coach-exercise-suggestion-misses-latest-record.md)
 
 ## 背景
 
@@ -56,3 +56,4 @@
 
 - [数据库结构与 ER 图](../engineering/database-schema.md)
 - [训练领域模型与运行时协议](../engineering/training-domain-model.md)
+- [BUG 0081](../bugs/0081-coach-exercise-suggestion-misses-latest-record.md)

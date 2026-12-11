@@ -204,6 +204,25 @@ enum BundledExerciseCatalog {
         .sorted()
     }
 
+    private static let aliasesByNameKey: [String: [String]] = {
+        var result: [String: [String]] = [:]
+        for entry in entries {
+            let group = [entry.canonicalName] + entry.aliases
+            for name in group {
+                let key = ExerciseLibraryStore.canonicalNameKey(name)
+                guard !key.isEmpty, result[key] == nil else { continue }
+                result[key] = group.filter {
+                    ExerciseLibraryStore.canonicalNameKey($0) != key
+                }
+            }
+        }
+        return result
+    }()
+
+    static func aliases(forName name: String) -> [String] {
+        aliasesByNameKey[ExerciseLibraryStore.canonicalNameKey(name)] ?? []
+    }
+
     static func content(forName name: String) -> BundledExerciseContent? {
         let key = ExerciseLibraryStore.canonicalNameKey(name)
         guard !key.isEmpty else { return nil }
