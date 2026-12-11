@@ -5,17 +5,20 @@ struct InputSuggestionItem: Identifiable, Equatable {
     let title: String
     var detail: String?
     var icon: String?
+    var iconColor: Color?
 
     init(
         id: String,
         title: String,
         detail: String? = nil,
-        icon: String? = nil
+        icon: String? = nil,
+        iconColor: Color? = nil
     ) {
         self.id = id
         self.title = title
         self.detail = detail
         self.icon = icon
+        self.iconColor = iconColor
     }
 }
 
@@ -35,9 +38,13 @@ struct InputSuggestionList: View {
         if !items.isEmpty {
             content
                 .background(
-                    Color(uiColor: .secondarySystemGroupedBackground),
+                    AppTheme.cardBackground,
                     in: RoundedRectangle(cornerRadius: 12, style: .continuous)
                 )
+                .overlay {
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .stroke(AppTheme.separator, lineWidth: 0.5)
+                }
         }
     }
 
@@ -79,14 +86,14 @@ struct InputSuggestionList: View {
         HStack(spacing: 8) {
             if let icon = item.icon {
                 Image(systemName: icon)
-                    .font(.footnote)
-                    .foregroundStyle(AppTheme.tint)
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(item.iconColor ?? AppTheme.tint)
                     .frame(width: 18)
             }
             VStack(alignment: .leading, spacing: 1) {
                 Text(item.title)
                     .font(.subheadline.weight(.medium))
-                    .foregroundStyle(.primary)
+                    .foregroundStyle(AppTheme.accent)
                     .lineLimit(1)
                 if let detail = item.detail, !detail.isEmpty {
                     Text(detail)

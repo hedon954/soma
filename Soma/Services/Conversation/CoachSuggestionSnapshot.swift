@@ -5,11 +5,25 @@ struct CoachSuggestionSnapshot: Equatable, Sendable {
     let exercises: [ExerciseInputSuggestionBuilder.ExerciseInput]
     let recentCapacities: [ExerciseInputSuggestionBuilder.RecentCapacityInput]
     let latestWorkoutExerciseName: String?
+    let foodProfiles: [FoodProfileSuggestionInput]
+
+    init(
+        exercises: [ExerciseInputSuggestionBuilder.ExerciseInput],
+        recentCapacities: [ExerciseInputSuggestionBuilder.RecentCapacityInput],
+        latestWorkoutExerciseName: String?,
+        foodProfiles: [FoodProfileSuggestionInput] = []
+    ) {
+        self.exercises = exercises
+        self.recentCapacities = recentCapacities
+        self.latestWorkoutExerciseName = latestWorkoutExerciseName
+        self.foodProfiles = foodProfiles
+    }
 
     static let empty = CoachSuggestionSnapshot(
         exercises: [],
         recentCapacities: [],
-        latestWorkoutExerciseName: nil
+        latestWorkoutExerciseName: nil,
+        foodProfiles: []
     )
 }
 
@@ -69,10 +83,26 @@ actor CoachSuggestionSnapshotLoader {
             )
         }
 
+        var foodProfileDescriptor = FetchDescriptor<FoodProfile>(
+            sortBy: [SortDescriptor(\.updatedAt, order: .reverse)]
+        )
+        foodProfileDescriptor.fetchLimit = 500
+        let storedFoodProfiles = (try? modelContext.fetch(foodProfileDescriptor)) ?? []
+        let foodProfiles = storedFoodProfiles.map {
+            FoodProfileSuggestionInput(
+                id: $0.id,
+                canonicalName: $0.canonicalName,
+                variantSpec: $0.variantSpec,
+                aliases: $0.aliases,
+                updatedAt: $0.updatedAt
+            )
+        }
+
         return CoachSuggestionSnapshot(
             exercises: exercises,
             recentCapacities: legacy + guided,
-            latestWorkoutExerciseName: workouts.first?.exercise
+            latestWorkoutExerciseName: workouts.first?.exercise,
+            foodProfiles: foodProfiles
         )
     }
 

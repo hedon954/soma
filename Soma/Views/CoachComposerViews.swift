@@ -30,24 +30,32 @@ struct CoachComposer: View {
         state.speechInput?.isListening == true
     }
 
-    /// ADR 0046：一行同时给出动作名与最近一次训练容量，点一次即得到完整草稿。
-    /// 建议按当前草稿在输入区内计算，键入不触达会话页。
-    var exerciseSuggestions: [ExerciseInputSuggestion] {
-        let query = state.trimmedDraft
-        guard !query.isEmpty else { return [] }
-        let suggestions = ExerciseInputSuggestionBuilder.suggestions(
-            query: query,
-            exercises: suggestionSnapshot.exercises,
-            recentCapacities: suggestionSnapshot.recentCapacities
-        )
-        // 草稿已经等于唯一建议时不再重复提示。
-        if suggestions.count == 1, suggestions[0].draftText == query {
-            return []
+    private var preferredSuggestionKind: CoachInputSuggestionKind? {
+        guard let selectedID = state.selectedShortcutID,
+              let shortcut = shortcuts.first(where: { $0.id == selectedID })
+        else { return nil }
+        switch shortcut.skillID {
+        case AgentSkill.nutritionAnalysis.rawValue:
+            return .foodProfile
+        case AgentSkill.workoutLogging.rawValue:
+            return .exercise
+        default:
+            return nil
         }
-        return suggestions
     }
 
-    /// PRD 020：输入区同一时间最多一层内容上下文条，附件预览优先于动作建议。
+    /// 统一在输入区内计算训练动作与常吃标品模糊联想，键入不触达会话页。
+    var inputSuggestions: [CoachInputSuggestion] {
+        CoachInputSuggestionBuilder.suggestions(
+            draft: state.draft,
+            exercises: suggestionSnapshot.exercises,
+            recentCapacities: suggestionSnapshot.recentCapacities,
+            foodProfiles: suggestionSnapshot.foodProfiles,
+            preferredKind: preferredSuggestionKind
+        )
+    }
+
+    /// PRD 020：输入区同一时间最多一层内容上下文条，附件预览优先于联想建议。
     /// PRD 037：场馆切换与快捷按钮同属发送前控制，固定在同一个横向滚动行。
     enum ContextStrip {
         case attachments, suggestions
@@ -57,7 +65,7 @@ struct CoachComposer: View {
         if !state.attachments.isEmpty {
             return .attachments
         }
-        if !exerciseSuggestions.isEmpty {
+        if !inputSuggestions.isEmpty {
             return .suggestions
         }
         return nil
@@ -85,11 +93,11 @@ struct CoachComposer: View {
                 )
             case .suggestions:
                 InputSuggestionList(
-                    items: exerciseSuggestions.map(Self.suggestionItem),
-                    selectionHint: "把动作与最近一次训练数据填入输入框"
+                    items: inputSuggestions.map(Self.suggestionItem),
+                    selectionHint: "填入所选训练动作或常吃标品名称"
                 ) { item in
-                    guard let suggestion = exerciseSuggestions.first(where: {
-                        $0.id.uuidString == item.id
+                    guard let suggestion = inputSuggestions.first(where: {
+                        $0.id == item.id
                     }) else {
                         return
                     }
@@ -151,9 +159,15 @@ struct CoachComposer: View {
         }
     }
 
-    private func applySuggestion(_ suggestion: ExerciseInputSuggestion) {
-        state.draft = suggestion.draftText
-        state.selectedExerciseSuggestion = suggestion
+    private func applySuggestion(_ suggestion: CoachInputSuggestion) {
+        switch suggestion {
+        case let .exercise(item):
+            state.draft = item.draftText
+            state.selectedExerciseSuggestion = item
+        case let .foodProfile(item):
+            state.draft = item.applying(to: state.draft)
+            state.selectedExerciseSuggestion = nil
+        }
         state.requestFocus()
     }
 
@@ -317,16 +331,28 @@ struct CoachComposer: View {
     }
 
     static func suggestionItem(
-        _ suggestion: ExerciseInputSuggestion
+        _ suggestion: CoachInputSuggestion
     ) -> InputSuggestionItem {
-        InputSuggestionItem(
-            id: suggestion.id.uuidString,
-            title: suggestion.draftText,
-            detail: suggestion.recentDate.map {
-                "上次 " + $0.formatted(date: .abbreviated, time: .omitted)
-            },
-            icon: "figure.strengthtraining.traditional"
-        )
+        switch suggestion {
+        case let .exercise(item):
+            InputSuggestionItem(
+                id: suggestion.id,
+                title: item.draftText,
+                detail: item.recentDate.map {
+                    "上次 " + $0.formatted(date: .abbreviated, time: .omitted)
+                },
+                icon: "dumbbell.fill",
+                iconColor: AppTheme.trainingAccent
+            )
+        case let .foodProfile(item):
+            InputSuggestionItem(
+                id: suggestion.id,
+                title: item.canonicalName,
+                detail: item.detailLabel,
+                icon: "tag.fill",
+                iconColor: AppTheme.mealAccent
+            )
+        }
     }
 
     /// ADR 0045：任务在途时仍可继续发送，队列按 FIFO 消费。

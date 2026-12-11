@@ -9,7 +9,8 @@ enum ModelContextSaveImpact {
         ExerciseDefinition.self,
         ExercisePerformance.self,
         WorkoutSession.self,
-        WorkoutSet.self
+        WorkoutSet.self,
+        FoodProfile.self
     ])
     private static let insightsEntities: Set<String> = entityNames([
         WorkoutEntry.self,
