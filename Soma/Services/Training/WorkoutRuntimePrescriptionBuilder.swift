@@ -43,7 +43,7 @@ enum WorkoutRuntimePrescriptionBuilder {
             context.insert(set)
             createdSets.append(set)
             let sides: [WorkoutEffortSide] = switch laterality {
-            case .both:
+            case .alternating, .both:
                 [.left, .right]
             case .left:
                 [.left]

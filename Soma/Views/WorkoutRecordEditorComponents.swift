@@ -146,12 +146,14 @@ struct WorkoutLogicalGroupsEditor: View {
                                 sideMode: group.sideMode
                             )
                             if effortIndex < effortCount - 1 {
-                                if shouldShowRest(
-                                    evidenceRest,
-                                    effortIndex: effortIndex,
-                                    effortCount: effortCount,
-                                    hasTargets: !restGroupIDs.isEmpty
-                                ) {
+                                if group.sideMode.supportsBetweenSidesRest,
+                                   shouldShowRest(
+                                       evidenceRest,
+                                       effortIndex: effortIndex,
+                                       effortCount: effortCount,
+                                       hasTargets: !restGroupIDs.isEmpty
+                                   )
+                                {
                                     restRow(
                                         restLabel,
                                         groupIDs: restGroupIDs,
@@ -573,8 +575,11 @@ struct WorkoutLogicalGroupsEditor: View {
         effortCount: Int,
         sideMode: WorkoutRecordSideMode
     ) -> String {
-        guard sideMode == .alternating else { return "间歇" }
-        return effortIndex < effortCount - 1 ? "换侧间歇" : "组间歇"
+        guard sideMode.isTwoSided else { return "间歇" }
+        if sideMode.supportsBetweenSidesRest, effortIndex < effortCount - 1 {
+            return "换侧间歇"
+        }
+        return "组间歇"
     }
 
     private func sideLabel(

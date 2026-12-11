@@ -283,7 +283,10 @@ extension ConversationRecorder {
 
             let evidenceSides = Set(entry.setEntries.compactMap(\.side))
             let hasBothSides = evidenceSides.contains(.left) && evidenceSides.contains(.right)
-            let evidenceLaterality: ExerciseLaterality? = if hasBothSides {
+            let isAlternating = hasBothSides && entry.setEntries.contains { $0.alternating == true }
+            let evidenceLaterality: ExerciseLaterality? = if isAlternating {
+                .alternating
+            } else if hasBothSides {
                 .both
             } else if evidenceSides == [.left] {
                 .left

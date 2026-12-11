@@ -73,11 +73,35 @@ final class WorkoutRecordEditorProjectionTests: XCTestCase {
         ])
 
         XCTAssertEqual(draft.groups.count, 1)
-        XCTAssertEqual(draft.groups[0].sideMode, .alternating)
-        XCTAssertEqual(draft.headerSideLabel, "左右交替")
+        XCTAssertEqual(draft.groups[0].sideMode, .eachSide)
+        XCTAssertEqual(draft.headerSideLabel, "左右各做")
         XCTAssertEqual(draft.groups[0].restPresentation.betweenSidesSeconds, 15)
         XCTAssertEqual(draft.groups[0].restPresentation.afterGroupSeconds, 75)
         XCTAssertFalse(draft.groups[0].restPresentation.isAmbiguous)
+
+        let alternating = WorkoutRecordDraft(evidence: [
+            WorkoutSetEvidence(
+                logicalSetIndex: 1,
+                side: .left,
+                alternating: true,
+                targetKind: .repetitions,
+                reps: 8,
+                restSeconds: nil
+            ),
+            WorkoutSetEvidence(
+                logicalSetIndex: 1,
+                side: .right,
+                alternating: true,
+                targetKind: .repetitions,
+                reps: 8,
+                restSeconds: 60
+            )
+        ])
+        XCTAssertEqual(alternating.groups.count, 1)
+        XCTAssertEqual(alternating.groups[0].sideMode, .alternating)
+        XCTAssertEqual(alternating.headerSideLabel, "左右交替")
+        XCTAssertNil(alternating.groups[0].restPresentation.betweenSidesSeconds)
+        XCTAssertEqual(alternating.groups[0].restPresentation.afterGroupSeconds, 60)
     }
 
     func testSideModesCoverSimultaneousAndSingleSides() {
@@ -141,11 +165,14 @@ final class WorkoutRecordEditorProjectionTests: XCTestCase {
         XCTAssertEqual(fallback.headerSideLabel, "仅左")
     }
 
-    func testOnlyAlternatingGroupsShowSideLabelsInsideDataRows() {
+    func testOnlyTwoSidedModesShowSideLabelsInsideDataRows() {
         XCTAssertFalse(WorkoutRecordSideMode.simultaneous.showsEffortSideLabel)
         XCTAssertTrue(WorkoutRecordSideMode.alternating.showsEffortSideLabel)
+        XCTAssertTrue(WorkoutRecordSideMode.eachSide.showsEffortSideLabel)
         XCTAssertFalse(WorkoutRecordSideMode.leftOnly.showsEffortSideLabel)
         XCTAssertFalse(WorkoutRecordSideMode.rightOnly.showsEffortSideLabel)
+        XCTAssertTrue(WorkoutRecordSideMode.eachSide.supportsBetweenSidesRest)
+        XCTAssertFalse(WorkoutRecordSideMode.alternating.supportsBetweenSidesRest)
     }
 
     func testOnlyConsecutiveDisplayIdenticalGroupsCollapse() {
@@ -314,7 +341,7 @@ final class WorkoutRecordEditorProjectionTests: XCTestCase {
         draft.appendGroup()
 
         let added = draft.groups[1]
-        XCTAssertEqual(added.sideMode, .alternating)
+        XCTAssertEqual(added.sideMode, .eachSide)
         XCTAssertEqual(added.efforts.map(\.targetKind), [.duration, .duration])
         XCTAssertTrue(added.efforts.allSatisfy { $0.durationSeconds == nil })
         XCTAssertTrue(added.efforts.allSatisfy { $0.externalWeightKG == nil })
@@ -426,17 +453,18 @@ final class WorkoutRecordEditorProjectionTests: XCTestCase {
         XCTAssertTrue(draft.isValid)
     }
 
-    func testConvertToAlternatingNeverSilentlyDuplicatesReps() {
+    func testConvertToTwoSidedNeverSilentlyDuplicatesRepsAndTogglesAlternatingEachSideCleanly() {
         var defaultDraft = WorkoutRecordDraft(evidence: [
             WorkoutSetEvidence(logicalSetIndex: 1, side: WorkoutEffortSide.none, targetKind: .repetitions, reps: 12, externalWeightKG: 20, restSeconds: 60)
         ])
-        XCTAssertTrue(defaultDraft.requiresSplitConfirmationForAlternating)
-        XCTAssertTrue(defaultDraft.canSplitTotalEvenlyToAlternating)
+        XCTAssertTrue(defaultDraft.requiresSplitConfirmationForTwoSided)
+        XCTAssertTrue(defaultDraft.canSplitTotalEvenlyToTwoSided)
 
         // Default nil strategy clears reps so volume can never accidentally double.
         defaultDraft.convertSideMode(to: .alternating)
         XCTAssertEqual(defaultDraft.groups[0].sideMode, .alternating)
         XCTAssertEqual(defaultDraft.groups[0].efforts.map(\.side), [.left, .right])
+        XCTAssertEqual(defaultDraft.groups[0].efforts.map(\.alternating), [true, true])
         XCTAssertEqual(defaultDraft.groups[0].efforts.map(\.reps), [nil, nil])
         XCTAssertEqual(defaultDraft.groups[0].efforts.map(\.externalWeightKG), [20, 20])
         XCTAssertEqual(defaultDraft.groups[0].efforts.map(\.restSeconds), [nil, 60])
@@ -445,23 +473,41 @@ final class WorkoutRecordEditorProjectionTests: XCTestCase {
             WorkoutSetEvidence(logicalSetIndex: 1, side: WorkoutEffortSide.none, targetKind: .repetitions, reps: 12, externalWeightKG: 20)
         ])
         evenSplit.convertSideMode(to: .alternating, splitStrategy: .splitTotalEvenly)
+        XCTAssertEqual(evenSplit.groups[0].sideMode, .alternating)
+        XCTAssertEqual(evenSplit.groups[0].efforts.map(\.reps), [6, 6])
+
+        // Switching alternating -> eachSide keeps reps intact with zero confirmation needed.
+        XCTAssertFalse(evenSplit.requiresSplitConfirmationForTwoSided)
+        evenSplit.convertSideMode(to: .eachSide)
+        XCTAssertEqual(evenSplit.groups[0].sideMode, .eachSide)
+        XCTAssertEqual(evenSplit.groups[0].efforts.map(\.alternating), [nil, nil])
+        XCTAssertEqual(evenSplit.groups[0].efforts.map(\.reps), [6, 6])
+
+        // Switching eachSide (with between-sides rest) -> alternating clears between-sides rest and keeps reps.
+        evenSplit.groups[0].efforts[0].restSeconds = 15
+        evenSplit.groups[0].efforts[1].restSeconds = 60
+        evenSplit.convertSideMode(to: .alternating)
+        XCTAssertEqual(evenSplit.groups[0].sideMode, .alternating)
+        XCTAssertEqual(evenSplit.groups[0].efforts.map(\.restSeconds), [nil, 60])
         XCTAssertEqual(evenSplit.groups[0].efforts.map(\.reps), [6, 6])
 
         var oddSplit = WorkoutRecordDraft(evidence: [
             WorkoutSetEvidence(logicalSetIndex: 1, side: WorkoutEffortSide.none, targetKind: .repetitions, reps: 11, externalWeightKG: 20)
         ])
-        XCTAssertFalse(oddSplit.canSplitTotalEvenlyToAlternating)
-        oddSplit.convertSideMode(to: .alternating, splitStrategy: .splitTotalEvenly)
+        XCTAssertFalse(oddSplit.canSplitTotalEvenlyToTwoSided)
+        oddSplit.convertSideMode(to: .eachSide, splitStrategy: .splitTotalEvenly)
+        XCTAssertEqual(oddSplit.groups[0].sideMode, .eachSide)
         XCTAssertEqual(oddSplit.groups[0].efforts.map(\.reps), [nil, nil])
 
         var perSideConfirmed = WorkoutRecordDraft(evidence: [
             WorkoutSetEvidence(logicalSetIndex: 1, side: WorkoutEffortSide.none, targetKind: .repetitions, reps: 12, externalWeightKG: 20)
         ])
-        perSideConfirmed.convertSideMode(to: .alternating, splitStrategy: .perSideSameReps)
+        perSideConfirmed.convertSideMode(to: .eachSide, splitStrategy: .perSideSameReps)
+        XCTAssertEqual(perSideConfirmed.groups[0].sideMode, .eachSide)
         XCTAssertEqual(perSideConfirmed.groups[0].efforts.map(\.reps), [12, 12])
     }
 
-    func testConvertBetweenSingleSidesAndFromAlternating() {
+    func testConvertBetweenSingleSidesAndFromTwoSided() {
         var draft = WorkoutRecordDraft(evidence: [
             WorkoutSetEvidence(logicalSetIndex: 1, side: WorkoutEffortSide.none, targetKind: .repetitions, reps: 10, externalWeightKG: 16)
         ])
@@ -470,15 +516,15 @@ final class WorkoutRecordEditorProjectionTests: XCTestCase {
         XCTAssertEqual(draft.groups[0].efforts.map(\.side), [.left])
         XCTAssertEqual(draft.groups[0].efforts.map(\.reps), [10])
 
-        var alternating = WorkoutRecordDraft(evidence: [
+        var eachSide = WorkoutRecordDraft(evidence: [
             WorkoutSetEvidence(logicalSetIndex: 1, side: .left, targetKind: .repetitions, reps: 10, externalWeightKG: 16, restSeconds: 15),
             WorkoutSetEvidence(logicalSetIndex: 1, side: .right, targetKind: .repetitions, reps: 10, externalWeightKG: 16, restSeconds: 60)
         ])
-        XCTAssertTrue(alternating.requiresMergeConfirmationFromAlternating)
-        alternating.convertSideMode(to: .simultaneous, mergeStrategy: .keepSingleSideValue)
-        XCTAssertEqual(alternating.uniformSideMode, .simultaneous)
-        XCTAssertEqual(alternating.groups[0].efforts.count, 1)
-        XCTAssertEqual(alternating.groups[0].efforts[0].reps, 10)
-        XCTAssertEqual(alternating.groups[0].efforts[0].restSeconds, 60)
+        XCTAssertTrue(eachSide.requiresMergeConfirmationFromTwoSided)
+        eachSide.convertSideMode(to: .simultaneous, mergeStrategy: .keepSingleSideValue)
+        XCTAssertEqual(eachSide.uniformSideMode, .simultaneous)
+        XCTAssertEqual(eachSide.groups[0].efforts.count, 1)
+        XCTAssertEqual(eachSide.groups[0].efforts[0].reps, 10)
+        XCTAssertEqual(eachSide.groups[0].efforts[0].restSeconds, 60)
     }
 }

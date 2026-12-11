@@ -39,7 +39,7 @@ const setEntries = {
   },
 };
 const targetKindValue = { type: "string", enum: ["repetitions", "duration"] };
-const lateralityValue = { type: "string", enum: ["none", "both", "left", "right"] };
+const lateralityValue = { type: "string", enum: ["none", "alternating", "both", "left", "right"] };
 const muscleIDValue = {
   type: "string",
   enum: [
@@ -117,7 +117,7 @@ const templateExercisesV3 = {
     properties: {
       exercise_id: { type: "integer", minimum: 1 },
       order: { type: "integer", minimum: 1, maximum: 100 },
-      laterality: { type: "string", enum: ["none", "both", "left", "right"] },
+      laterality: { type: "string", enum: ["none", "alternating", "both", "left", "right"] },
       target_rest_seconds: { type: "integer", minimum: 0, maximum: 3_600 },
       rest_between_sides_seconds: { type: "integer", minimum: 0, maximum: 3_600 },
       equipment_kind: stringValue,
@@ -987,7 +987,7 @@ function validateWorkoutV4(
   if (targetKind !== "repetitions" && targetKind !== "duration") {
     invalidSchema(`${path}.target_kind 无效。`);
   }
-  if (typeof laterality !== "string" || !["none", "both", "left", "right"].includes(laterality)) {
+  if (typeof laterality !== "string" || !["none", "alternating", "both", "left", "right"].includes(laterality)) {
     invalidSchema(`${path}.laterality 无效。`);
   }
   const entries = workout.set_entries;
@@ -1209,7 +1209,7 @@ function validatePlanV3(input: {
     if (exerciseOrders.has(order)) invalidSchema(`${path}.order 不能重复。`);
     exerciseOrders.add(order);
     const laterality = exercise.laterality;
-    if (typeof laterality !== "string" || !["none", "both", "left", "right"].includes(laterality)) {
+    if (typeof laterality !== "string" || !["none", "alternating", "both", "left", "right"].includes(laterality)) {
       invalidSchema(`${path}.laterality 无效。`);
     }
     if (exercise.target_rest_seconds !== undefined) {

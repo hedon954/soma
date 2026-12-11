@@ -597,7 +597,7 @@ enum AgentToolSchemaValidator {
             case .none: sideSet == [.none] && sides.count == 1
             case .left: sideSet == [.left] && sides.count == 1
             case .right: sideSet == [.right] && sides.count == 1
-            case .both: sideSet == [.left, .right] && sides.count == 2
+            case .alternating, .both: sideSet == [.left, .right] && sides.count == 2
             }
             guard valid else {
                 throw invalid(

@@ -1827,7 +1827,7 @@ extension GuidedWorkoutCoordinatorTests {
         }
         let sides: [WorkoutEffortSide] = switch laterality {
         case .none: [.none]
-        case .both: [.left, .right]
+        case .alternating, .both: [.left, .right]
         case .left: [.left]
         case .right: [.right]
         }

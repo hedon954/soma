@@ -158,10 +158,10 @@ enum WorkoutHistoryFormatter {
         let orderedEfforts = group.efforts.sorted { $0.sourceOrder < $1.sourceOrder }
         var values: [String] = []
         if orderedEfforts.count == 2,
-           group.sideMode == .alternating,
+           group.sideMode.isTwoSided,
            effortValuesMatchIgnoringSide(orderedEfforts[0], orderedEfforts[1])
         {
-            values.append("左右分别")
+            values.append(sideModeText(group.sideMode))
             if let weight = weightText(orderedEfforts[0].externalWeightKG) {
                 values.append(weight)
             }
@@ -265,7 +265,8 @@ enum WorkoutHistoryFormatter {
     private static func sideModeText(_ mode: WorkoutRecordSideMode) -> String {
         switch mode {
         case .simultaneous: "双侧同时"
-        case .alternating: "左右分别"
+        case .alternating: "左右交替"
+        case .eachSide: "左右分别"
         case .leftOnly: "仅左"
         case .rightOnly: "仅右"
         }

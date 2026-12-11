@@ -661,7 +661,7 @@ enum PerformanceTestFixture {
         case .left: .left
         case .right: .right
         case .none: WorkoutEffortSide.none
-        case .both: nil
+        case .alternating, .both: nil
         }
 
         let requestedStressCount = Int(

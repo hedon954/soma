@@ -4,6 +4,7 @@ import SwiftData
 struct WorkoutSetEvidence: Codable, Equatable, Hashable, Sendable {
     var logicalSetIndex: Int?
     var side: WorkoutEffortSide?
+    var alternating: Bool?
     var kind: WorkoutSetKind?
     var targetKind: WorkoutTargetKind?
     var reps: Int?
@@ -16,6 +17,7 @@ struct WorkoutSetEvidence: Codable, Equatable, Hashable, Sendable {
     init(
         logicalSetIndex: Int? = nil,
         side: WorkoutEffortSide? = nil,
+        alternating: Bool? = nil,
         kind: WorkoutSetKind? = nil,
         targetKind: WorkoutTargetKind? = nil,
         reps: Int? = nil,
@@ -27,6 +29,7 @@ struct WorkoutSetEvidence: Codable, Equatable, Hashable, Sendable {
     ) {
         self.logicalSetIndex = logicalSetIndex
         self.side = side
+        self.alternating = alternating
         self.kind = kind
         self.targetKind = targetKind
         self.reps = reps

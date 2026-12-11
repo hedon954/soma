@@ -38,19 +38,21 @@ enum WorkoutSetStatus: String, Codable, CaseIterable, Sendable {
     case failed
 }
 
-/// 动作的左右方式。`.none` 表示全身、不区分侧别。
+/// 动作的左右方式。`.none` 表示双侧同时/不区分；`.alternating` 表示组内左右交替（无换侧间歇）；`.both` 表示左右各做（先完一侧再换侧）。
 enum ExerciseLaterality: String, Codable, CaseIterable, Sendable {
     case none
+    case alternating
     case both
     case left
     case right
 
     var displayName: String {
         switch self {
-        case .none: "全身"
-        case .both: "左右分开"
-        case .left: "只左边"
-        case .right: "只右边"
+        case .none: "双侧同时"
+        case .alternating: "左右交替"
+        case .both: "左右各做"
+        case .left: "仅左"
+        case .right: "仅右"
         }
     }
 }

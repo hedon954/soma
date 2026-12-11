@@ -85,12 +85,13 @@ enum GuidedExerciseReplacementResolver {
             switch exercise.laterality {
             case .left: effort.side == .left
             case .right: effort.side == .right
-            case .none, .both: true
+            case .none, .alternating, .both: true
             }
         }
         let hasBothSides = efforts.contains { $0.side == .left }
             && efforts.contains { $0.side == .right }
-        let complete = exercise.laterality != .both || hasBothSides
+        let isTwoSided = exercise.laterality == .both || exercise.laterality == .alternating
+        let complete = !isTwoSided || hasBothSides
         let matching = complete && efforts.allSatisfy { $0.targetKind == exercise.targetKind }
         let sharedWeight = complete ? consensus(efforts.map(\.externalWeightKG)) : nil
         return TemplateSetPrescriptionValue(
@@ -101,9 +102,9 @@ enum GuidedExerciseReplacementResolver {
             targetDurationSeconds: matching && exercise.targetKind == .duration
                 ? consensus(efforts.map(\.durationSeconds)) : nil,
             targetWeightKG: sharedWeight,
-            leftWeightKG: exercise.laterality == .both || exercise.laterality == .left
+            leftWeightKG: isTwoSided || exercise.laterality == .left
                 ? consensus(efforts.filter { $0.side == .left }.map(\.externalWeightKG)) : nil,
-            rightWeightKG: exercise.laterality == .both || exercise.laterality == .right
+            rightWeightKG: isTwoSided || exercise.laterality == .right
                 ? consensus(efforts.filter { $0.side == .right }.map(\.externalWeightKG)) : nil
         )
     }

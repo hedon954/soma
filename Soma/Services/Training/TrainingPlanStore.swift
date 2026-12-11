@@ -998,7 +998,7 @@ extension TrainingPlanStore {
             set.rightWeightKG != nil
         case .right:
             set.leftWeightKG != nil
-        case .both:
+        case .alternating, .both:
             false
         }
         if hasInvalidSideWeight {

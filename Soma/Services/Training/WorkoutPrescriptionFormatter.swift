@@ -165,7 +165,7 @@ enum WorkoutPrescriptionFormatter {
         laterality: ExerciseLaterality
     ) -> [String] {
         switch laterality {
-        case .both:
+        case .alternating, .both:
             [
                 set.leftWeightKG.map { weightToken($0, prefix: "左") },
                 set.rightWeightKG.map { weightToken($0, prefix: "右") }
@@ -191,6 +191,7 @@ enum WorkoutPrescriptionFormatter {
     private static func lateralityToken(_ laterality: ExerciseLaterality) -> [String] {
         switch laterality {
         case .none: []
+        case .alternating: ["左右交替"]
         case .both: ["左右分开"]
         case .left: ["只做左侧"]
         case .right: ["只做右侧"]

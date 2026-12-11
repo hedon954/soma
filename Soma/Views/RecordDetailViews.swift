@@ -215,10 +215,10 @@ private struct WorkoutRecordEditor: View {
 
     private func handleSideModeSelection(_ target: WorkoutRecordSideMode) {
         guard target != workoutDraft.uniformSideMode else { return }
-        if target == .alternating, workoutDraft.requiresSplitConfirmationForAlternating {
+        if target.isTwoSided, workoutDraft.requiresSplitConfirmationForTwoSided {
             pendingSideModeChange = target
             showsSplitConfirmation = true
-        } else if target != .alternating, workoutDraft.requiresMergeConfirmationFromAlternating {
+        } else if !target.isTwoSided, workoutDraft.requiresMergeConfirmationFromTwoSided {
             pendingSideModeChange = target
             showsMergeConfirmation = true
         } else {
@@ -336,23 +336,25 @@ private struct WorkoutRecordEditor: View {
                 Text("次数、时长和重量留空代表没有数据。上方「本次做法」仅改本次记录；动作库默认可在关联动作详情中修改。")
             }
             .confirmationDialog(
-                "改为左右交替",
+                "改为\(pendingSideModeChange?.displayName ?? "双侧拆记")",
                 isPresented: $showsSplitConfirmation,
                 titleVisibility: .visible
             ) {
-                Button("原数值是每侧各做（左右保持相同）") {
-                    workoutDraft.convertSideMode(to: .alternating, splitStrategy: .perSideSameReps)
-                    pendingSideModeChange = nil
-                }
-                if workoutDraft.canSplitTotalEvenlyToAlternating {
-                    Button("原数值是两侧总和（均分到左右）") {
-                        workoutDraft.convertSideMode(to: .alternating, splitStrategy: .splitTotalEvenly)
+                if let target = pendingSideModeChange {
+                    Button("原数值是每侧各做（左右保持相同）") {
+                        workoutDraft.convertSideMode(to: target, splitStrategy: .perSideSameReps)
                         pendingSideModeChange = nil
                     }
-                }
-                Button("清空每侧次数/时长，稍后手填") {
-                    workoutDraft.convertSideMode(to: .alternating, splitStrategy: .clearRepsForManualInput)
-                    pendingSideModeChange = nil
+                    if workoutDraft.canSplitTotalEvenlyToTwoSided {
+                        Button("原数值是两侧总和（均分到左右）") {
+                            workoutDraft.convertSideMode(to: target, splitStrategy: .splitTotalEvenly)
+                            pendingSideModeChange = nil
+                        }
+                    }
+                    Button("清空每侧次数/时长，稍后手填") {
+                        workoutDraft.convertSideMode(to: target, splitStrategy: .clearRepsForManualInput)
+                        pendingSideModeChange = nil
+                    }
                 }
                 Button("取消", role: .cancel) {
                     pendingSideModeChange = nil

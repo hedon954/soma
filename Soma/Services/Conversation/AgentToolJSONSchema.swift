@@ -46,7 +46,7 @@ extension AgentToolName {
         case .getTrainingSummary:
             "按日期范围确定性统计周期训练天数、全量主/辅/缺标注肌群逻辑组数、近期训练日摘要与活跃计划顺序提示；默认统计截至当前业务日的近 28 天闭区间。不读取健康步数或心率。"
         case .createWorkout:
-            "一次创建一条或多条训练。必须显式给出 target_kind、laterality 和逐 effort evidence：‘左右各12次’用 laterality=both，并为同一 logical_set_index 各写 left/right；双腿同时才用 none。"
+            "一次创建一条或多条训练。必须显式给出 target_kind、laterality 和逐 effort evidence：组内连续左右交替（如交替划船/弯举）用 alternating，先完一侧再换侧（如分腿蹲）用 both，二者均在同一 logical_set_index 下各写 left/right；双侧同时才用 none。"
         case .deleteWorkout:
             "删除指定 Int64 训练记录；仅在当前用户消息明确授权删除时使用。"
         case .listMeals:
@@ -141,7 +141,7 @@ extension AgentToolName {
                     values: WorkoutTargetKind.allCases.map(\.rawValue)
                 ),
                 "laterality": string(
-                    "侧别筛选：none=双侧同时或不区分，both=左右分别，left/right=仅单侧",
+                    "侧别筛选：none=双侧同时，alternating=左右交替，both=左右各做，left/right=仅单侧",
                     values: ExerciseLaterality.allCases.map(\.rawValue)
                 ),
                 "limit": integer("最多返回多少条，默认 10，最大 20")
@@ -319,7 +319,7 @@ extension AgentToolName {
                     values: WorkoutTargetKind.allCases.map(\.rawValue)
                 ),
                 "laterality": string(
-                    "本次记录的明确侧别；左右各做必须为 both",
+                    "本次记录的明确侧别：none=双侧同时；alternating=左右交替（组内连续交替，无换侧间歇）；both=左右各做（先完一侧再换侧）；left/right=仅单侧",
                     values: ExerciseLaterality.allCases.map(\.rawValue)
                 ),
                 "set_entries": workoutSetEntries(
@@ -444,7 +444,7 @@ extension AgentToolName {
                         values: WorkoutTargetKind.allCases.map(\.rawValue)
                     ),
                     "laterality": string(
-                        "none=双侧同时或不区分，both=左右分别，left/right=仅单侧",
+                        "none=双侧同时，alternating=左右交替，both=左右各做，left/right=仅单侧",
                         values: ExerciseLaterality.allCases.map(\.rawValue)
                     )
                 ].merging(includesMuscles ? muscleIDFields : [:]) { existing, _ in existing },
@@ -548,7 +548,7 @@ extension AgentToolName {
                     values: WorkoutTargetKind.allCases.map(\.rawValue)
                 ),
                 "laterality": string(
-                    "none=双侧同时或不区分；both=左右分别；left/right=仅单侧",
+                    "none=双侧同时；alternating=左右交替；both=左右各做；left/right=仅单侧",
                     values: ExerciseLaterality.allCases.map(\.rawValue)
                 ),
                 "occurred_at": string("可选带时区 ISO-8601 发生时间；省略时使用 Job 冻结的默认记录时间"),
@@ -573,7 +573,7 @@ extension AgentToolName {
                 "exercise_id": integer("动作 Int64 ID，必须大于 0"),
                 "order": integer("从 1 开始且不重复的动作顺序"),
                 "laterality": string(
-                    "none=左右同时或不区分；both=先左后右；left/right=仅单侧",
+                    "none=双侧同时；alternating=左右交替；both=左右各做（先左后右）；left/right=仅单侧",
                     values: ExerciseLaterality.allCases.map(\.rawValue)
                 ),
                 "target_rest_seconds": integer("动作各组之间的统一间歇，0 到 3600 秒"),

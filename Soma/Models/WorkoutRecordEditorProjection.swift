@@ -14,6 +14,7 @@ enum AlternatingMergeStrategy: Equatable, Sendable {
 enum WorkoutRecordSideMode: String, CaseIterable, Identifiable, Sendable {
     case simultaneous
     case alternating
+    case eachSide
     case leftOnly
     case rightOnly
 
@@ -25,14 +26,24 @@ enum WorkoutRecordSideMode: String, CaseIterable, Identifiable, Sendable {
         switch self {
         case .simultaneous: "双侧同时"
         case .alternating: "左右交替"
+        case .eachSide: "左右各做"
         case .leftOnly: "仅左"
         case .rightOnly: "仅右"
         }
     }
 
-    /// 只有左右各做需要在数据块里区分两条 effort；单侧信息已由标题标签表达。
+    var isTwoSided: Bool {
+        self == .alternating || self == .eachSide
+    }
+
+    /// 左右交替和左右各做均包含左右两条 effort，在数据块里区分「左 / 右」标签；单侧信息已由标题标签表达。
     var showsEffortSideLabel: Bool {
-        self == .alternating
+        isTwoSided
+    }
+
+    /// 只有「左右各做」在左右之间存在换侧间歇；「左右交替」在同组内连续交替完成，无换侧间歇。
+    var supportsBetweenSidesRest: Bool {
+        self == .eachSide
     }
 }
 
@@ -40,7 +51,8 @@ private extension ExerciseLaterality {
     var workoutRecordLabel: String {
         switch self {
         case .none: "双侧同时"
-        case .both: "左右交替"
+        case .alternating: "左右交替"
+        case .both: "左右各做"
         case .left: "仅左"
         case .right: "仅右"
         }
@@ -77,6 +89,7 @@ struct WorkoutEffortDraft: Identifiable, Equatable, Sendable {
     var id: UUID
     var sourceOrder: Int
     var side: WorkoutEffortSide?
+    var alternating: Bool?
     var kind: WorkoutSetKind?
     var targetKind: WorkoutTargetKind
     var persistsTargetKind: Bool
@@ -95,6 +108,7 @@ struct WorkoutEffortDraft: Identifiable, Equatable, Sendable {
         self.id = id
         self.sourceOrder = sourceOrder
         side = evidence.side
+        alternating = evidence.alternating
         kind = evidence.kind
         targetKind = evidence.targetKind
             ?? (evidence.durationSeconds == nil ? .repetitions : .duration)
@@ -111,6 +125,7 @@ struct WorkoutEffortDraft: Identifiable, Equatable, Sendable {
         id: UUID = UUID(),
         sourceOrder: Int,
         side: WorkoutEffortSide? = nil,
+        alternating: Bool? = nil,
         kind: WorkoutSetKind? = nil,
         targetKind: WorkoutTargetKind = .repetitions,
         persistsTargetKind: Bool = true,
@@ -124,6 +139,7 @@ struct WorkoutEffortDraft: Identifiable, Equatable, Sendable {
         self.id = id
         self.sourceOrder = sourceOrder
         self.side = side
+        self.alternating = alternating
         self.kind = kind
         self.targetKind = targetKind
         self.persistsTargetKind = persistsTargetKind
@@ -139,6 +155,7 @@ struct WorkoutEffortDraft: Identifiable, Equatable, Sendable {
         WorkoutSetEvidence(
             logicalSetIndex: logicalSetIndex,
             side: side,
+            alternating: alternating,
             kind: kind,
             targetKind: persistsTargetKind ? targetKind : nil,
             reps: targetKind == .repetitions ? reps : nil,
@@ -172,7 +189,7 @@ struct LogicalWorkoutGroupDraft: Identifiable, Equatable, Sendable {
     var sideMode: WorkoutRecordSideMode {
         let sides = Set(efforts.compactMap(\.side))
         if sides.contains(.left), sides.contains(.right) {
-            return .alternating
+            return efforts.contains(where: { $0.alternating == true }) ? .alternating : .eachSide
         }
         if sides == [.left] {
             return .leftOnly
@@ -198,7 +215,7 @@ struct LogicalWorkoutGroupDraft: Identifiable, Equatable, Sendable {
 
     var restPresentation: WorkoutGroupRestPresentation {
         let ordered = efforts.sorted { $0.sourceOrder < $1.sourceOrder }
-        guard sideMode == .alternating, ordered.count >= 2 else {
+        guard sideMode.supportsBetweenSidesRest, ordered.count >= 2 else {
             return WorkoutGroupRestPresentation(
                 betweenSidesSeconds: nil,
                 afterGroupSeconds: ordered.last?.restSeconds,
@@ -221,6 +238,7 @@ struct LogicalWorkoutGroupDraft: Identifiable, Equatable, Sendable {
                 .map {
                     WorkoutEffortDisplaySignature(
                         side: $0.side,
+                        alternating: $0.alternating,
                         kind: $0.kind,
                         targetKind: $0.targetKind,
                         reps: $0.reps,
@@ -401,7 +419,7 @@ struct WorkoutRecordDraft: Equatable, Sendable {
                         effort.side = .left
                     case .right:
                         effort.side = .right
-                    case .both:
+                    case .alternating, .both:
                         break
                     }
                 }
@@ -457,6 +475,7 @@ struct WorkoutRecordDraft: Equatable, Sendable {
                 WorkoutEffortDraft(
                     sourceOrder: nextEffortOrder + offset,
                     side: effort.side,
+                    alternating: effort.alternating,
                     kind: effort.kind,
                     targetKind: effort.targetKind,
                     persistsTargetKind: true,
@@ -483,14 +502,16 @@ struct WorkoutRecordDraft: Equatable, Sendable {
         }
         let sides: [WorkoutEffortSide] = switch loggingProfile.laterality {
         case .none: [.none]
-        case .both: [.left, .right]
+        case .alternating, .both: [.left, .right]
         case .left: [.left]
         case .right: [.right]
         }
+        let alternatingFlag: Bool? = loggingProfile.laterality == .alternating ? true : nil
         return sides.enumerated().map { offset, side in
             WorkoutEffortDraft(
                 sourceOrder: sourceOrder + offset,
                 side: side,
+                alternating: alternatingFlag,
                 targetKind: loggingProfile.targetKind
             )
         }
@@ -501,7 +522,8 @@ struct WorkoutRecordDraft: Equatable, Sendable {
         if !hasExplicitSide, let loggingProfile {
             return switch loggingProfile.laterality {
             case .none: .simultaneous
-            case .both: .alternating
+            case .alternating: .alternating
+            case .both: .eachSide
             case .left: .leftOnly
             case .right: .rightOnly
             }
@@ -510,16 +532,16 @@ struct WorkoutRecordDraft: Equatable, Sendable {
         return modes.count == 1 ? modes.first : nil
     }
 
-    var requiresSplitConfirmationForAlternating: Bool {
+    var requiresSplitConfirmationForTwoSided: Bool {
         groups.contains { group in
-            group.sideMode != .alternating
+            !group.sideMode.isTwoSided
                 && group.efforts.contains { $0.reps != nil || $0.durationSeconds != nil }
         }
     }
 
-    var canSplitTotalEvenlyToAlternating: Bool {
+    var canSplitTotalEvenlyToTwoSided: Bool {
         groups.allSatisfy { group in
-            guard group.sideMode != .alternating, let effort = group.efforts.first else {
+            guard !group.sideMode.isTwoSided, let effort = group.efforts.first else {
                 return true
             }
             switch effort.targetKind {
@@ -533,14 +555,15 @@ struct WorkoutRecordDraft: Equatable, Sendable {
         }
     }
 
-    var requiresMergeConfirmationFromAlternating: Bool {
+    var requiresMergeConfirmationFromTwoSided: Bool {
         groups.contains { group in
-            group.sideMode == .alternating
+            group.sideMode.isTwoSided
                 && group.efforts.contains { $0.reps != nil || $0.durationSeconds != nil }
         }
     }
 
-    /// 仅转换当前单次训练草稿的侧别；拆成左右各做时严禁静默复制数值导致容量翻倍。
+    /// 仅转换当前单次训练草稿的侧别；拆成左右交替/左右各做时严禁静默复制数值导致容量翻倍；
+    /// 左右交替 ↔ 左右各做 互相切换时保留原有左右数值，无需二次确认。
     mutating func convertSideMode(
         to target: WorkoutRecordSideMode,
         splitStrategy: AlternatingSplitStrategy? = nil,
@@ -552,11 +575,16 @@ struct WorkoutRecordDraft: Equatable, Sendable {
             let ordered = group.efforts.sorted { $0.sourceOrder < $1.sourceOrder }
             let converted: [WorkoutEffortDraft]
             switch target {
-            case .alternating:
-                if group.sideMode == .alternating, ordered.count >= 2 {
-                    converted = ordered.map { effort in
+            case .alternating, .eachSide:
+                let alternatingFlag: Bool? = target == .alternating ? true : nil
+                if group.sideMode.isTwoSided, ordered.count >= 2 {
+                    converted = ordered.enumerated().map { offset, effort in
                         var updated = effort
                         updated.sourceOrder = nextEffortOrder
+                        updated.alternating = alternatingFlag
+                        if target == .alternating, offset < ordered.count - 1 {
+                            updated.restSeconds = nil
+                        }
                         nextEffortOrder += 1
                         return updated
                     }
@@ -569,6 +597,7 @@ struct WorkoutRecordDraft: Equatable, Sendable {
                     let left = WorkoutEffortDraft(
                         sourceOrder: nextEffortOrder,
                         side: .left,
+                        alternating: alternatingFlag,
                         kind: source.kind,
                         targetKind: source.targetKind,
                         persistsTargetKind: source.persistsTargetKind,
@@ -580,6 +609,7 @@ struct WorkoutRecordDraft: Equatable, Sendable {
                     let right = WorkoutEffortDraft(
                         sourceOrder: nextEffortOrder + 1,
                         side: .right,
+                        alternating: alternatingFlag,
                         kind: source.kind,
                         targetKind: source.targetKind,
                         persistsTargetKind: source.persistsTargetKind,
@@ -596,12 +626,13 @@ struct WorkoutRecordDraft: Equatable, Sendable {
                 case .simultaneous: .none
                 case .leftOnly: .left
                 case .rightOnly: .right
-                case .alternating: .none
+                case .alternating, .eachSide: .none
                 }
                 if ordered.count <= 1 {
                     var single = ordered.first ?? WorkoutEffortDraft(sourceOrder: nextEffortOrder)
                     single.sourceOrder = nextEffortOrder
                     single.side = side
+                    single.alternating = nil
                     nextEffortOrder += 1
                     converted = [single]
                 } else {
@@ -619,6 +650,7 @@ struct WorkoutRecordDraft: Equatable, Sendable {
                     let merged = WorkoutEffortDraft(
                         sourceOrder: nextEffortOrder,
                         side: side,
+                        alternating: nil,
                         kind: first.kind,
                         targetKind: first.targetKind,
                         persistsTargetKind: first.persistsTargetKind,
@@ -700,6 +732,7 @@ private struct WorkoutGroupDisplaySignature: Equatable, Sendable {
 
 private struct WorkoutEffortDisplaySignature: Equatable, Sendable {
     var side: WorkoutEffortSide?
+    var alternating: Bool?
     var kind: WorkoutSetKind?
     var targetKind: WorkoutTargetKind
     var reps: Int?

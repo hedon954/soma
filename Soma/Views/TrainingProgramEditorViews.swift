@@ -142,7 +142,7 @@ struct TrainingSetPrescriptionDraft: Identifiable, Equatable {
         ) = switch laterality {
         case .none:
             (Double(weight), nil, nil)
-        case .both:
+        case .alternating, .both:
             (nil, Double(leftWeight), Double(rightWeight))
         case .left:
             (nil, Double(leftWeight), nil)

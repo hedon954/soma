@@ -339,7 +339,7 @@ struct TrainingPrescriptionEditorView: View {
                 keyboard: .decimalPad,
                 optional: true
             )
-        case .both:
+        case .alternating, .both:
             metric(
                 "左侧重量（kg）",
                 text: field(setID, \.leftWeight),
@@ -666,9 +666,11 @@ private extension ExerciseLaterality {
     var editorExplanation: String {
         switch self {
         case .none:
-            "全身完成一次目标，不拆成左右两侧。"
+            "双侧同时完成一次目标，不拆成左右两侧。"
+        case .alternating:
+            "同一组内左右交替连续完成，无换侧间歇，可分别记录左右数值。"
         case .both:
-            "同一组先做左侧再做右侧，可分别记录重量。"
+            "同一组先做完一侧再做另一侧，可记录换侧间歇与逐侧重量。"
         case .left:
             "每组只做并记录左边。"
         case .right:

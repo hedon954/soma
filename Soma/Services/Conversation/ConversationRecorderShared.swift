@@ -124,14 +124,17 @@ extension ConversationRecorder {
                             reps: $0.reps,
                             durationSeconds: $0.durationSeconds
                         )
+                    let isAlternating = arguments.laterality == .alternating
+                    let resolvedRest = isAlternating && $0.side == .left ? nil : $0.restSeconds
                     return WorkoutSetEvidence(
                         logicalSetIndex: $0.logicalSetIndex,
                         side: $0.side,
+                        alternating: isAlternating ? true : nil,
                         targetKind: targetKind,
                         reps: targetKind == .repetitions ? $0.reps : nil,
                         durationSeconds: targetKind == .duration ? $0.durationSeconds : nil,
                         externalWeightKG: $0.externalWeightKG ?? 0,
-                        restSeconds: $0.restSeconds
+                        restSeconds: resolvedRest
                     )
                 },
                 workoutRestSeconds: arguments.restSeconds
@@ -219,7 +222,7 @@ extension ConversationRecorder {
         case .none:
             if sides.contains(.left) || sides.contains(.right) {
                 return .init(
-                    message: "laterality=none 不能保存 left/right effort；左右各做请使用 both。",
+                    message: "laterality=none 不能保存 left/right effort；左右交替请用 alternating，左右各做请用 both。",
                     field: "laterality",
                     expected: ExerciseLaterality.both.rawValue
                 )
@@ -240,13 +243,13 @@ extension ConversationRecorder {
                     expected: WorkoutEffortSide.right.rawValue
                 )
             }
-        case .both:
+        case .alternating, .both:
             let draft = WorkoutRecordDraft(evidence: entries)
             if let conflict = draft.groups.first(where: {
                 Set($0.efforts.compactMap(\.side)) != [.left, .right]
             }) {
                 return .init(
-                    message: "laterality=both 的每个 logical_set_index 都必须各有一条 left 和 right effort。",
+                    message: "laterality=\(laterality.rawValue) 的每个 logical_set_index 都必须各有一条 left 和 right effort。",
                     field: "set_entries.logical_set_index",
                     expected: "paired left/right efforts for logical set \(conflict.logicalSetIndex ?? 0)"
                 )

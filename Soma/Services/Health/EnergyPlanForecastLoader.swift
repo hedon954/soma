@@ -49,7 +49,7 @@ enum EnergyPlanForecastLoader {
         let evidence = prescription.plannedSets.sorted { $0.order < $1.order }.flatMap { set -> [WorkoutSetEvidence] in
             let sides: [WorkoutEffortSide] = switch prescription.laterality {
             case .none: [.none]
-            case .both: [.left, .right]
+            case .alternating, .both: [.left, .right]
             case .left: [.left]
             case .right: [.right]
             }
