@@ -467,6 +467,7 @@ private struct InlineWorkoutCard: View {
     }
 
     private func save() -> Bool {
+        let previousExerciseID = workout.exerciseID
         let normalized = exercise.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !normalized.isEmpty, workoutDraft.isValid else { return false }
         let previous = (workout.exercise, workout.exerciseID, workout.setEntries, workout.estimatedCalories)
@@ -496,6 +497,11 @@ private struct InlineWorkoutCard: View {
             )
         }
         workout.setEntries = workoutDraft.evidence
+        ExerciseWorkoutIndex.sync(
+            workout,
+            previousExerciseID: previousExerciseID,
+            in: modelContext
+        )
         WorkoutCalorieCalculator.refreshStoredEstimate(
             workout,
             in: modelContext,
@@ -524,8 +530,7 @@ private struct InlineWorkoutCard: View {
         sourceMessage?.recordManualCorrection(
             "训练记录 \(AgentFacingRecordID.correctionToken(workout.businessID)) 已由用户删除"
         )
-        modelContext.delete(workout)
-        try? modelContext.save()
+        try? GuidedWorkoutRecordStore.delete(workout, in: modelContext)
     }
 }
 

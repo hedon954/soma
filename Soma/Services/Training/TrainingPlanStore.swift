@@ -590,7 +590,15 @@ enum TrainingPlanStore {
         )
 
         analyses.forEach(context.delete)
-        projectedWorkouts.forEach(context.delete)
+        for workout in projectedWorkouts {
+            ExerciseWorkoutIndex.remove(
+                workoutID: workout.id,
+                fromExerciseID: workout.exerciseID,
+                exercise: workout.exerciseDefinition,
+                in: context
+            )
+            context.delete(workout)
+        }
         for workout in sourceWorkouts {
             workout.sourceWorkoutSessionID = nil
             workout.sourcePerformanceID = nil

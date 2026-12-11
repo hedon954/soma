@@ -136,12 +136,19 @@ extension ConversationRecorder {
         )
         context.insert(created)
         created.exerciseDefinition = definition
+        ExerciseWorkoutIndex.record(created, on: definition, in: context)
         do {
             try BusinessIDAllocator.assign(created, namespace: "workout", in: context)
             if savesImmediately {
                 try context.save()
             }
         } catch {
+            ExerciseWorkoutIndex.remove(
+                workoutID: created.id,
+                fromExerciseID: definition.id,
+                exercise: definition,
+                in: context
+            )
             context.delete(created)
             return .failure("训练记录未保存，请重试。", code: "save_failed")
         }
@@ -370,6 +377,8 @@ extension ConversationRecorder {
         guard let entry = workout(businessID: id, in: context) else {
             return .failure("没有找到指定训练记录，请重新查询。")
         }
+        let previousExerciseID = entry.exerciseID
+        let previousDate = entry.date
         if let occurredAt {
             entry.date = occurredAt
         }
@@ -450,6 +459,13 @@ extension ConversationRecorder {
             calorieOverride: arguments.calories ?? entry.recordedCalorieOverride,
             calorieScope: arguments.caloriesScope ?? (arguments.calories == nil ? entry.calorieScope : .unknown)
         )
+        if entry.exerciseID != previousExerciseID || entry.date != previousDate {
+            ExerciseWorkoutIndex.sync(
+                entry,
+                previousExerciseID: previousExerciseID,
+                in: context
+            )
+        }
         try? context.save()
         return .success(
             "已更新训练\(AgentFacingRecordID.trailing(entry.businessID))：\(workoutSummary(entry))。",

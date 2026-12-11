@@ -130,6 +130,11 @@ enum SomaDataMigration {
         } catch {
             throw DataMigrationError.stepFailed("折叠健康身体记录为每日一条", error)
         }
+        do {
+            try ExerciseWorkoutIndex.backfillIfNeeded(in: context)
+        } catch {
+            throw DataMigrationError.stepFailed("建立动作与训练记录双向索引", error)
+        }
     }
 
     @MainActor
@@ -220,6 +225,7 @@ enum SomaDataMigration {
         for performance in try context.fetch(FetchDescriptor<ExercisePerformance>()) {
             performance.exerciseDefinition = byID[performance.exerciseID]
         }
+        try ExerciseWorkoutIndex.rebuildAll(in: context)
     }
 
     /// v7: deterministic, idempotent calorie backfill. Weight facts are walked

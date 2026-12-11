@@ -11,6 +11,7 @@
 - 下游落地：
   - [ADR 0000](../adr/0000-origin-through-0.0.11.md)
   - [ADR 0154](../adr/0154-exercise-muscle-map-ids.md)
+  - [ADR 0161](../adr/0161-exercise-workout-bidirectional-index.md)
   - [验收](../acceptance.md)
   - [BUG 0066](../bugs/0066-guided-replacement-computed-predicate-crash.md)
   - [训练领域模型与运行时协议](../engineering/training-domain-model.md)

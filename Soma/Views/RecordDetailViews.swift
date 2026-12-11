@@ -564,6 +564,7 @@ private struct WorkoutRecordEditor: View {
     }
 
     private func save() {
+        let previousExerciseID = workout.exerciseID
         let normalizedExercise = exercise.trimmingCharacters(in: .whitespacesAndNewlines)
         let normalizedNotes = notes.trimmingCharacters(in: .whitespacesAndNewlines)
         let nameKey = ExerciseLibraryStore.canonicalNameKey(normalizedExercise)
@@ -590,6 +591,11 @@ private struct WorkoutRecordEditor: View {
         notes = normalizedNotes
         workout.date = date
         workout.setEntries = workoutDraft.evidence
+        ExerciseWorkoutIndex.sync(
+            workout,
+            previousExerciseID: previousExerciseID,
+            in: modelContext
+        )
         workout.restSeconds = EditorValue.int(restSeconds)
         let sets = workout.setCount
         let reps = workout.representativeReps

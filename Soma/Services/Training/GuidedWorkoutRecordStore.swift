@@ -271,6 +271,7 @@ enum GuidedWorkoutRecordStore {
             throw TrainingPlanError.missingExercise(exerciseID)
         }
         if let existing = fetchedExisting {
+            let previousExerciseID = existing.exerciseID
             existing.projectionKey = projectionKey
             existing.exercise = performance.exerciseName
             existing.exerciseID = performance.exerciseID
@@ -280,6 +281,11 @@ enum GuidedWorkoutRecordStore {
             existing.sourcePerformance = performance
             performance.exerciseDefinition = definition
             performance.projectedWorkout = existing
+            ExerciseWorkoutIndex.sync(
+                existing,
+                previousExerciseID: previousExerciseID,
+                in: context
+            )
             if existing.businessID == nil {
                 try BusinessIDAllocator.assign(
                     existing,
@@ -438,6 +444,7 @@ enum GuidedWorkoutRecordStore {
         performance.exerciseDefinition = definition
         performance.projectedWorkout = entry
         context.insert(entry)
+        ExerciseWorkoutIndex.record(entry, on: definition, in: context)
         try BusinessIDAllocator.assign(entry, namespace: "workout", in: context)
         return entry
     }
@@ -446,6 +453,12 @@ enum GuidedWorkoutRecordStore {
         _ workout: WorkoutEntry,
         in context: ModelContext
     ) throws {
+        ExerciseWorkoutIndex.remove(
+            workoutID: workout.id,
+            fromExerciseID: workout.exerciseID,
+            exercise: workout.exerciseDefinition,
+            in: context
+        )
         if let performanceID = workout.sourcePerformanceID {
             var descriptor = FetchDescriptor<ExercisePerformance>(
                 predicate: #Predicate { $0.id == performanceID }

@@ -1,5 +1,6 @@
 # 数据库结构与 ER 图
 
+- 后续修订：[ADR 0161](../adr/0161-exercise-workout-bidirectional-index.md)（`ExerciseDefinition.workoutEntryIDsData` 动作与训练记录双向索引）
 - 后续修订：[ADR 0160](../adr/0160-local-food-profile-and-progress-grid.md)（新增本地常吃标品档案模型 `FoodProfile`）
 - 后续修订：[ADR 0159](../adr/0159-meal-skip-timeline-events.md)（`CoachMessage.systemEventData` 与 `EnergyContextEntry.skippedMealTokensData`）
 - 后续修订：[ADR 0158](../adr/0158-async-workflow-lane-and-assessment-subsession.md)（`AgentJob.laneRaw`、`ConversationSession.kindRaw` 与 `MovementAssessment`）
@@ -98,10 +99,10 @@ WorkoutEntry.calorieScopeRaw 为新增可空字符串，明确 active / gross / 
 
 ### 动作库与训练课程
 
-<!-- schema-model: ExerciseDefinition | canonicalNameKey,id,businessID,canonicalName,createdAt,updatedAt,archivedAt,mergedIntoID,coachingNotes,primaryMusclesData,secondaryMusclesData,movementPatternsData,muscleDiagramAssetName,userDemoVideosData,guidanceVideosData,imageReferencesData,lateralityRaw,targetKindRaw -->
+<!-- schema-model: ExerciseDefinition | canonicalNameKey,id,businessID,canonicalName,createdAt,updatedAt,archivedAt,mergedIntoID,coachingNotes,primaryMusclesData,secondaryMusclesData,movementPatternsData,muscleDiagramAssetName,userDemoVideosData,guidanceVideosData,imageReferencesData,lateralityRaw,targetKindRaw,workoutEntryIDsData -->
 | 模型 | 持久字段 | 关键约束或语义 |
 | --- | --- | --- |
-| `ExerciseDefinition` | `canonicalNameKey: String [unique]`、`id: UUID`、`canonicalName: String`、`createdAt: Date`、`updatedAt: Date`、`archivedAt: Date?`、`mergedIntoID: UUID?`、`coachingNotes: String`、`primaryMusclesData: Data`、`secondaryMusclesData: Data`、`movementPatternsData: Data`、`muscleDiagramAssetName: String?`、`userDemoVideosData: Data`、`guidanceVideosData: Data`、`imageReferencesData: Data`、`lateralityRaw: String`、`targetKindRaw: String` | `mergedIntoID` 是动作合并后的自引用；规范名键唯一。内容字段只保存当前状态。空的 `lateralityRaw`/`targetKindRaw` 表示尚未配置，展示时按全身和按次数解释。 |
+| `ExerciseDefinition` | `canonicalNameKey: String [unique]`、`id: UUID`、`canonicalName: String`、`createdAt: Date`、`updatedAt: Date`、`archivedAt: Date?`、`mergedIntoID: UUID?`、`coachingNotes: String`、`primaryMusclesData: Data`、`secondaryMusclesData: Data`、`movementPatternsData: Data`、`muscleDiagramAssetName: String?`、`userDemoVideosData: Data`、`guidanceVideosData: Data`、`imageReferencesData: Data`、`lateralityRaw: String`、`targetKindRaw: String`、`workoutEntryIDsData: Data` | `mergedIntoID` 是动作合并后的自引用；规范名键唯一。内容字段只保存当前状态。空的 `lateralityRaw`/`targetKindRaw` 表示尚未配置，展示时按全身和按次数解释。`workoutEntryIDsData` 按训练时间 `(date, id)` 升序维护关联非日常活动 `WorkoutEntry.id` 双向索引，`.last` 指向最新训练记录（ADR 0161）。 |
 | <!-- schema-model: ExerciseMergeRecord | id,businessID,sourceExerciseID,targetExerciseID,sourceName,affectedWorkoutIDsData,affectedTemplateExerciseIDsData,affectedPerformanceIDsData,affectedRecommendationIDsData,transferredUserDemoVideosData,transferredGuidanceVideosData,transferredImageReferencesData,createdAt,undoneAt --> `ExerciseMergeRecord` | `businessID: Int64?`、迁移锚点与可撤销合并快照 | 保存动作合并的受影响对象和可撤销媒体信息。 |
 | <!-- schema-model: TrainingProgram | id,businessID,name,overview,statusRaw,prescriptionGroupID,scheduleHint,createdAt,updatedAt,templateExercises --> `TrainingProgram` | `businessID: Int64?`、迁移锚点、当前计划字段与 cascade 动作关系 | 当前课程直接拥有处方，不维护版本号或版本链。 |
 | <!-- schema-model: TrainingSchedule | id,businessID,name,statusRaw,anchorDate,reanchorRequired,slotsData,closuresData,createdAt,updatedAt --> `TrainingSchedule` | `businessID: Int64?`、开始日、是否等待重新锚定、周期槽与闭合记录 | 产品名是训练计划。槽位按顺序组织动作处方、课程引用、计划引用或休息；计划引用展开完整天序。闭合记录只保存明确休息和过期跳过，完成仍由 `WorkoutSession` 推导。 |
@@ -143,6 +144,7 @@ WorkoutEntry.calorieScopeRaw 为新增可空字符串，明确 active / gross / 
 | `ExerciseDefinition.userDemoVideosData` | `[MediaAttachmentReference]` |
 | `ExerciseDefinition.guidanceVideosData` | `[ExerciseVideoSource]` |
 | `ExerciseDefinition.imageReferencesData` | `[ExerciseImageReference]` |
+| `ExerciseDefinition.workoutEntryIDsData` | `[UUID]`；按 `(date, id)` 升序排列的关联非日常活动 `WorkoutEntry.id` 双向索引，`Data()` 表示尚未回填，`"[]"` 表示已建索引且为空 |
 | `ExerciseMergeRecord` 的 `affected…IDsData` | `[UUID]` |
 | `ExerciseMergeRecord` 的 `transferred…Data` | 对应的 media、video 或 image reference 数组 |
 | `WorkoutSession.prescriptionSnapshotData` | `[TemplateExercisePrescription]`；动作级保存两类计划间歇，`plannedSets` 保存独立组目标 |

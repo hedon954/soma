@@ -222,6 +222,7 @@ enum DemoSeeder {
                 )
             ]
         ))
+        ExerciseLibraryStore.migrateLegacyWorkoutNames(in: context)
         try? context.save()
     }
 

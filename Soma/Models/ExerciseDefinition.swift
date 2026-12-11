@@ -116,6 +116,7 @@ final class ExerciseDefinition: BusinessIdentifiedModel {
     var imageReferencesData: Data = Data()
     var lateralityRaw: String = ""
     var targetKindRaw: String = ""
+    var workoutEntryIDsData: Data = Data()
 
     init(
         id: UUID = UUID(),
@@ -150,6 +151,23 @@ final class ExerciseDefinition: BusinessIdentifiedModel {
 
     var isArchived: Bool {
         archivedAt != nil
+    }
+
+    /// 按训练时间升序保存的关联 `WorkoutEntry.id` 双向索引，`.last` 指向最新训练记录。
+    var workoutEntryIDs: [UUID] {
+        get {
+            ExerciseDefinitionCoding.decode([UUID].self, from: workoutEntryIDsData) ?? []
+        }
+        set {
+            let encoded = ExerciseDefinitionCoding.encode(newValue)
+            guard encoded != workoutEntryIDsData else { return }
+            workoutEntryIDsData = encoded
+        }
+    }
+
+    /// `Data()` 表示旧库尚未回填或测试直接插入；`"[]"` 表示已建索引且当前无记录。
+    var hasWorkoutEntryIndex: Bool {
+        !workoutEntryIDsData.isEmpty
     }
 
     var primaryMuscles: [String] {
@@ -543,6 +561,7 @@ enum ExerciseLibraryStore {
             return existing
         }
         let value = ExerciseDefinition(canonicalName: name)
+        value.workoutEntryIDs = []
         if let muscleIDs {
             value.fillMissingMuscleMap(primary: muscleIDs.primary, secondary: muscleIDs.secondary)
         }
@@ -623,6 +642,8 @@ enum ExerciseLibraryStore {
             workout.exerciseDefinition = target
             workout.exercise = target.canonicalName
         }
+        source.workoutEntryIDs = []
+        ExerciseWorkoutIndex.rebuild(for: target, in: context, including: affected)
         let affectedTemplateExercises = try context.fetch(FetchDescriptor<TemplateExercise>(
             predicate: #Predicate { $0.exerciseID == sourceID }
         ))
@@ -744,6 +765,7 @@ enum ExerciseLibraryStore {
                 predicate: #Predicate { $0.exerciseID == targetID }
             ))
         ) ?? []
+        var restoredWorkouts: [WorkoutEntry] = []
         for workout in targetWorkouts
             where affectedIDs.contains(workout.id)
             && workout.exerciseID == record.targetExerciseID
@@ -751,7 +773,14 @@ enum ExerciseLibraryStore {
             workout.exerciseID = source.id
             workout.exerciseDefinition = source
             workout.exercise = source.canonicalName
+            restoredWorkouts.append(workout)
         }
+        ExerciseWorkoutIndex.rebuild(for: source, in: context, including: restoredWorkouts)
+        ExerciseWorkoutIndex.rebuild(
+            for: target,
+            in: context,
+            excluding: Set(restoredWorkouts.map(\.id))
+        )
         let affectedTemplateIDs = Set(record.affectedTemplateExerciseIDs)
         for templateExercise in (
             try? context.fetch(FetchDescriptor<TemplateExercise>(
@@ -835,6 +864,7 @@ enum ExerciseLibraryStore {
                 workout.exerciseDefinition = definition
                 workout.exercise = definition.canonicalName
             }
+            ExerciseWorkoutIndex.rebuild(for: definition, in: context, including: group)
         }
         try? context.save()
     }
@@ -897,6 +927,7 @@ enum ExerciseLibraryStore {
             workout.exerciseID = definition.id
             workout.exerciseDefinition = definition
             workout.exercise = definition.canonicalName
+            ExerciseWorkoutIndex.record(workout, on: definition, in: context)
             try? context.save()
         }
         return definition
@@ -918,6 +949,7 @@ enum ExerciseLibraryStore {
                 workout.exerciseID = linked.id
                 workout.exerciseDefinition = linked
                 workout.exercise = linked.canonicalName
+                ExerciseWorkoutIndex.record(workout, on: linked, in: context)
                 changed = true
             }
         }

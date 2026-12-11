@@ -7,6 +7,7 @@
 - 部分替代：无
 - 修订自：无。更早原文在 `docs/archive/`，仅供考古，默认不要读取
 - 后续修订：
+  - [ADR 0161](0161-exercise-workout-bidirectional-index.md)（动作与训练记录双向索引、全量动作库多级模糊匹配与紧凑建议草稿）
   - [ADR 0160](0160-local-food-profile-and-progress-grid.md)（常吃标品本地档案、配图独立所有权与进展页 3×2 网格入口归位）
   - [ADR 0159](0159-meal-skip-timeline-events.md)（饮食「没吃」标记与撤回作为时间线持久化事件卡）
   - [ADR 0158](0158-async-workflow-lane-and-assessment-subsession.md)（Agent Job 异步工作流轨道、复用 ConversationSession 的动作评估子会话与双端事件投影）
