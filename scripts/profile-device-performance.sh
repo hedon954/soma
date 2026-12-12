@@ -29,7 +29,7 @@ if ! device_lock_state="$(
   echo "Unable to read the physical device lock state." >&2
   exit 1
 fi
-if printf '%s\n' "${device_lock_state}" | grep -q 'passcodeRequired: true'; then
+if grep -q 'passcodeRequired: true' <<< "${device_lock_state}"; then
   echo "Unlock the physical iPhone before recording a performance trace." >&2
   exit 1
 fi

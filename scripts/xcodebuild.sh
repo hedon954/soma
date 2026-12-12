@@ -57,9 +57,9 @@ wait_until_booted() {
   local deadline=$((SECONDS + 240))
   xcrun simctl boot "$simulator_id" 2>/dev/null || true
   while ((SECONDS < deadline)); do
-    if xcrun simctl list devices |
-      grep -F "$simulator_id" |
-      grep -q "(Booted)"; then
+    if grep -q "(Booted)" < <(
+      xcrun simctl list devices | grep -F "$simulator_id"
+    ); then
       return 0
     fi
     sleep 3

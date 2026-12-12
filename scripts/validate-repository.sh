@@ -152,7 +152,7 @@ for skill in "${skill_files[@]}"; do
   grep -q "^description:" "$skill" || fail "$skill is missing a description"
 done
 
-if git ls-files | grep -qE '(^|/)[^/]+\.xcodeproj/'; then
+if grep -qE '(^|/)[^/]+\.xcodeproj/' < <(git ls-files); then
   fail "generated Xcode projects must not be tracked"
 fi
 
@@ -254,7 +254,7 @@ grep -q 'source.map { "来源：平台模型目录' "$(service_file AIProvider.s
   fail "BUG 0033: model capability decisions must expose their source"
 grep -q 'SOMA_PROVIDER_SUPPORTS_DIRECT_VIDEO' Server/src/main.ts ||
   fail "BUG 0033: remote direct-video capability must come from explicit deployment evidence"
-if grep -n 'SOMA_PROVIDER_MODEL' Server/src/main.ts | grep -q 'directVideo'; then
+if grep -q 'directVideo' < <(grep -n 'SOMA_PROVIDER_MODEL' Server/src/main.ts); then
   fail "BUG 0033: remote direct-video capability must not be inferred from the model name"
 fi
 if grep -n '\.prefix(3)' Soma/Views/InsightsView.swift >/dev/null 2>&1; then
