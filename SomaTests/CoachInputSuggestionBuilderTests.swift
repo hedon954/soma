@@ -157,6 +157,48 @@ final class CoachInputSuggestionBuilderTests: XCTestCase {
         )
     }
 
+    func testUnlimitedSuggestionsReturnAllOverlappingMatchesAndPaginationStepsByThirty() {
+        let exercises = (0 ..< 12).map { index in
+            ExerciseInputSuggestionBuilder.ExerciseInput(
+                id: UUID(),
+                name: index == 0 ? "深蹲" : "深蹲变式\(index)"
+            )
+        }
+        let foodProfiles = (0 ..< 4).map { index in
+            FoodProfileSuggestionInput(
+                id: UUID(),
+                canonicalName: "深蹲能量棒\(index)"
+            )
+        }
+
+        let allMatches = CoachInputSuggestionBuilder.suggestions(
+            draft: "深蹲",
+            exercises: exercises,
+            recentCapacities: [
+                .init(
+                    exerciseID: exercises[0].id,
+                    date: Date(timeIntervalSince1970: 1000),
+                    text: "60kg 5×5组"
+                )
+            ],
+            foodProfiles: foodProfiles,
+            limit: nil
+        )
+        XCTAssertEqual(allMatches.count, 16)
+        if case let .exercise(first)? = allMatches.first {
+            XCTAssertEqual(first.id, exercises[0].id)
+        } else {
+            XCTFail("Expected exact match exercise first")
+        }
+
+        XCTAssertEqual(InputSuggestionPagination.initialCount(total: 16, pageSize: 30), 16)
+        XCTAssertEqual(InputSuggestionPagination.initialCount(total: 75, pageSize: 30), 30)
+        XCTAssertEqual(InputSuggestionPagination.nextCount(current: 30, total: 75, pageSize: 30), 60)
+        XCTAssertEqual(InputSuggestionPagination.nextCount(current: 60, total: 75, pageSize: 30), 75)
+        XCTAssertEqual(InputSuggestionPagination.nextCount(current: 75, total: 75, pageSize: 30), 75)
+        XCTAssertEqual(InputSuggestionPagination.initialCount(total: 75, pageSize: nil), 75)
+    }
+
     func testUnifiedSuggestionsMixExercisesAndFoodProfilesAndRespectPreferredKind() {
         let exercises = [
             ExerciseInputSuggestionBuilder.ExerciseInput(id: squatID, name: "牛奶箱深蹲")

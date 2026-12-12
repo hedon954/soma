@@ -67,6 +67,8 @@ enum ExerciseInputSuggestionBuilder {
         let name: String
         let aliases: [String]
         let isArchived: Bool
+        let normalizedNameKey: String
+        let normalizedAliasKeys: [String]
 
         init(
             id: UUID,
@@ -78,6 +80,10 @@ enum ExerciseInputSuggestionBuilder {
             self.name = name
             self.aliases = aliases
             self.isArchived = isArchived
+            normalizedNameKey = ExerciseInputSuggestionBuilder.searchKey(name)
+            normalizedAliasKeys = aliases
+                .map(ExerciseInputSuggestionBuilder.searchKey)
+                .filter { !$0.isEmpty }
         }
     }
 
@@ -105,13 +111,17 @@ enum ExerciseInputSuggestionBuilder {
         matchedRange: Range<String.Index>? = nil,
         exercises: [ExerciseInput],
         recentCapacities: [RecentCapacityInput],
-        limit: Int = defaultLimit
+        precomputedCapacities: [UUID: RecentCapacityInput]? = nil,
+        limit: Int? = defaultLimit
     ) -> [ExerciseInputSuggestion] {
         let queryKey = searchKey(query)
-        guard !queryKey.isEmpty, limit > 0 else { return [] }
+        if let limit, limit <= 0 {
+            return []
+        }
+        guard !queryKey.isEmpty else { return [] }
         let queryTokens = tokenizedQuery(query)
         let allowsSubsequence = containsCJK(queryKey) && queryKey.count >= 2
-        let latestByExercise = latestCapacities(recentCapacities)
+        let latestByExercise = precomputedCapacities ?? latestCapacities(recentCapacities)
 
         struct Ranked {
             let suggestion: ExerciseInputSuggestion
@@ -146,7 +156,7 @@ enum ExerciseInputSuggestionBuilder {
             )
         }
 
-        return matches
+        let sorted = matches
             .sorted { lhs, rhs in
                 if lhs.tier != rhs.tier {
                     return lhs.tier.rawValue < rhs.tier.rawValue
@@ -168,8 +178,16 @@ enum ExerciseInputSuggestionBuilder {
                     rhs.suggestion.exerciseName
                 ) == .orderedAscending
             }
-            .prefix(limit)
-            .map(\.suggestion)
+        if let limit {
+            return sorted.prefix(limit).map(\.suggestion)
+        }
+        return sorted.map(\.suggestion)
+    }
+
+    static func indexLatestCapacities(
+        _ values: [RecentCapacityInput]
+    ) -> [UUID: RecentCapacityInput] {
+        latestCapacities(values)
     }
 
     static func searchKey(_ value: String) -> String {
@@ -238,7 +256,7 @@ enum ExerciseInputSuggestionBuilder {
         queryTokens: [String],
         allowsSubsequence: Bool
     ) -> (tier: MatchTier, span: Int)? {
-        let nameKey = searchKey(exercise.name)
+        let nameKey = exercise.normalizedNameKey
         guard !nameKey.isEmpty else { return nil }
 
         if nameKey == queryKey {
@@ -248,7 +266,7 @@ enum ExerciseInputSuggestionBuilder {
             return (.prefix, queryKey.count)
         }
 
-        let aliasKeys = exercise.aliases.map(searchKey).filter { !$0.isEmpty }
+        let aliasKeys = exercise.normalizedAliasKeys
         if aliasKeys.contains(where: { $0 == queryKey || $0.hasPrefix(queryKey) }) {
             return (.aliasExactOrPrefix, queryKey.count)
         }

@@ -235,7 +235,7 @@
 | 暂存可解释 | 发送前缺少执行位置时用户消息显示「已暂存」，输入区上方显示待处理计数与“管理”入口；管理页按发送顺序列出内容摘要、状态和附件数量，支持左滑单删、清空全部与按顺序重试全部。执行失败后不再承诺自动继续；失败卡使用独立语义色，并只在右侧显示人工重试图标。 |
 | LLM 配置直出 | 「AI 服务」更名「LLM 配置」；顶部档位分段，平台/Base URL/API Key/模型同屏可改；模型、Base URL 与图片生成模型改动即落盘，不依赖返回时机，设置 Tab 与暂存管理入口始终从共享 `AIService` 读取同一值。 |
 | opencode | 默认 `https://opencode.ai/zen/v1`；端点拼接由测试覆盖。所有模型名一律不能推断多模态，只有模型目录明确字段可判断，否则未知。 |
-| 输入历史式建议 | `InputSuggestionList` 同时服务模型建议与聊天动作建议；动作建议最多 5 条、归档动作不出现、前缀命中优先，合并规则由 `ExerciseInputSuggestionBuilderTests` 覆盖。 |
+| 输入历史式建议 | `InputSuggestionList` 同时服务模型建议与聊天动作/标品建议；可视高度最多展示约 5 条，超出时以 `LazyVStack` 内部上下滚动并按 30 条增量分页兜底，归档动作不出现、高精度匹配优先，合并与分页规则由 `ExerciseInputSuggestionBuilderTests`、`CoachInputSuggestionBuilderTests` 覆盖。 |
 | 红线不破坏 | Tool Schema、幂等边界、missing-is-nil、本地优先与 BYOK 均未变化；暂存只推迟执行时机，队列完全保存在本机。 |
 
 ## ReAct 可靠性与上下文感知

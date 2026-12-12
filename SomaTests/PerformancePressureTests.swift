@@ -557,6 +557,55 @@ final class PerformancePressureTests: XCTestCase {
         XCTAssertEqual(snapshot.volume, 1_000_000)
     }
 
+    func testThousandExercisesAndFiveHundredFoodsFullMatchStaysFast() {
+        let exercises = (0 ..< 1000).map { index in
+            ExerciseInputSuggestionBuilder.ExerciseInput(
+                id: UUID(),
+                name: index % 4 == 0 ? "杠铃深蹲变式\(index)" : "哑铃推举动作\(index)",
+                aliases: index % 4 == 0 ? ["后蹲\(index)"] : ["推举\(index)"]
+            )
+        }
+        let capacities = exercises.enumerated().compactMap { index, exercise -> ExerciseInputSuggestionBuilder.RecentCapacityInput? in
+            guard index % 2 == 0 else { return nil }
+            return ExerciseInputSuggestionBuilder.RecentCapacityInput(
+                exerciseID: exercise.id,
+                date: Date(timeIntervalSince1970: Double(index) * 100),
+                text: "60kg 8×4组"
+            )
+        }
+        let foodProfiles = (0 ..< 500).map { index in
+            FoodProfileSuggestionInput(
+                id: UUID(),
+                canonicalName: index % 5 == 0 ? "低脂牛奶\(index)" : "高蛋白燕麦\(index)",
+                variantSpec: "250mL",
+                aliases: ["牛奶\(index)"],
+                updatedAt: Date(timeIntervalSince1970: Double(index) * 100)
+            )
+        }
+        let snapshot = CoachSuggestionSnapshot(
+            exercises: exercises,
+            recentCapacities: capacities,
+            latestWorkoutExerciseName: nil,
+            foodProfiles: foodProfiles
+        )
+
+        let started = CFAbsoluteTimeGetCurrent()
+        let broadMatches = CoachInputSuggestionBuilder.suggestions(
+            draft: "杠铃",
+            exercises: snapshot.exercises,
+            recentCapacities: snapshot.recentCapacities,
+            foodProfiles: snapshot.foodProfiles,
+            limit: nil,
+            precomputedCapacities: snapshot.latestCapacitiesByExerciseID,
+            precomputedFoodNameCounts: snapshot.foodCanonicalNameCounts
+        )
+        let elapsedSeconds = CFAbsoluteTimeGetCurrent() - started
+
+        XCTAssertEqual(broadMatches.count, 250)
+        // 单次按键匹配 1000 动作 + 500 标品远低于交互阈值，保持零掉帧。
+        XCTAssertLessThan(elapsedSeconds, 0.05)
+    }
+
     func testOneThousandMediaReferencesSelectOnlyUnretainedOrphans() {
         let stored = Set((0 ..< 1000).map { "PrivateMedia/fixture-\($0).jpg" })
         let retained = Set((0 ..< 500).map {

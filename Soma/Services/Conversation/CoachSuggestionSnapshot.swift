@@ -4,8 +4,10 @@ import SwiftData
 struct CoachSuggestionSnapshot: Equatable, Sendable {
     let exercises: [ExerciseInputSuggestionBuilder.ExerciseInput]
     let recentCapacities: [ExerciseInputSuggestionBuilder.RecentCapacityInput]
+    let latestCapacitiesByExerciseID: [UUID: ExerciseInputSuggestionBuilder.RecentCapacityInput]
     let latestWorkoutExerciseName: String?
     let foodProfiles: [FoodProfileSuggestionInput]
+    let foodCanonicalNameCounts: [String: Int]
 
     init(
         exercises: [ExerciseInputSuggestionBuilder.ExerciseInput],
@@ -15,8 +17,14 @@ struct CoachSuggestionSnapshot: Equatable, Sendable {
     ) {
         self.exercises = exercises
         self.recentCapacities = recentCapacities
+        latestCapacitiesByExerciseID = ExerciseInputSuggestionBuilder.indexLatestCapacities(
+            recentCapacities
+        )
         self.latestWorkoutExerciseName = latestWorkoutExerciseName
         self.foodProfiles = foodProfiles
+        foodCanonicalNameCounts = CoachInputSuggestionBuilder.canonicalNameCounts(
+            for: foodProfiles
+        )
     }
 
     static let empty = CoachSuggestionSnapshot(

@@ -45,33 +45,40 @@ struct CoachComposer: View {
     }
 
     /// 统一在输入区内计算训练动作与常吃标品模糊联想，键入不触达会话页。
+    /// 不设硬截断上限，由 `InputSuggestionList(scrollAfter: 5)` 以 `LazyVStack` 控制可视高度。
     var inputSuggestions: [CoachInputSuggestion] {
         CoachInputSuggestionBuilder.suggestions(
             draft: state.draft,
             exercises: suggestionSnapshot.exercises,
             recentCapacities: suggestionSnapshot.recentCapacities,
             foodProfiles: suggestionSnapshot.foodProfiles,
-            preferredKind: preferredSuggestionKind
+            preferredKind: preferredSuggestionKind,
+            limit: nil,
+            precomputedCapacities: suggestionSnapshot.latestCapacitiesByExerciseID,
+            precomputedFoodNameCounts: suggestionSnapshot.foodCanonicalNameCounts
         )
     }
 
     /// PRD 020：输入区同一时间最多一层内容上下文条，附件预览优先于联想建议。
     /// PRD 037：场馆切换与快捷按钮同属发送前控制，固定在同一个横向滚动行。
     enum ContextStrip {
-        case attachments, suggestions
+        case attachments
+        case suggestions([CoachInputSuggestion])
     }
 
-    var contextStrip: ContextStrip? {
+    private func resolvedContextStrip() -> ContextStrip? {
         if !state.attachments.isEmpty {
             return .attachments
         }
-        if !inputSuggestions.isEmpty {
-            return .suggestions
+        let suggestions = inputSuggestions
+        if !suggestions.isEmpty {
+            return .suggestions(suggestions)
         }
         return nil
     }
 
     var body: some View {
+        let strip = resolvedContextStrip()
         VStack(spacing: 8) {
             composerContextControls
 
@@ -83,7 +90,7 @@ struct CoachComposer: View {
                 )
             }
 
-            switch contextStrip {
+            switch strip {
             case .attachments:
                 AttachmentPreview(
                     attachments: state.attachments,
@@ -91,12 +98,14 @@ struct CoachComposer: View {
                         state.attachments.removeAll { $0.id == id }
                     }
                 )
-            case .suggestions:
+            case let .suggestions(suggestions):
                 InputSuggestionList(
-                    items: inputSuggestions.map(Self.suggestionItem),
-                    selectionHint: "填入所选训练动作或常吃标品名称"
+                    items: suggestions.map(Self.suggestionItem),
+                    selectionHint: "填入所选训练动作或常吃标品名称",
+                    scrollAfter: 5,
+                    pageSize: InputSuggestionPagination.defaultPageSize
                 ) { item in
-                    guard let suggestion = inputSuggestions.first(where: {
+                    guard let suggestion = suggestions.first(where: {
                         $0.id == item.id
                     }) else {
                         return

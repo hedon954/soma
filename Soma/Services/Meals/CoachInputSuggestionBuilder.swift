@@ -6,6 +6,11 @@ struct FoodProfileSuggestionInput: Equatable, Sendable {
     let variantSpec: String?
     let aliases: [String]
     let updatedAt: Date
+    let trimmedName: String
+    let cleanSpec: String?
+    let normalizedExactKey: String
+    let normalizedNameKey: String
+    let normalizedAliasEntries: [(raw: String, key: String)]
 
     init(
         id: UUID,
@@ -19,6 +24,25 @@ struct FoodProfileSuggestionInput: Equatable, Sendable {
         self.variantSpec = variantSpec
         self.aliases = aliases
         self.updatedAt = updatedAt
+        let trimmed = canonicalName.trimmingCharacters(in: .whitespacesAndNewlines)
+        trimmedName = trimmed
+        let trimmedSpec = variantSpec?.trimmingCharacters(in: .whitespacesAndNewlines)
+        cleanSpec = (trimmedSpec?.isEmpty == false) ? trimmedSpec : nil
+        normalizedExactKey = trimmed.lowercased()
+        normalizedNameKey = ExerciseInputSuggestionBuilder.searchKey(trimmed)
+        normalizedAliasEntries = aliases.compactMap { alias in
+            let key = ExerciseInputSuggestionBuilder.searchKey(alias)
+            guard !key.isEmpty else { return nil }
+            return (alias, key)
+        }
+    }
+
+    static func == (lhs: FoodProfileSuggestionInput, rhs: FoodProfileSuggestionInput) -> Bool {
+        lhs.id == rhs.id
+            && lhs.canonicalName == rhs.canonicalName
+            && lhs.variantSpec == rhs.variantSpec
+            && lhs.aliases == rhs.aliases
+            && lhs.updatedAt == rhs.updatedAt
     }
 }
 
@@ -192,23 +216,31 @@ enum CoachInputSuggestionBuilder {
         return (query, tokenStart ..< draft.endIndex)
     }
 
+    static func canonicalNameCounts(
+        for foodProfiles: [FoodProfileSuggestionInput]
+    ) -> [String: Int] {
+        foodProfiles.reduce(into: [String: Int]()) { counts, profile in
+            counts[profile.normalizedExactKey, default: 0] += 1
+        }
+    }
+
     static func foodProfileSuggestions(
         draft: String,
         foodProfiles: [FoodProfileSuggestionInput],
-        limit: Int = defaultLimit
+        precomputedNameCounts: [String: Int]? = nil,
+        limit: Int? = defaultLimit
     ) -> [FoodProfileInputSuggestion] {
-        guard limit > 0,
-              let token = extractTrailingFoodToken(in: draft)
-        else { return [] }
+        if let limit, limit <= 0 {
+            return []
+        }
+        guard let token = extractTrailingFoodToken(in: draft) else { return [] }
 
         let query = token.query
         let queryKey = ExerciseInputSuggestionBuilder.searchKey(query)
         let allowsSubsequence = ExerciseInputSuggestionBuilder.containsCJK(queryKey)
             && queryKey.count >= 2
 
-        let canonicalCounts = foodProfiles.reduce(into: [String: Int]()) { counts, profile in
-            counts[normalizedKey(profile.canonicalName), default: 0] += 1
-        }
+        let canonicalCounts = precomputedNameCounts ?? canonicalNameCounts(for: foodProfiles)
 
         struct RankedFood {
             let suggestion: FoodProfileInputSuggestion
@@ -217,12 +249,11 @@ enum CoachInputSuggestionBuilder {
         }
 
         let ranked = foodProfiles.compactMap { profile -> RankedFood? in
-            let name = profile.canonicalName.trimmingCharacters(in: .whitespacesAndNewlines)
+            let name = profile.trimmedName
             guard !name.isEmpty else { return nil }
-            let spec = profile.variantSpec?.trimmingCharacters(in: .whitespacesAndNewlines)
-            let cleanSpec = (spec?.isEmpty == false) ? spec : nil
+            let cleanSpec = profile.cleanSpec
+            let nameKey = profile.normalizedNameKey
 
-            let nameKey = ExerciseInputSuggestionBuilder.searchKey(name)
             let namePrefix = hasPrefix(name, query)
             let nameContains = name.localizedCaseInsensitiveContains(query)
             let specContains = cleanSpec?.localizedCaseInsensitiveContains(query) == true
@@ -238,12 +269,11 @@ enum CoachInputSuggestionBuilder {
                                                                         nameSubsequenceSpan == nil,
                                                                         allowsSubsequence
             {
-                profile.aliases.compactMap { alias -> (String, Int)? in
-                    let key = ExerciseInputSuggestionBuilder.searchKey(alias)
-                    guard let span = ExerciseInputSuggestionBuilder.subsequenceSpan(queryKey, in: key) else {
+                profile.normalizedAliasEntries.compactMap { entry -> (String, Int)? in
+                    guard let span = ExerciseInputSuggestionBuilder.subsequenceSpan(queryKey, in: entry.key) else {
                         return nil
                     }
-                    return (alias, span)
+                    return (entry.raw, span)
                 }.min { $0.1 < $1.1 }
             } else {
                 nil
@@ -258,7 +288,7 @@ enum CoachInputSuggestionBuilder {
                 return nil
             }
 
-            let hasDuplicateName = (canonicalCounts[normalizedKey(name)] ?? 0) > 1
+            let hasDuplicateName = (canonicalCounts[profile.normalizedExactKey] ?? 0) > 1
             let insertionText: String = if hasDuplicateName, let cleanSpec {
                 "\(name)（\(cleanSpec)）"
             } else {
@@ -307,7 +337,7 @@ enum CoachInputSuggestionBuilder {
             )
         }
 
-        return ranked
+        let sorted = ranked
             .sorted { lhs, rhs in
                 if lhs.matchRank != rhs.matchRank {
                     return lhs.matchRank < rhs.matchRank
@@ -321,8 +351,10 @@ enum CoachInputSuggestionBuilder {
                 return lhs.suggestion.insertionText
                     .localizedStandardCompare(rhs.suggestion.insertionText) == .orderedAscending
             }
-            .prefix(limit)
-            .map(\.suggestion)
+        if let limit {
+            return sorted.prefix(limit).map(\.suggestion)
+        }
+        return sorted.map(\.suggestion)
     }
 
     static func suggestions(
@@ -331,9 +363,13 @@ enum CoachInputSuggestionBuilder {
         recentCapacities: [ExerciseInputSuggestionBuilder.RecentCapacityInput],
         foodProfiles: [FoodProfileSuggestionInput],
         preferredKind: CoachInputSuggestionKind? = nil,
-        limit: Int = defaultLimit
+        limit: Int? = defaultLimit,
+        precomputedCapacities: [UUID: ExerciseInputSuggestionBuilder.RecentCapacityInput]? = nil,
+        precomputedFoodNameCounts: [String: Int]? = nil
     ) -> [CoachInputSuggestion] {
-        guard limit > 0 else { return [] }
+        if let limit, limit <= 0 {
+            return []
+        }
         let trimmedDraft = draft.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmedDraft.isEmpty else { return [] }
 
@@ -344,6 +380,7 @@ enum CoachInputSuggestionBuilder {
                 matchedRange: exerciseToken.range,
                 exercises: exercises,
                 recentCapacities: recentCapacities,
+                precomputedCapacities: precomputedCapacities,
                 limit: limit
             ).filter { item in
                 // 点选无任何改变（无历史记录且已输入完整动作名）时不再重复展示该条。
@@ -354,6 +391,7 @@ enum CoachInputSuggestionBuilder {
         let foodMatches = foodProfileSuggestions(
             draft: draft,
             foodProfiles: foodProfiles,
+            precomputedNameCounts: precomputedFoodNameCounts,
             limit: limit
         )
 
@@ -387,7 +425,7 @@ enum CoachInputSuggestionBuilder {
             ))
         }
 
-        return combined
+        let sorted = combined
             .sorted { lhs, rhs in
                 if lhs.preferredRank != rhs.preferredRank {
                     return lhs.preferredRank < rhs.preferredRank
@@ -407,8 +445,10 @@ enum CoachInputSuggestionBuilder {
                 }
                 return lhs.title.localizedStandardCompare(rhs.title) == .orderedAscending
             }
-            .prefix(limit)
-            .map(\.item)
+        if let limit {
+            return sorted.prefix(limit).map(\.item)
+        }
+        return sorted.map(\.item)
     }
 
     private static func stripLeadingPrefixes(
