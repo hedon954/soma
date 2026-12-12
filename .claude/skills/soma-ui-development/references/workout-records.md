@@ -6,6 +6,7 @@
 
 - `logicalSetIndex`
 - `side`
+- `alternating`
 - `kind`
 - `targetKind`
 - `reps` 或 `durationSeconds`
@@ -18,12 +19,14 @@
 
 ## 用户术语
 
-- 次数/时长和侧别配置只读取 `ExerciseDefinition`；记录 evidence 不得覆盖动作定义。旧 evidence 只有另一目标槽位时，编辑投影可把同一已记录数值解释到定义槽位，但不能改写重量、间歇、顺序或录像。
+- 默认次数/时长和侧别配置读取 `ExerciseDefinition`，但单次训练记录的侧别支持独立纠错（记录 evidence 不得静默覆盖动作定义）。旧 evidence 只有另一目标槽位时，编辑投影可把同一已记录数值解释到定义槽位，但不能改写重量、间歇、顺序或录像。
 
-- 字段类别叫“侧别”。
-- `.none` 或无侧别证据显示“双侧同时”。
-- 同一 `logicalSetIndex` 包含左、右 effort 时显示“左右各做”。
-- 单独左或右显示“仅左”“仅右”。
+- 字段类别叫“侧别”，完整支持五种做法：
+  - `.none` 或无侧别证据显示“双侧同时”。
+  - 同一 `logicalSetIndex` 包含左、右 effort 且标记 `alternating == true` 时显示“左右交替”（无换侧间歇）。
+  - 同一 `logicalSetIndex` 包含左、右 effort 且非交替时显示“左右各做”（保留换侧间歇）。
+  - 单独左或右显示“仅左”“仅右”。
+- 聊天内联动作卡支持直接点击侧别 chip 切换本次做法，拆侧或合侧时弹出确认避免容量翻倍。
 - `targetKind` 只显示“次数”或“时长”。
 
 不要显示“1 组、2 组、3 组”等组号标签。自然顺序和分段进度负责定位；校验错误和 VoiceOver 可以朗读序号来帮助定位。

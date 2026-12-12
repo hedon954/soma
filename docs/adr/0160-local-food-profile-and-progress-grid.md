@@ -26,7 +26,8 @@
    - `FoodProfileNutritionScaler` 统一按 `actualAmount / referenceAmount`（或经 `servingGrams` 换算 `serving ↔ g/mL`）确定性缩放；`kJ → kcal`（÷ 4.184）仅在入档时换算一次；未知宏量保持 `nil`，单位不可换算时返回 `nil` 不猜测。
    - 历史 `MealEntry` 保留当时写入的营养快照；更正或删除 `FoodProfile` 只影响之后的新引用，绝不回改历史餐食。
 4. **Chat-first 工具、对话流一键确认推荐卡与进展页 3×2 入口归位**：
-   - 新增固定工具 `search_food_profiles`（只读检索）、`propose_food_profile`（非写入推荐草稿，在对话流内生成单品一键确认卡，不混入同餐非标品，支持按 `source_turn_id` + `source_image_index` 跨轮定位原图）与 `update_food_profile`（仅更新已有标品的营养信息或直接复用历史原图更换封面，禁止 Agent 自行静默新建标品），iOS 与 Server 双端同步注册；当拍照记餐识别到尚未建档的标品时，教练直接在对话流弹出 `CoachFoodProfileDraftCard` 供用户一键「确认存为标品」（卡片订阅 `ModelContext.didSave` 保持状态实时同步），无需跳转饮食详情页；标品详情页支持点击封面直接从历史饮食/聊天照片或相册更换封面图，饮食详情页亦保留一键「存为常吃标品」入口。
+   - 新增固定工具 `search_food_profiles`（只读检索）、`propose_food_profile`（非写入推荐草稿，在对话流内生成单品一键确认卡，不混入同餐非标品，支持按 `source_turn_id` + `source_image_index` 跨轮定位原图）与 `update_food_profile`（仅更新已有标品的营养信息或直接复用历史原图更换封面，禁止 Agent 自行静默新建标品），iOS 与 Server 双端同步注册；检索与推荐流程收口至饮食分析 Skill，无 Skill 拍照记餐同样自动触发；当拍照记餐识别到尚未建档的标品时，教练直接在对话流弹出 `CoachFoodProfileDraftCard` 供用户一键「确认存为标品」（按钮采用柔和语义色风格，卡片订阅 `ModelContext.didSave` 保持状态实时同步），无需跳转饮食详情页；标品详情页支持点击封面直接从历史饮食/聊天照片或相册更换封面图，饮食详情页亦保留一键「存为常吃标品」入口。
+   - 教练输入框支持常吃标品（绿色标签图标）与训练动作混排的句尾模糊联想（规范名、规格、别名及中文有序子序列匹配），点选仅局部替换句尾片段并填入标品名（同名多规格自动附括号规格消歧，绝不写入热量或宏量数字），发送后由饮食分析 Skill 按实际用量确定性缩放。
    - 在 `ProgressResourceLinks` 进展页底部 3×2 网格中**移除「足迹」界面入口并替换为「常吃标品」**（`.meal` 绿色语义色，与「健身房」「动作库」共同构成个人资产行）；底层 `CoachMessage.locationData`、`LocationContextService`、`FootprintsView` 与备份逻辑保持完整不删。
 
 ## 结果

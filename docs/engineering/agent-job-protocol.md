@@ -58,6 +58,7 @@ PostgreSQL 是远程任务事实来源。SSE、APNs、`LISTEN/NOTIFY` 和 Live A
 - 聊天 operation：原生 `toolCallID` 作为 `operationID`，本地、远程、重连和重放均更新同一张卡；
   旧 Event 缺少该字段时按既有 Span/status 兼容。
 - 本地 mutation：`turnID + normalizedToolSignature` 由 Receipt 幂等。
+- 执行轨道隔离（ADR 0158）：本地 `AgentJob.laneRaw` 区分 `.chat`（单数据空间全局 FIFO 串行）与 `.workflow`（独立并发工作流轨道，如动作评估子会话）；任一轨道暂存、等待用户或失败不阻塞另一轨道，`.workflow` 仅通过只读工具白名单保证并发写安全。
 - 产品效果：依靠稳定 ID 和幂等收敛为一次，不宣称传输恰好一次。
 
 ## 状态机

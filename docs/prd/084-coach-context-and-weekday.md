@@ -6,7 +6,7 @@
 - 修订自：
   - [PRD 000](000-origin-through-0.0.11.md)（滚动窗口、历史画面与消息时间）
   - [PRD 083](083-coach-input-and-training-metadata.md)（教练输入与当轮连续性）
-- 后续修订：[PRD 085](085-coach-history-and-async-assessment.md)（提议：星期的展示位置）
+- 后续修订：[PRD 085](085-coach-history-and-async-assessment.md)（星期的展示位置）
 - 下游落地：[ADR 0155](../adr/0155-fixed-system-prompts.md)、[ADR 0156](../adr/0156-session-media-stays-in-history.md)、[ADR 0157](../adr/0157-context-window-and-prefix-dedup.md)、[BUG 0079](../bugs/0079-feedback-composer-visibility-and-success.md)、[BUG 0080](../bugs/0080-image-context-lost-on-next-turn.md)
 
 ## 教练

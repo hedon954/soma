@@ -29,6 +29,7 @@ Prompt 不声明 Tool 名称或 Schema。判断发生在 ReAct Loop 开始时，
 - 未选快捷按钮时注册当前执行方式可用的全部 Tool，含 `load_skill`、`read_session_media`（本机直连）与 `ask_user_questions`。Skill 目录完整可见。`get_daily_energy` 与 `read_session_media` 仅由 App 直连的模型调用。
 - 选中快捷按钮：只暴露该按钮 `toolNames` 与当前协议的交集；按钮绑定 Skill 时首轮直载完整
   Markdown 与专属上下文。ADR 0082 之后曝光边界由按钮持有，Skill 不再声明工具。
+- `.workflow` 独立动作评估子会话（ADR 0158）仅暴露只读查询白名单（动作库元数据、`list_workouts(exercise_id:)` 等），不暴露任何写训练、写饮食或写身体记录的工具，从协议层避免与主 `.chat` 轨道并发写入冲突。
 - `ask_user_questions` 与 `read_session_media`（本机直连）始终可用；按钮绑定的确定性操作仍须在当前业务工具曝光范围内。
 - 分组（`AgentToolGroup`）只是设置页里勾选工具的分类，不是运行时单位。
 - 已经预加载的事实足够时不得重复查询。
@@ -55,7 +56,7 @@ Prompt 不声明 Tool 名称或 Schema。判断发生在 ReAct Loop 开始时，
 
 ## 输入契约
 
-- `ask_user_questions` Schema v1 接收 1–3 个问题，每题最多 6 个选项。可选 `selection` 为 `single` 或 `multiple`；设置后 `allows_custom_input` 必须为 true，选项不能绑定 action，点按只改变选中。`text` 是用户口吻的完整句子；
+- `ask_user_questions` Schema v1 接收 1–3 个问题，每题最多 6 个选项。可选 `selection` 为 `single` 或 `multiple`；设置后 `allows_custom_input` 必须为 true，选项不能绑定 action，点按只改变选中（多选组装回答仅在属于训练计划提问时附加 `关于这份训练计划：` 前缀，非训练计划问答不附加该前缀）。`text` 是用户口吻的完整句子；
   可选 `action` 绑定当前已开放工具及完整 `arguments_json`，`allows_custom_input` 控制自由输入。
   提问不执行绑定操作；用户点击后重新校验并执行，不需要模型续跑。递归提问、Skill 加载、反馈外发和媒体复盘不能绑定。
 - 业务 `record_id`、`exercise_id`、`program_id`、`schedule_id`、计划动作 ID 均为正 `Int64`；UUID 只留给
@@ -75,10 +76,10 @@ Prompt 不声明 Tool 名称或 Schema。判断发生在 ReAct Loop 开始时，
   省略时使用 Job 从原始用户 Turn 冻结的 `defaultOccurredAt`，重试、排队和跨午夜不会漂移。
   `defaultOccurredAt` 保留发送时刻的钟点，不是业务日零点；用户没有明确说时间就应省略。
 - list/get/create/update/delete 彼此独立；get/update/delete 必须传对应领域的精确 Int64 ID。`list_workouts`、`list_meals`、`list_body_entries` 均支持可选 `cursor` 分页（`limit` 默认 10、上限 30）；`list_workouts` 支持 `exercise_id` 与 `muscle_group` 筛选，通过过采样排除日常活动并附带 `exercise_id`/`primary_muscles`/`secondary_muscles`/`session_id`/`program_name`；`list_meals` 支持 `date_from`/`date_to`、`meal_type`、`query` 与 `include_items` 组合检索。
-- `create_workout`/`update_workout` 显式提供本次 `target_kind` 与 `laterality`；每条
+- `create_workout`/`update_workout` 显式提供本次 `target_kind` 与 `laterality`（支持五种做法：`none` 双侧同时、`alternating` 左右交替、`both` 左右各做、`left` 仅左、`right` 仅右）；每条
   `set_entries` 包含 `logical_set_index`、`side`、`target_kind`、对应的 `reps` 或
-  `duration_seconds`、可选外部重量和 `rest_seconds`。左右各做必须把同一逻辑组拆成 left/right
-  efforts；`.none` 与左右 effort 冲突返回可重试字段错误。本次 evidence 优先于动作库 fallback。
+  `duration_seconds`、可选外部重量和 `rest_seconds`。`both`（左右各做）与 `alternating`（左右交替，落盘 `alternating: true` 且无换侧间歇）均须把同一逻辑组拆成 left/right
+  efforts；`.none` 与左右 effort 冲突返回可重试字段错误。本次写入只反映当次记录 evidence，不再静默覆写 `ExerciseDefinition` 默认侧别或目标类型。
 - 新模型调用只广告当前 Schema；create 的 v2/v3 和其他 Tool 明确声明的旧版本仅用于恢复已持久
   Job，仍执行闭合字段、类型、范围与关系校验。
 - 训练提供可选 `calories_scope: active|gross|unknown`，只根据明确证据保存口径；`metGross` 仅由本地公式写入。

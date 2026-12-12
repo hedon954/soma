@@ -13,7 +13,7 @@
 的 PostgreSQL。修改模型或 migration 时，必须在同一个变更中同步本文。
 
 - 状态：当前 schema 快照；与字段和注册模型门禁同步
-- 最近同步：2026-11-03
+- 最近同步：2026-12-12
 - SwiftData 注册来源：[`Soma/App/SomaApp.swift`](../../Soma/App/SomaApp.swift)
 - SwiftData 版本与启动迁移来源：[`Soma/Models/SomaDataMigration.swift`](../../Soma/Models/SomaDataMigration.swift)
 - SwiftData 字段来源：[`Soma/Models/`](../../Soma/Models)
@@ -139,7 +139,7 @@ WorkoutEntry.calorieScopeRaw 为新增可空字符串，明确 active / gross / 
 | `ExternalSyncCursor.cursorData` | 外部 provider 自有 cursor 数据 |
 | `MealEntry.itemsData` | `[MealItem]`，每项包含稳定 ID、名称、可选份量、热量与三大宏量 |
 | 各记录与消息的 `mediaAttachmentsData` | `[MediaAttachmentReference]` |
-| `WorkoutEntry.setEntriesData` | `[WorkoutSetEvidence]`；V5 可含 logical set index、side、kind、target kind、reps/duration、重量、休息与录像 |
+| `WorkoutEntry.setEntriesData` | `[WorkoutSetEvidence]`；V5 可含 logical set index、side、alternating、kind、target kind、reps/duration、重量、休息与录像 |
 | `ExerciseDefinition.primaryMusclesData`、`secondaryMusclesData`、`movementPatternsData` | `[String]`。肌群数组可包含 `MuscleGroup` 稳定 ID 或旧版名称，动作模式仍为名称。 |
 | `ExerciseDefinition.userDemoVideosData` | `[MediaAttachmentReference]` |
 | `ExerciseDefinition.guidanceVideosData` | `[ExerciseVideoSource]` |
@@ -171,9 +171,10 @@ erDiagram
     GymProfile ||--o{ GymMedia : "gymID"
     GymProfile o|--o{ WorkoutSession : "gymID"
 
-    ExerciseDefinition ||--o{ WorkoutEntry : "exerciseID"
+    ExerciseDefinition ||--o{ WorkoutEntry : "exerciseID / workoutEntryIDs"
     ExerciseDefinition ||--o{ TemplateExercise : "exerciseID"
     ExerciseDefinition ||--o{ ExercisePerformance : "exerciseID"
+    ExerciseDefinition ||--o{ MovementAssessment : "exerciseID"
     ExerciseDefinition o|--o{ ExerciseDefinition : "mergedIntoID"
     ExerciseDefinition ||--o{ ExerciseMergeRecord : "source/targetExerciseID"
 
@@ -192,6 +193,8 @@ erDiagram
 erDiagram
     ConversationSession ||--o{ CoachMessage : "sessionID"
     ConversationSession ||--o{ AgentJob : "sessionID"
+    ConversationSession ||--o| MovementAssessment : "childSessionID"
+    ConversationSession ||--o{ MovementAssessment : "originSessionID"
     CoachMessage ||--o| AgentJob : "userMessageID"
     AgentJob o|--o| CoachMessage : "responseMessageID"
     CoachMessage o|--o| AgentTrace : "agentTraceID"

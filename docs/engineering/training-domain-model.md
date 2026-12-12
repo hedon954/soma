@@ -74,8 +74,9 @@ WorkoutSession
 | `canonicalName` | String | 当前数据空间规范化后唯一 |
 | `movementPattern` | String? | 用户或内容元数据，缺失为空 |
 | `equipmentKind` | String? | 不参与本地语义去重 |
-| `laterality` | enum? | 空为未配置；展示默认全身。取值 none/both/left/right |
+| `laterality` | enum? | 空为未配置；展示默认双侧同时。取值 `none`/`alternating`/`both`/`left`/`right`（其中 `alternating` 表示左右交替、无换侧间歇，`both` 表示左右各做、先完一侧再换侧） |
 | `targetKind` | enum? | 空为未配置；展示默认按次数。取值 repetitions/duration |
+| `workoutEntryIDsData` | Data | 按 `(date, id)` 升序编码的关联非日常活动 `WorkoutEntry.id` 双向索引，`.last` 指向最新训练记录（ADR 0161） |
 | `angleOrVariation` | String? | 只保存明确事实 |
 | `status` | enum | active/archived |
 | `createdAt/updatedAt` | Date | 本地时间事实 |
@@ -284,8 +285,9 @@ Tool 可创建、调整计划和在用户明确意图下启动一次带练。完
 3. 通过动作上的双向索引 `workoutEntryIDs.last` 直接按 ID 定位该动作最近一条有效训练事实（仅在最新记录缺有效数据时沿该动作 ID 列表向前回退，不扫描全库 `WorkoutEntry`）；
 4. 建议行摘要将连续同值组压缩为一段（忽略逐组计时抖动与未展示的 `kind` 差异），仅在各组间歇一致时保留 `换侧Xs` / `间歇Ys`，支持纯时长记录，不为缺失历史编造数值；
 5. 点选动作后按句尾匹配片段原位写入「动作名：最近一次紧凑摘要」（若整句等于建议文本则同时绑定精确 `ExerciseQuickRecordDraft`）；
-6. 遇到冒号后的数值或末尾数量参数时收起联想，不干扰用户修改重量/次数；
-7. 用户编辑或发送前不落业务数据。
+6. 候选超过 5 条时在 `InputSuggestionList`（`scrollAfter: 5`、`LazyVStack`）内上下滚动并按每批 30 条增量分页兜底，输入变化时自动回顶重置页数；
+7. 遇到冒号后的数值或末尾数量参数时收起联想，不干扰用户修改重量/次数；
+8. 用户编辑或发送前不落业务数据。
 
 最近记录的选择规则只有：同动作 ID、发生时间最新、没有被删除。第一版不比较疲劳、动作顺序、
 计划来源或器械环境。

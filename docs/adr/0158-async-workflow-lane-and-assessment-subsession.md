@@ -95,7 +95,7 @@ Soma 的日常教练主流程采用单数据空间全局 FIFO 的 `AgentJob` 队
 
 - [PRD 085 · Soma 0.0.40 教练历史查询、边界收口与独立异步评估](../prd/085-coach-history-and-async-assessment.md)
 - [0.0.40 技术方案](../../.cursor/plans/2026-12-09-soma-0.0.40-tdd.md)
-- [ADR 0000 · 0.0.35 及更早收口](0000-origin-through-0.0.11.md)
+- [ADR 0000 · 0.0.37 及更早收口](0000-origin-through-0.0.11.md)
 - [ReAct 协议](../react-agent.md)
 - [远程 Job 协议](../engineering/agent-job-protocol.md)
 - 相关源码：`Soma/Models/AgentJob.swift`、`Soma/Models/ConversationSession.swift`、`Soma/Services/Conversation/ConversationProcessingService.swift`
