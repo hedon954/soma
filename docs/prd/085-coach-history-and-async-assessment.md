@@ -2,7 +2,7 @@
 
 - 状态：已实现；单元测试、Server 测试与 iPhone 17 Pro 模拟器回归通过，真机复验见已知限制
 - 日期：2026-12-12
-- 版本：0.0.40（构建 44），基线为 0.0.39（构建 43）
+- 版本：0.0.40（构建 45），基线为 0.0.39（构建 43）
 - 修订自：[PRD 000](000-origin-through-0.0.11.md)（缺餐撤回、饮食纠错与训练依据）、[PRD 084](084-coach-context-and-weekday.md)（星期的展示位置）
 - 下游落地：[ADR 0158](../adr/0158-async-workflow-lane-and-assessment-subsession.md)（异步工作流轨道与动作评估独立子会话）、[ADR 0159](../adr/0159-meal-skip-timeline-events.md)（饮食「没吃」与撤回时间线持久化事件卡）、[ADR 0160](../adr/0160-local-food-profile-and-progress-grid.md)（带营养表常吃标品档案与进展页入口归位）
 - 技术设计：[0.0.40 技术方案](../../.cursor/plans/2026-12-09-soma-0.0.40-tdd.md)

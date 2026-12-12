@@ -9,7 +9,7 @@ settings:
     SWIFT_VERSION: "5.0"
     DEVELOPMENT_TEAM: ""
     CODE_SIGN_STYLE: Automatic
-    CURRENT_PROJECT_VERSION: 44
+    CURRENT_PROJECT_VERSION: 45
     MARKETING_VERSION: 0.0.40
 packages:
   SwiftOpenAI:
