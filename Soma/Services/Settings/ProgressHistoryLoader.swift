@@ -26,19 +26,13 @@ actor ProgressHistoryLoader {
         let plannedDays = try await EnergyPlanForecastLoader.load(in: modelContainer)
         let start = calendar.date(byAdding: .day, value: -56, to: window.start) ?? window.start
         let end = window.end
-        var workouts = try read(FetchDescriptor<WorkoutEntry>(
+        let workoutRows = try read(FetchDescriptor<WorkoutEntry>(
             predicate: #Predicate { $0.date >= start && $0.date < end }, sortBy: [SortDescriptor(\.date)]
-        )) { workout in
-            try ProgressHistoryRecord(
-                activity: .workout(workout), calories: workout.dailyActivity?[.activeEnergy].value ?? workout.estimatedCalories.map(Double.init),
-                calorieMET: workout.calorieMET, activeEnergyKilocalories: workout.dailyActivity?[.activeEnergy].value,
-                isDailyActivity: workout.isDailyActivity, dailyActivity: workout.dailyActivity,
-                dailyActivitySource: workout.isDailyActivity ? workout.dailyActivityWinningSource : nil,
-                trainingEvidence: trainingEvidence(workout), volume: workout.estimatedVolume,
-                logicalSets: Self.workingSetCount(workout), exerciseID: workout.exerciseID,
-                durationSeconds: (workout.calorieDurationMinutes ?? workout.durationMinutes.map(Double.init))
-                    .map { $0 * 60 }
-            )
+        )) { $0 }
+        var workouts: [ProgressHistoryRecord] = []
+        workouts.reserveCapacity(workoutRows.count)
+        for workout in workoutRows {
+            try workouts.append(historyRecord(for: workout))
         }
         var definitions: [UUID: ExerciseContent] = [:]
         for id in Set(workouts.compactMap(\.exerciseID)) {
@@ -105,20 +99,53 @@ actor ProgressHistoryLoader {
         }
         let unique = Dictionary(contexts.map { ($0.key, $0) }, uniquingKeysWith: { _, last in last }).values
         let decoder = JSONDecoder()
-        let facts = try unique.map { entry in
-            try EnergyContextFacts(date: entry.date, timeZoneIdentifier: entry.timeZoneIdentifier,
-                                   lifestyle: entry.lifestyleData.map { try decoder.decode(EnergyLifestyleFacts.self, from: $0) },
-                                   confirmation: entry.confirmationData.map { try decoder.decode(EnergyDayConfirmation.self, from: $0) },
-                                   learningPaused: entry.learningPaused,
-                                   skippedMeals: Set(entry.skippedMealsData.map { try decoder.decode([MealType].self, from: $0) } ?? []))
+        var facts: [EnergyContextFacts] = []
+        facts.reserveCapacity(unique.count)
+        for entry in unique {
+            try facts.append(decodedContext(entry, decoder: decoder))
         }
-        return try .init(
+        return try EnergyProjectionFacts(
             contexts: facts,
-            activity: latestEvidence(.healthActivity, from: start, to: end).map { try decoder.decode(HealthActivityDayEvidence.self, from: $0.payload) },
-            references: latestEvidence(.reference, from: start, to: end, carry: true).map { try decoder.decode(EnergyReferenceDay.self, from: $0.payload) },
-            reviews: latestEvidence(.calibration, from: start, to: end, carry: true).map { try decoder.decode(EnergyCalibrationReview.self, from: $0.payload) },
-            associations: latestEvidence(.association, from: start, to: end).map { try decoder.decode(EnergyTrainingAssociations.self, from: $0.payload) }
+            activity: decodedEvidence(HealthActivityDayEvidence.self, kind: .healthActivity, from: start, to: end, decoder: decoder),
+            references: decodedEvidence(EnergyReferenceDay.self, kind: .reference, from: start, to: end, carry: true, decoder: decoder),
+            reviews: decodedEvidence(EnergyCalibrationReview.self, kind: .calibration, from: start, to: end, carry: true, decoder: decoder),
+            associations: decodedEvidence(EnergyTrainingAssociations.self, kind: .association, from: start, to: end, decoder: decoder)
         )
+    }
+
+    private func decodedContext(_ entry: EnergyContextEntry, decoder: JSONDecoder) throws -> EnergyContextFacts {
+        let lifestyle: EnergyLifestyleFacts? = if let data = entry.lifestyleData {
+            try decoder.decode(EnergyLifestyleFacts.self, from: data)
+        } else {
+            nil
+        }
+        let confirmation: EnergyDayConfirmation? = if let data = entry.confirmationData {
+            try decoder.decode(EnergyDayConfirmation.self, from: data)
+        } else {
+            nil
+        }
+        let skippedMeals: Set<MealType> = if let data = entry.skippedMealsData {
+            try Set(decoder.decode([MealType].self, from: data))
+        } else {
+            []
+        }
+        return EnergyContextFacts(
+            date: entry.date, timeZoneIdentifier: entry.timeZoneIdentifier, lifestyle: lifestyle,
+            confirmation: confirmation, learningPaused: entry.learningPaused, skippedMeals: skippedMeals
+        )
+    }
+
+    private func decodedEvidence<Value: Decodable>(
+        _ type: Value.Type, kind: EnergyEvidenceKind, from start: Date, to end: Date,
+        carry: Bool = false, decoder: JSONDecoder
+    ) throws -> [Value] {
+        let rows = try latestEvidence(kind, from: start, to: end, carry: carry)
+        var values: [Value] = []
+        values.reserveCapacity(rows.count)
+        for row in rows {
+            try values.append(decoder.decode(type, from: row.payload))
+        }
+        return values
     }
 
     private func latestEvidence(_ kind: EnergyEvidenceKind, from start: Date, to end: Date, carry: Bool = false) throws -> [EnergyEvidenceEntry] {
@@ -153,11 +180,41 @@ actor ProgressHistoryLoader {
                 intervals = [.init(start: session.startedAt, end: end)]
             }
         }
-        return .init(id: "soma:" + workout.id.uuidString, source: "Soma", activityType: workout.exercise,
-                     scope: workout.calorieScope, kilocalories: workout.estimatedCalories.map(Double.init), met: workout.calorieMET,
-                     durationHours: (workout.calorieDurationMinutes ?? workout.durationMinutes.map(Double.init)).map { $0 / 60 },
-                     start: intervals.map(\.start).min(), end: intervals.map(\.end).max(),
-                     sessionIdentity: workout.sourceWorkoutSessionID.map { "soma-session:" + $0.uuidString })
+        let kilocalories = workout.estimatedCalories.map(Double.init)
+        let recordedMinutes = workout.durationMinutes.map(Double.init)
+        let durationMinutes = workout.calorieDurationMinutes ?? recordedMinutes
+        let durationHours = durationMinutes.map { minutes in minutes / 60 }
+        let start = intervals.map(\.start).min()
+        let end = intervals.map(\.end).max()
+        let sessionIdentity = workout.sourceWorkoutSessionID.map { sessionID in
+            "soma-session:" + sessionID.uuidString
+        }
+        return EnergyTrainingEvent(
+            id: "soma:" + workout.id.uuidString, source: "Soma", activityType: workout.exercise,
+            scope: workout.calorieScope, kilocalories: kilocalories, met: workout.calorieMET,
+            durationHours: durationHours, start: start, end: end, sessionIdentity: sessionIdentity
+        )
+    }
+
+    private func historyRecord(for workout: WorkoutEntry) throws -> ProgressHistoryRecord {
+        let activeEnergy = workout.dailyActivity?[.activeEnergy].value
+        let estimatedCalories = workout.estimatedCalories.map(Double.init)
+        let recordedMinutes = workout.durationMinutes.map(Double.init)
+        let durationMinutes = workout.calorieDurationMinutes ?? recordedMinutes
+        return try ProgressHistoryRecord(
+            activity: .workout(workout),
+            calories: activeEnergy ?? estimatedCalories,
+            calorieMET: workout.calorieMET,
+            activeEnergyKilocalories: activeEnergy,
+            isDailyActivity: workout.isDailyActivity,
+            dailyActivity: workout.dailyActivity,
+            dailyActivitySource: workout.isDailyActivity ? workout.dailyActivityWinningSource : nil,
+            trainingEvidence: trainingEvidence(workout),
+            volume: workout.estimatedVolume,
+            logicalSets: Self.workingSetCount(workout),
+            exerciseID: workout.exerciseID,
+            durationSeconds: durationMinutes.map { minutes in minutes * 60 }
+        )
     }
 
     private func read<Model: PersistentModel, Value>(
