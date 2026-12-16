@@ -77,6 +77,7 @@ jobs:
       - name: Build for analysis
         env:
           SOMA_BUILD_DESTINATION: "generic/platform=iOS Simulator"
+          SOMA_BUILD_ARCHS: arm64
           SOMA_BUILD_VERBOSE: "1"
         run: ./scripts/xcodebuild.sh build
 

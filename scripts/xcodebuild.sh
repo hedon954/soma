@@ -83,6 +83,10 @@ case "$action" in
       quiet_flag=""
       extra_flags+=("-showBuildTimingSummary")
     fi
+    # 通用模拟器目标默认编译全部架构；CodeQL 只需分析一套源码，固定单架构可省去一半编译。
+    if [[ -n "${SOMA_BUILD_ARCHS:-}" ]]; then
+      extra_flags+=("ARCHS=${SOMA_BUILD_ARCHS}" "ONLY_ACTIVE_ARCH=YES")
+    fi
     ;;
   resolve)
     mkdir -p "$root_dir/build"
