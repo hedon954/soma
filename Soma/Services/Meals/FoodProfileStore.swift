@@ -152,13 +152,18 @@ enum FoodProfileStore {
         guard !trimmed.isEmpty else {
             return Array(all.prefix(limit))
         }
-        let matched = all.filter { profile in
-            profile.canonicalName.localizedCaseInsensitiveContains(trimmed)
-                || (profile.variantSpec?.localizedCaseInsensitiveContains(trimmed) ?? false)
-                || (profile.barcode?.localizedCaseInsensitiveContains(trimmed) ?? false)
-                || profile.aliases.contains { $0.localizedCaseInsensitiveContains(trimmed) }
+        let fields = all.map { profile in
+            FoodProfileSearchFields(
+                canonicalName: profile.canonicalName,
+                variantSpec: profile.variantSpec,
+                aliases: profile.aliases,
+                barcode: profile.barcode,
+                updatedAt: profile.updatedAt
+            )
         }
-        return Array(matched.prefix(limit))
+        return FoodProfileSearchMatcher.rankedIndices(query: trimmed, candidates: fields)
+            .prefix(limit)
+            .map { all[$0] }
     }
 
     static func delete(_ profile: FoodProfile, in context: ModelContext) throws {
