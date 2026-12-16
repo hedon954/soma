@@ -5,6 +5,7 @@
 - 版本：0.0.40
 - 维护者：Soma maintainers
 - 修订自：[ADR 0000](0000-origin-through-0.0.11.md)（饮食营养档案持久化与进展页底部 3×2 资源网格入口）
+- 后续修订：[ADR 0162](0162-food-profile-items-and-agent-write-guards.md)（饮食菜品直接引用 `food_profile_id`，营养由本机缩放；检索改为分词与中文子序列匹配）
 - 后续替代：暂无
 - 上游依据：[PRD 085](../prd/085-coach-history-and-async-assessment.md)
 - 下游落地：[数据库结构与 ER 图](../engineering/database-schema.md)、[Agent Tool 目录](../engineering/agent-tool-catalog.md)

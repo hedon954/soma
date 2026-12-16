@@ -1,5 +1,6 @@
 # Agent Tool 目录
 
+- 后续修订：[ADR 0162](../adr/0162-food-profile-items-and-agent-write-guards.md)（饮食菜品可引用 `food_profile_id` 由本机缩放；合并意图授权删除；动作改名守卫）
 - 后续修订：[ADR 0160](../adr/0160-local-food-profile-and-progress-grid.md)（新增本地常吃标品工具 `search_food_profiles` / `propose_food_profile` / `update_food_profile`）
 - 后续修订：[ADR 0153](../archive/0.0.37/adr/0153-agent-daily-energy-read.md)（本机 Agent 只读当日日账）
 - 后续修订：[ADR 0141](../archive/0.0.27/adr/0141-coach-training-schedule-draft.md)（增加不落库的 `propose_training_schedule`）

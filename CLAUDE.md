@@ -1,6 +1,7 @@
 # Soma Engineering Principles
 
 - 后续修订：
+  - [ADR 0163](docs/adr/0163-health-body-excludes-coros.md)（Apple 健康身体记录排除 COROS 资料回写）
   - [ADR 0153](docs/archive/0.0.37/adr/0153-agent-daily-energy-read.md)（明确请求时允许模型读取「进展」显示的当日日账）
   - [PRD 081](docs/archive/0.0.36/prd/081-training-energy-in-total.md)、[ADR 0151](docs/archive/0.0.36/adr/0151-training-energy-in-total.md)（预估总消耗独立加入训练列表消耗）
   - [PRD 080](docs/archive/0.0.35/prd/080-healthkit-body-mass.md)、[ADR 0149](docs/archive/0.0.33/adr/0149-healthkit-body-mass.md)、[ADR 0150](docs/archive/0.0.35/adr/0150-healthkit-body-daily-records.md)（Apple 健康体重导入、每日一条记录、来源图标与身体曲线）

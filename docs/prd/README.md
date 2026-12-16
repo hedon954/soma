@@ -8,6 +8,7 @@
 | 0.0.38 | [PRD 083](083-coach-input-and-training-metadata.md) | 教练输入稳定性、训练元数据与进展明细 |
 | 0.0.39 | [PRD 084](084-coach-context-and-weekday.md) | 教练上下文连续性、压缩结果与日期星期 |
 | 0.0.40 | [PRD 085](085-coach-history-and-async-assessment.md) | 教练历史查询、边界收口、时间线没吃事件卡、独立异步动作评估与常吃标品（配套[技术方案](../../.cursor/plans/2026-12-09-soma-0.0.40-tdd.md)） |
+| 0.0.41 | [PRD 086](086-food-profile-logging-and-body-sources.md) | 标品直接入账与合并、动作改名守卫、Apple 健康身体记录排除 COROS、会话回到底部（配套[技术方案](../../.cursor/plans/2026-12-16-soma-0.0.41-tdd.md)） |
 
 每次发布，把滑出窗口的原文移入[文档归档](../archive/README.md)，将仍有效的边界合并进压缩起点。
 窗口内最早文档的前驱指向起点。同一修订的正向与反向关系写入两份文档的头部，并由 `make check` 验证。

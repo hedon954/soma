@@ -5,6 +5,7 @@
 - 覆盖版本：0.0.1–0.0.37
 - 修订自：无。更早原文在 `docs/archive/`，仅供考古，默认不要读取
 - 后续修订：
+  - [PRD 086](086-food-profile-logging-and-body-sources.md)（标品直接入账、Apple 健康身体记录排除 COROS 来源与会话回到底部）
   - [PRD 085](085-coach-history-and-async-assessment.md)（教练历史查询、边界收口、时间线没吃事件卡、独立异步动作评估与常吃标品）
   - [PRD 084](084-coach-context-and-weekday.md)（上下文窗口、历史画面、压缩结果与日期星期）
   - [PRD 083](083-coach-input-and-training-metadata.md)（补餐输入稳定性、进展明细与动作元数据）
