@@ -25,7 +25,7 @@ enum FoodReferenceUnit: String, CaseIterable, Codable, Identifiable, Sendable {
             return .gram
         case "ml", "milliliter", "milliliters", "毫升":
             return .milliliter
-        case "serving", "servings", "份", "杯", "瓶", "盒", "袋", "个", "支":
+        case "serving", "servings", "份", "杯", "瓶", "盒", "袋", "包", "罐", "个", "支":
             return .serving
         default:
             return nil

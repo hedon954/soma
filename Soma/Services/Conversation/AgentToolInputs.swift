@@ -119,10 +119,14 @@ struct AgentMealItemInput: Codable, Equatable {
     var protein: Double? = nil
     var carbs: Double? = nil
     var fat: Double? = nil
+    var foodProfileID: Int64? = nil
+    var amount: Double? = nil
+    var unit: String? = nil
 
     enum CodingKeys: String, CodingKey {
-        case id, name, calories, protein, carbs, fat
+        case id, name, calories, protein, carbs, fat, amount, unit
         case portionDescription = "portion_description"
+        case foodProfileID = "food_profile_id"
     }
 
     var model: MealItem {

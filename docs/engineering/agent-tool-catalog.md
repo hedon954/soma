@@ -76,6 +76,11 @@ Prompt 不声明 Tool 名称或 Schema。判断发生在 ReAct Loop 开始时，
   清除旧评估。餐次只有用户原文明确说出时才覆盖，否则设备按 `occurred_at` 本地时钟推断。
   省略时使用 Job 从原始用户 Turn 冻结的 `defaultOccurredAt`，重试、排队和跨午夜不会漂移。
   `defaultOccurredAt` 保留发送时刻的钟点，不是业务日零点；用户没有明确说时间就应省略。
+- 饮食 create/update 的菜品可带 `food_profile_id`，以及可选 `amount` 与 `unit`（`g`、`mL`、`serving`
+  或份、杯、瓶、盒、袋、包、罐、个、支）。设备取档案规范名，按 `FoodProfileNutritionScaler` 计算营养并
+  覆盖该项模型数值；省略用量按 1 份。档案无单份克重时按份返回 `amount_required`，单位不可换算返回
+  `unit_not_convertible`，ID 不存在返回 `not_found`。菜品不持久保存标品 ID，餐食保留营养快照。
+  `search_food_profiles` 按词匹配名称、规格、别名与条码，中文词支持有序子序列，用量词只用于优先同规格。
 - list/get/create/update/delete 彼此独立；get/update/delete 必须传对应领域的精确 Int64 ID。`list_workouts`、`list_meals`、`list_body_entries` 均支持可选 `cursor` 分页（`limit` 默认 10、上限 30）；`list_workouts` 支持 `exercise_id` 与 `muscle_group` 筛选，通过过采样排除日常活动并附带 `exercise_id`/`primary_muscles`/`secondary_muscles`/`session_id`/`program_name`；`list_meals` 支持 `date_from`/`date_to`、`meal_type`、`query` 与 `include_items` 组合检索。
 - `create_workout`/`update_workout` 显式提供本次 `target_kind` 与 `laterality`（支持五种做法：`none` 双侧同时、`alternating` 左右交替、`both` 左右各做、`left` 仅左、`right` 仅右）；每条
   `set_entries` 包含 `logical_set_index`、`side`、`target_kind`、对应的 `reps` 或

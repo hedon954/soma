@@ -217,15 +217,10 @@ extension ConversationRecorder {
         if case let .failure(message) = glycemic {
             return .failure(message)
         }
-        let items = arguments.items?.map(\.model) ?? []
-        guard items.allSatisfy({ item in
-            !item.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                && item.calories.map { (0 ... 10000).contains($0) } ?? true
-                && [item.protein, item.carbs, item.fat]
-                .compactMap { $0 }
-                .allSatisfy { (0 ... 1000).contains($0) }
-        }) else {
-            return .failure("items 包含空名称或超出范围的营养值。")
+        let items: [MealItem]
+        switch resolveMealItems(arguments.items ?? [], in: context) {
+        case let .items(resolved): items = resolved
+        case let .failure(result): return result
         }
         let backfill = MealBackfillTarget.parse(prompt: sourceText, reference: .now)
         let date = backfill.map { target in
@@ -509,18 +504,8 @@ extension ConversationRecorder {
         } else {
             requestedMealType = nil
         }
-        if let itemInputs = arguments.items {
-            let items = itemInputs.map(\.model)
-            guard items.allSatisfy({ item in
-                !item.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                    && item.calories.map { (0 ... 10000).contains($0) } ?? true
-                    && [item.protein, item.carbs, item.fat]
-                    .compactMap { $0 }
-                    .allSatisfy { (0 ... 1000).contains($0) }
-            }) else {
-                return .failure("items 包含空名称或超出范围的营养值。")
-            }
-            entry.replaceItemsAndDeriveTotals(items)
+        if let failure = applyMealItems(arguments.items, to: entry, in: context) {
+            return failure
         }
         if let occurredAt {
             entry.date = occurredAt
