@@ -1,11 +1,13 @@
 import Foundation
 
 enum RecordDeletionPolicy {
+    /// 明确合并即授权删除被合并的记录（ADR 0162）；工具仍只删除模型指定的记录。
     static func hasExplicitIntent(_ text: String) -> Bool {
         let normalized = text.lowercased()
         return [
             "删除", "删掉", "删了", "移除这条", "不要这条记录",
-            "delete", "remove this record"
+            "合并", "并成一条", "并为一条",
+            "delete", "remove this record", "merge"
         ].contains(where: normalized.contains)
     }
 }

@@ -56,7 +56,7 @@ extension AgentToolName {
         case .createMeal:
             "创建一餐新记录；同一轮可多次调用，每次都新增。同一条消息里一起提到的食物写成一条记录的多个菜品，只有用户明确说了不同餐次或时间才拆开。命中常吃标品的菜品传 food_profile_id，没说用量按 1 份记录，不要追问。未知营养字段省略。纠正、补图或同一餐新视角必须先读取再用 update_meal，不要用本工具代替更新。"
         case .deleteMeal:
-            "删除指定 Int64 饮食记录；仅在当前用户消息明确授权删除时使用。"
+            "删除指定 Int64 饮食记录；仅在当前用户消息明确要求删除或合并时使用。合并时删除已并入保留记录的其余记录，不再追问。"
         case .searchFoodProfiles:
             "按商品名、规格、别名或条码搜索本地常吃标品档案；支持简称、空格分词和带用量的写法（如「金典牛奶」「牛奶 450mL」）。返回 food_profile_id、基准量、单位与营养基准；记录饮食时在菜品里传 food_profile_id 由本机按用量缩放。"
         case .proposeFoodProfile:
@@ -92,7 +92,9 @@ extension AgentToolName {
         case .updateWorkout:
             "按 record_id 更新一条训练并复述明确 target_kind/laterality；左右 evidence 与侧别冲突会返回字段错误。"
         case .updateMeal:
-            "按 list_meals 或 get_meal 返回的 Int64 record_id 更新一条饮食记录，并把本次新媒体合并到原记录。用户纠正食材、餐名或营养估算时优先使用；改用常吃标品数据时在菜品里传 food_profile_id。"
+            "按 list_meals 或 get_meal 返回的 Int64 record_id 更新一条饮食记录，并把本次新媒体合并到原记录。"
+                + "用户纠正食材、餐名或营养估算时优先使用；改用常吃标品数据时在菜品里传 food_profile_id。"
+                + "用户要求把多条饮食合并成一条时，保留最早的一条写入全部菜品，再用 delete_meal 删除其余记录，不要新建第三条。"
         case .updateBody:
             "按 list_body_entries 或 get_body_entry 返回的 Int64 record_id 更新一条身体记录，并把本次新媒体合并到原记录。不得补写没有证据的指标。"
         case .updateGym:
