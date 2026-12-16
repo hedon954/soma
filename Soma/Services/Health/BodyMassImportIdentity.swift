@@ -114,6 +114,14 @@ enum BodyMassKnownSource: Equatable, Sendable {
         }
     }
 
+    /// ADR 0163：Apple 健康体重/体脂只导入 Keep 与健康 App 手动录入。
+    static func isImportEligible(name: String?, bundleIdentifier: String?) -> Bool {
+        switch resolve(name: name, bundleIdentifier: bundleIdentifier) {
+        case .keep, .appleHealth: true
+        case .unknown: false
+        }
+    }
+
     static func resolve(name: String?, bundleIdentifier: String?) -> BodyMassKnownSource {
         let combined = [name, bundleIdentifier]
             .compactMap { $0?.lowercased() }

@@ -106,7 +106,7 @@ final class BodyMassImportTests: XCTestCase {
                     ),
                     .init(
                         sampleUUID: otherID, date: yesterday, weightKilograms: 69,
-                        sourceName: "Acme", sourceBundleIdentifier: "com.acme"
+                        sourceName: "健康", sourceBundleIdentifier: "com.apple.Health"
                     )
                 ],
                 deletedSampleUUIDs: [],
@@ -252,7 +252,7 @@ final class BodyMassImportTests: XCTestCase {
                 upserts: [
                     .init(
                         sampleUUID: fatID, date: .now.addingTimeInterval(60), bodyFatPercent: 17.0,
-                        sourceName: "Acme Scale", sourceBundleIdentifier: "com.acme.scale"
+                        sourceName: "健康", sourceBundleIdentifier: "com.apple.Health"
                     )
                 ],
                 deletedSampleUUIDs: [],

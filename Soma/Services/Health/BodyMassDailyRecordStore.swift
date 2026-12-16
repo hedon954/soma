@@ -101,6 +101,10 @@ enum BodyMassDailyRecordStore {
                 resample: resample
             )
         }
+        // 白名单外来源占据的历史胜出值按「胜出样本被删除」重选，重采样里没有该日时保持原样。
+        for winner in try healthDayEvidence(in: context).compactMap(\.weight) where !BodyHealthSourceAllowlist.isEligible(winner) {
+            try applyWeightDeletion(winner.sampleUUID, in: context, calendar: calendar, resample: resample)
+        }
         if context.hasChanges {
             try context.save()
         }
@@ -125,6 +129,9 @@ enum BodyMassDailyRecordStore {
                 resample: resample
             )
         }
+        for winner in try healthDayEvidence(in: context).compactMap(\.bodyFat) where !BodyHealthSourceAllowlist.isEligible(winner) {
+            try applyBodyFatDeletion(winner.sampleUUID, in: context, calendar: calendar, resample: resample)
+        }
         if context.hasChanges {
             try context.save()
         }
@@ -135,11 +142,13 @@ enum BodyMassDailyRecordStore {
         deletedSampleUUIDs: [UUID],
         in context: ModelContext
     ) throws -> [String] {
-        try dayKeys(
+        let deleted = try dayKeys(
             in: context,
             matching: { evidence, uuid in evidence.weight?.sampleUUID == uuid },
             deletedSampleUUIDs: deletedSampleUUIDs
         )
+        let ineligible = try BodyHealthSourceAllowlist.ineligibleWinnerDayKeys(in: healthDayEvidence(in: context), metric: \.weight)
+        return deleted + ineligible.filter { !deleted.contains($0) }
     }
 
     @MainActor
@@ -147,11 +156,13 @@ enum BodyMassDailyRecordStore {
         deletedSampleUUIDs: [UUID],
         in context: ModelContext
     ) throws -> [String] {
-        try dayKeys(
+        let deleted = try dayKeys(
             in: context,
             matching: { evidence, uuid in evidence.bodyFat?.sampleUUID == uuid },
             deletedSampleUUIDs: deletedSampleUUIDs
         )
+        let ineligible = try BodyHealthSourceAllowlist.ineligibleWinnerDayKeys(in: healthDayEvidence(in: context), metric: \.bodyFat)
+        return deleted + ineligible.filter { !deleted.contains($0) }
     }
 
     @MainActor
@@ -160,7 +171,9 @@ enum BodyMassDailyRecordStore {
         in context: ModelContext,
         calendar: Calendar
     ) throws {
-        guard validWeight(sample.weightKilograms) else { return }
+        guard validWeight(sample.weightKilograms),
+              BodyHealthSourceAllowlist.isEligible(name: sample.sourceName, bundleIdentifier: sample.sourceBundleIdentifier)
+        else { return }
         let dayKey = BodyMassDayKey.dayKey(for: sample.date, calendar: calendar)
         let record = try dayRecord(
             dayKey: dayKey,
@@ -197,7 +210,9 @@ enum BodyMassDailyRecordStore {
         in context: ModelContext,
         calendar: Calendar
     ) throws {
-        guard validBodyFat(sample.bodyFatPercent) else { return }
+        guard validBodyFat(sample.bodyFatPercent),
+              BodyHealthSourceAllowlist.isEligible(name: sample.sourceName, bundleIdentifier: sample.sourceBundleIdentifier)
+        else { return }
         let dayKey = BodyMassDayKey.dayKey(for: sample.date, calendar: calendar)
         let record = try dayRecord(
             dayKey: dayKey,
@@ -246,6 +261,7 @@ enum BodyMassDailyRecordStore {
         let remaining = samples.filter {
             $0.sampleUUID != uuid
                 && validWeight($0.weightKilograms)
+                && BodyHealthSourceAllowlist.isEligible(name: $0.sourceName, bundleIdentifier: $0.sourceBundleIdentifier)
                 && BodyMassDayKey.dayKey(for: $0.date, calendar: calendar) == dayKey
         }
         if let winner = BodyHealthDayEvidenceCodec.latestMetric(
@@ -284,6 +300,7 @@ enum BodyMassDailyRecordStore {
         let remaining = samples.filter {
             $0.sampleUUID != uuid
                 && validBodyFat($0.bodyFatPercent)
+                && BodyHealthSourceAllowlist.isEligible(name: $0.sourceName, bundleIdentifier: $0.sourceBundleIdentifier)
                 && BodyMassDayKey.dayKey(for: $0.date, calendar: calendar) == dayKey
         }
         if let winner = BodyHealthDayEvidenceCodec.latestMetric(

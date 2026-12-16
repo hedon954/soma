@@ -63,14 +63,82 @@ final class BodyMassDailyRecordTests: XCTestCase {
             mass(UUID(), date(2026, 11, 9, 9), 71.0, name: "Keep", bundle: "com.gotokeep.keep")
         ])
         try applyFat([
-            fat(UUID(), date(2026, 11, 9, 11), 19.0, name: "Acme Scale", bundle: "com.acme.scale")
+            fat(UUID(), date(2026, 11, 9, 11), 19.0, name: "健康", bundle: "com.apple.Health")
         ])
         let row = try XCTUnwrap(try healthRows().first)
         XCTAssertEqual(try healthRows().count, 1)
         XCTAssertNil(row.sourceName)
         XCTAssertNil(row.sourceBundleIdentifier)
         XCTAssertNil(row.healthDayEvidence?.unifiedSource)
-        XCTAssertEqual(row.healthDayEvidence?.sourceCaptions, ["Keep", "Acme Scale"])
+        XCTAssertEqual(row.healthDayEvidence?.sourceCaptions, ["Keep", "Apple 健康"])
+    }
+
+    func testOnlyKeepAndAppleHealthSamplesAreImported() throws {
+        let keepID = UUID()
+        try applyMass([
+            mass(keepID, date(2026, 12, 16, 8), 72.0),
+            mass(UUID(), date(2026, 12, 16, 22), 73.3, name: "COROS", bundle: "com.coros.coros"),
+            mass(UUID(), date(2026, 12, 15, 22), 73.3, name: "COROS", bundle: "com.coros.coros")
+        ])
+        try applyFat([
+            fat(UUID(), date(2026, 12, 16, 21), 17.0, name: "Acme Scale", bundle: "com.acme.scale")
+        ])
+
+        let rows = try healthRows()
+        XCTAssertEqual(rows.count, 1)
+        XCTAssertEqual(rows[0].weight, 72.0)
+        XCTAssertNil(rows[0].bodyFat)
+        XCTAssertEqual(rows[0].healthDayEvidence?.weight?.sampleUUID, keepID)
+        XCTAssertEqual(rows[0].sourceName, "Keep")
+    }
+
+    func testExistingNonAllowlistedWinnersAreReplacedOrRemoved() throws {
+        let context = container.mainContext
+        let keepID = UUID()
+        for (dayKey, hour) in [("2026-12-16", 22), ("2026-12-15", 22)] {
+            let day = try XCTUnwrap(BodyMassDayKey.startOfDay(for: dayKey, calendar: calendar))
+            let entry = BodyEntry(
+                date: day,
+                notes: "",
+                analysis: "",
+                externalSource: BodyMassImportIdentity.externalSource,
+                externalID: BodyMassImportIdentity.bodyDayExternalID(dayKey: dayKey)
+            )
+            entry.healthDayEvidence = BodyHealthDayEvidence(
+                dayKey: dayKey,
+                timeZoneIdentifier: calendar.timeZone.identifier,
+                weight: BodyHealthDayMetricEvidence(
+                    sampleUUID: UUID(),
+                    date: day.addingTimeInterval(TimeInterval(hour * 3600)),
+                    value: 73.3,
+                    sourceName: "COROS",
+                    sourceBundleIdentifier: "com.coros.coros"
+                ),
+                bodyFat: nil
+            )
+            entry.weight = 73.3
+            context.insert(entry)
+        }
+        try context.save()
+
+        let keys = try BodyMassDailyRecordStore.dayKeysNeedingWeightResample(deletedSampleUUIDs: [], in: context)
+        XCTAssertEqual(Set(keys), ["2026-12-16", "2026-12-15"])
+
+        try applyMass([], resample: BodyMassDayResampleSet(weightsByDay: [
+            "2026-12-16": [
+                mass(keepID, date(2026, 12, 16, 8), 72.0),
+                mass(UUID(), date(2026, 12, 16, 22), 73.3, name: "COROS", bundle: "com.coros.coros")
+            ],
+            "2026-12-15": [
+                mass(UUID(), date(2026, 12, 15, 22), 73.3, name: "COROS", bundle: "com.coros.coros")
+            ]
+        ]))
+
+        let rows = try healthRows()
+        XCTAssertEqual(rows.count, 1)
+        XCTAssertEqual(rows[0].weight, 72.0)
+        XCTAssertEqual(rows[0].healthDayEvidence?.weight?.sampleUUID, keepID)
+        XCTAssertTrue(try BodyMassDailyRecordStore.dayKeysNeedingWeightResample(deletedSampleUUIDs: [], in: context).isEmpty)
     }
 
     func testDeletingNonWinningSampleIsNoOp() throws {
