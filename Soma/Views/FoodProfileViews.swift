@@ -138,6 +138,7 @@ struct FoodProfileCoverThumbnail: View {
             RoundedRectangle(cornerRadius: 10, style: .continuous)
                 .stroke(AppTheme.separator, lineWidth: 0.5)
         }
+        .saveableImage(image == nil ? nil : path.map(SaveableImageSource.storedPath))
         .task(id: path) {
             image = nil
             guard let path else { return }

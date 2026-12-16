@@ -21,6 +21,7 @@ struct ExerciseArtworkView: View {
             }
         }
         .accessibilityLabel(reference.title)
+        .saveableImage(image == nil ? nil : saveSource)
         .task(id: imageIdentity) {
             image = nil
             let loaded: UIImage? = if let path = reference.localPath {
@@ -47,6 +48,13 @@ struct ExerciseArtworkView: View {
             guard !Task.isCancelled else { return }
             image = loaded
         }
+    }
+
+    private var saveSource: SaveableImageSource? {
+        if let path = reference.localPath {
+            return .storedPath(path)
+        }
+        return reference.resourceName.map(SaveableImageSource.bundleResource)
     }
 
     private var imageIdentity: String {

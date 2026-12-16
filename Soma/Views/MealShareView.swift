@@ -33,6 +33,7 @@ private struct MealShareView: View {
                     if let export {
                         Image(uiImage: export).resizable().scaledToFit()
                             .accessibilityLabel("饮食分享预览，" + meal.title)
+                            .saveableImage(.rendered(export))
                     }
                     Toggle("显示日期", isOn: $showsDate).appToggleStyle()
                     if photoURL != nil {

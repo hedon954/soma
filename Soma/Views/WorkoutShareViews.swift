@@ -1,4 +1,3 @@
-import Photos
 import SwiftData
 import SwiftUI
 import UIKit
@@ -35,17 +34,10 @@ struct WorkoutShareSheet: View {
                             .resizable()
                             .scaledToFit()
                             .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-                            // PRD 020：长按菜单只保留拷贝；保存用主按钮、分享用工具栏。
-                            .contextMenu {
-                                Button {
-                                    UIPasteboard.general.image = renderedImage
-                                } label: {
-                                    Label("拷贝图片", systemImage: "doc.on.doc")
-                                }
-                            }
                             .accessibilityLabel("训练分享海报")
                             .accessibilityValue(model.exercises.map { "\($0.name)，\($0.loadSummary)" }.joined(separator: "。"))
-                            .accessibilityHint("长按可拷贝图片")
+                            .accessibilityHint("长按可保存到相册或拷贝图片")
+                            .saveableImage(.rendered(renderedImage))
                     } else if let errorMessage {
                         ContentUnavailableView {
                             Label(
@@ -210,18 +202,13 @@ struct WorkoutShareSheet: View {
     private func saveToPhotos(_ image: UIImage) async {
         isSaving = true
         defer { isSaving = false }
-        let status = await PHPhotoLibrary.requestAuthorization(for: .addOnly)
-        guard status == .authorized || status == .limited else {
-            saveMessage = "没有相册写入权限。请在系统设置中允许 Soma 添加照片。"
-            return
-        }
-        do {
-            try await PHPhotoLibrary.shared().performChanges {
-                PHAssetChangeRequest.creationRequestForAsset(from: image)
-            }
+        switch await PhotoLibrarySaver.live.save(image) {
+        case .saved:
             saveMessage = "已保存到相册。"
-        } catch {
-            saveMessage = AppErrorMessage.message(for: error, operation: .save)
+        case .permissionDenied:
+            saveMessage = "没有相册写入权限。请在系统设置中允许 Soma 添加照片。"
+        case .failed:
+            saveMessage = "海报没有保存，请稍后重试。"
         }
     }
 }

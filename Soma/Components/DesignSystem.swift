@@ -628,6 +628,7 @@ struct LocalImageView: View {
             }
         }
         .clipped()
+        .saveableImage(image == nil ? nil : path.map(SaveableImageSource.storedPath))
         .task(id: path) {
             image = nil
             let loaded = await ImagePipeline.shared.image(

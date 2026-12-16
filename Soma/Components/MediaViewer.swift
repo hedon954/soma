@@ -301,7 +301,8 @@ private struct ZoomableLocalImage: View {
                         }
                     }
                     .accessibilityLabel("放大的照片")
-                    .accessibilityHint("双击切换缩放")
+                    .accessibilityHint("双击切换缩放，长按可保存到相册")
+                    .saveableImage(.storedPath(path))
             } else if didLoad {
                 ContentUnavailableView("照片不可用", systemImage: "photo.badge.exclamationmark")
                     .foregroundStyle(.white)
