@@ -255,6 +255,8 @@ App → Views → Services → Models
 
 PR 使用 `.github/pull_request_template.md`，必须说明用户结果、隐私影响、数据迁移、
 验证证据和相关 PRD/ADR。禁止为了通过 CI 禁用检查。
+- 本仓库的 GitHub 读取和写入（Issue、PR、检查）只使用本机已经以 hedon954 登录的 `gh`。
+  不要打开 GitHub 账号选择器、OAuth 提示或 x-access-token 选择器。
 
 ## Version and release
 
