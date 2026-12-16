@@ -447,6 +447,7 @@ extension ConversationProcessingService {
         let businessDate = job.effectiveBusinessDate ?? context.session.effectiveBusinessDate
         let businessSnapshotBody = [
             context.structuredContext(for: businessDate, selectedSkillID: job.selectedSkillID),
+            FoodProfileMentionContext.line(for: userMessage.text, in: context.modelContext),
             AgentCrossTurnFactSummary.recentMutationFacts(
                 sessionID: job.sessionID, excludingTurnID: turnID, in: context.modelContext
             )
