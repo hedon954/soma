@@ -98,6 +98,9 @@ Prompt 不声明 Tool 名称或 Schema。判断发生在 ReAct Loop 开始时，
   分数字符串转换为数字；integer 换算后仍须为整数，带单位或含混文本不转换。
 - 删除、外发与高影响操作继续要求当前用户消息明确授权。当前消息明确要求合并多条记录（「合并」「并成一条」「merge」）
   视为对被合并记录的删除授权；饮食合并保留最早一条写入全部菜品，再删除其余记录。
+- `update_exercise` 改名受守卫：动作已有训练记录且当前消息没有提到动作库、改名或重命名时返回
+  `rename_requires_library_intent`，模型应改用 `update_workout` 的 `exercise_id` 改绑记录。
+
 ## 结果与错误
 
 Tool 结果使用紧凑 envelope：

@@ -34,7 +34,7 @@ extension AgentToolName {
         case .createExercise:
             "仅在动作库没有语义等价项时批量创建标准动作，传完成方式、侧别和对应的主要、辅助肌群受力块 ID。动作有歧义先向用户确认。"
         case .updateExercise:
-            "按 Int64 exercise_id 修正动作名称、完成方式或侧别；只提交有明确用户或本次训练证据的字段。"
+            "按 Int64 exercise_id 修正动作库里的动作名称、完成方式或侧别；只提交有明确用户或本次训练证据的字段。用户纠正某条训练做的是另一个动作时不要改名，改用 update_workout 的 exercise_id；已有训练记录的动作只有用户明确要求修改动作库或改名时才能改名。"
         case .archiveExercise:
             "按 Int64 exercise_id 归档动作；已有训练和课程关系保留。"
         case .mergeExercises:

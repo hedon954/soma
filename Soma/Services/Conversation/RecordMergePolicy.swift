@@ -12,6 +12,15 @@ enum RecordDeletionPolicy {
     }
 }
 
+/// 已有训练历史的动作改名会改变所有历史记录的显示名，只在用户明确指向动作库时允许（ADR 0162）。
+enum ExerciseRenamePolicy {
+    static func allowsRename(sourceText: String, linkedWorkoutCount: Int) -> Bool {
+        guard linkedWorkoutCount > 0 else { return true }
+        let normalized = sourceText.lowercased()
+        return ["动作库", "改名", "重命名", "名字改", "名称改", "rename"].contains(where: normalized.contains)
+    }
+}
+
 enum RecordMergePolicy {
     static func normalizedSimilarity(_ lhs: String, _ rhs: String) -> Double {
         let left = normalizedCharacters(lhs)
