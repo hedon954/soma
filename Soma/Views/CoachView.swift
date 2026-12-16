@@ -437,6 +437,18 @@ struct CoachSessionView: View {
         )
         return ScrollViewReader { proxy in
             messageList(scrollProxy: proxy, projection: projection)
+                .overlay(alignment: .bottomTrailing) {
+                    CoachJumpToLatestButton(
+                        isVisible: CoachJumpToLatestPolicy.isVisible(
+                            position: messageListPosition,
+                            canObservePosition: CoachJumpToLatestPolicy.canObservePosition,
+                            didFinishInitialScroll: didFinishInitialScroll
+                        )
+                    ) {
+                        scrollRequest = UUID()
+                    }
+                    .animation(.easeOut(duration: 0.2), value: messageListPosition.isNearBottom)
+                }
                 .scrollDismissesKeyboard(.interactively)
                 .appPageBackground()
                 .background {
