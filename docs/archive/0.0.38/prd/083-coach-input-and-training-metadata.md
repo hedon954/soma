@@ -3,9 +3,9 @@
 - 状态：已实现
 - 日期：2026-11-20
 - 版本：0.0.38
-- 后续修订：[PRD 084](084-coach-context-and-weekday.md)（上下文连续性、压缩结果与日期星期）
-- 修订自：[PRD 000](000-origin-through-0.0.11.md)（补餐输入、进展明细与动作元数据）
-- 下游落地：[ADR 0154](../adr/0154-exercise-muscle-map-ids.md)、[BUG 0078](../bugs/0078-exercise-muscle-map-missing.md)
+- 后续修订：[PRD 084](../../../prd/084-coach-context-and-weekday.md)（上下文连续性、压缩结果与日期星期）
+- 修订自：[PRD 000](../../../prd/000-origin-through-0.0.11.md)（补餐输入、进展明细与动作元数据）
+- 下游落地：[ADR 0154](../adr/0154-exercise-muscle-map-ids.md)、[BUG 0078](../../../bugs/0078-exercise-muscle-map-missing.md)
 
 ## 教练
 
@@ -20,9 +20,9 @@
 
 ## 模拟器截图
 
-<img src="../assets/ui/0.0.38/meal-draft-light.webp" width="270" alt="补餐草稿保留日期和餐次"> <img src="../assets/ui/0.0.38/coach-media-composer.webp" width="270" alt="教练输入框预览三张待发图片">
+<img src="../../../assets/ui/0.0.38/meal-draft-light.webp" width="270" alt="补餐草稿保留日期和餐次"> <img src="../../../assets/ui/0.0.38/coach-media-composer.webp" width="270" alt="教练输入框预览三张待发图片">
 
-<img src="../assets/ui/0.0.38/activity-light.webp" width="270" alt="进展日页的日常活动来源与三项读数"> <img src="../assets/ui/0.0.38/energy-expenditure-light.webp" width="270" alt="消耗明细列出有估算的实际训练"> <img src="../assets/ui/0.0.38/workout-detail-dark.webp" width="270" alt="训练详情展示肌群受力图">
+<img src="../../../assets/ui/0.0.38/activity-light.webp" width="270" alt="进展日页的日常活动来源与三项读数"> <img src="../../../assets/ui/0.0.38/energy-expenditure-light.webp" width="270" alt="消耗明细列出有估算的实际训练"> <img src="../../../assets/ui/0.0.38/workout-detail-dark.webp" width="270" alt="训练详情展示肌群受力图">
 
 ## 验收
 

@@ -4,8 +4,7 @@
 
 | 版本 | 文档 | 范围 |
 | --- | --- | --- |
-| ≤0.0.37 | [压缩起点](000-origin-through-0.0.11.md) | 仍然有效的产品要求 |
-| 0.0.38 | [PRD 083](083-coach-input-and-training-metadata.md) | 教练输入稳定性、训练元数据与进展明细 |
+| ≤0.0.38 | [压缩起点](000-origin-through-0.0.11.md) | 仍然有效的产品要求 |
 | 0.0.39 | [PRD 084](084-coach-context-and-weekday.md) | 教练上下文连续性、压缩结果与日期星期 |
 | 0.0.40 | [PRD 085](085-coach-history-and-async-assessment.md) | 教练历史查询、边界收口、时间线没吃事件卡、独立异步动作评估与常吃标品（配套[技术方案](../../.cursor/plans/2026-12-09-soma-0.0.40-tdd.md)） |
 | 0.0.41 | [PRD 086](086-food-profile-logging-and-body-sources.md) | 标品直接入账与合并、动作改名守卫、Apple 健康身体记录只采用 Keep 与 Apple 健康、图片长按保存、会话回到底部（配套[技术方案](../../.cursor/plans/2026-12-16-soma-0.0.41-tdd.md)） |
