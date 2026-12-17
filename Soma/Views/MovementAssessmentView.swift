@@ -42,33 +42,7 @@ struct MovementAssessmentView: View {
 
             Divider().overlay(AppTheme.separator)
 
-            ScrollViewReader { proxy in
-                ScrollView {
-                    LazyVStack(alignment: .leading, spacing: 14) {
-                        ForEach(messages, id: \.id) { message in
-                            CoachBubble(
-                                message: message,
-                                isLatestAssistantMessage: false,
-                                isLive: isAnalyzingHere && message.agentStatus == .running,
-                                canRetry: assessment.status == .failed && message.agentStatus == .failed,
-                                onRetry: {
-                                    runner.retryFailedAssessment(assessment, ai: ai, in: modelContext)
-                                }
-                            )
-                            .id(message.id)
-                        }
-                    }
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 14)
-                }
-                .onChange(of: messages.count) { _, _ in
-                    if let lastID = messages.last?.id {
-                        withAnimation(.easeOut(duration: 0.2)) {
-                            proxy.scrollTo(lastID, anchor: .bottom)
-                        }
-                    }
-                }
-            }
+            assessmentTranscript
 
             Divider().overlay(AppTheme.separator)
 
@@ -117,6 +91,37 @@ struct MovementAssessmentView: View {
         } message: {
             Text(mediaError ?? "")
         }
+    }
+
+    private var assessmentTranscript: some View {
+        ScrollViewReader { proxy in
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 14) {
+                    ForEach(messages, id: \.id) { message in
+                        CoachBubble(
+                            message: message,
+                            isLatestAssistantMessage: false,
+                            isLive: isAnalyzingHere && message.agentStatus == .running,
+                            canRetry: assessment.status == .failed && message.agentStatus == .failed,
+                            onRetry: retryFailedAssessment
+                        )
+                        .id(message.id)
+                    }
+                }
+                .padding(.horizontal, 16)
+                .padding(.vertical, 14)
+            }
+            .onChange(of: messages.count) { _, _ in
+                guard let lastID = messages.last?.id else { return }
+                withAnimation(.easeOut(duration: 0.2)) {
+                    proxy.scrollTo(lastID, anchor: .bottom)
+                }
+            }
+        }
+    }
+
+    private func retryFailedAssessment() {
+        runner.retryFailedAssessment(assessment, ai: ai, in: modelContext)
     }
 
     private var collapsiblePlanHeader: some View {

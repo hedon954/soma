@@ -295,144 +295,152 @@ struct RootView: View {
                 TrainingIntelligenceService.removeCachedPerformanceFingerprints()
             }
             .task {
-                // `.task` 已经在 Root 挂载后触发，但缓存命中时首个 async 调用
-                // 可能同步返回。先主动让出一次 MainActor，保证首帧和首个点击优先。
-                await Task.yield()
-                await ai.warmRequiredAPIKeyCache()
+                await performInitialMaintenance()
+            }
+            .onChange(of: scenePhase) { oldPhase, newPhase in
+                handleScenePhaseChange(from: oldPhase, to: newPhase)
+            }
+    }
+
+    private func performInitialMaintenance() async {
+        // `.task` 已经在 Root 挂载后触发，但缓存命中时首个 async 调用
+        // 可能同步返回。先主动让出一次 MainActor，保证首帧和首个点击优先。
+        await Task.yield()
+        await ai.warmRequiredAPIKeyCache()
+        let performanceInterval = AppPerformance.begin(
+            .rootMaintenance,
+            detail: "space=\(dataSpace.activeSpace.rawValue)"
+        )
+        defer {
+            AppPerformance.end(
+                performanceInterval,
+                detail: "space=\(dataSpace.activeSpace.rawValue)"
+            )
+        }
+        await RemoteAgentRevocationService.retryIfNeeded()
+        if dataSpace.activeSpace == .demo {
+            DemoSeeder.seedIfNeeded(modelContext)
+        }
+        DataIntegrityRepair.finalizeInterruptedAgentTraces(in: modelContext)
+        await Task.yield()
+        let bundledContentKey = "exercise.bundledContent.\(dataSpace.activeSpace.rawValue).v1"
+        if !UserDefaults.standard.bool(forKey: bundledContentKey) {
+            ExerciseLibraryStore.activateBundledContent(in: modelContext)
+            UserDefaults.standard.set(true, forKey: bundledContentKey)
+        }
+        if dataSpace.activeSpace == .demo {
+            DemoTrainingPlanSeeder.seedIfNeeded(in: modelContext)
+        }
+        let performanceSession = PerformanceTestFixture
+            .seedLongStreamIfRequested(in: modelContext)
+        TrainingContentTestFixture.seedIfRequested(in: modelContext)
+        ProgressHistoryTestFixture.seedIfRequested(in: modelContext)
+        LibraryAndMealTestFixture.seedBackfillIfRequested(in: modelContext)
+        ConversationSessionHistoryFixture.seedIfRequested(in: modelContext)
+        conversationSessions.resolveForEntry(
+            dataSpace: dataSpace.activeSpace,
+            in: modelContext
+        )
+        if let performanceSession {
+            conversationSessions.select(
+                performanceSession.session,
+                dataSpace: dataSpace.activeSpace
+            )
+            processor.startLongStreamPerformanceFixture(
+                dataSpace: dataSpace.activeSpace,
+                sessionID: performanceSession.session.id,
+                responseMessageID: performanceSession.responseMessageID,
+                modelContext: modelContext
+            )
+        }
+        BatchReviewPerformanceFixture.start(session: conversationSessions.activeSessionReference, context: modelContext) {
+            tabSelection.wrappedValue = $0
+        }
+        startDevicePerformanceHarnessIfRequested()
+        await Task.yield()
+        processor.resumePendingJobs(
+            dataSpace: dataSpace.activeSpace,
+            ai: ai,
+            modelContext: modelContext,
+            locationService: locationContext
+        )
+        // ADR 0095：启动只投递已有的系统确认报告，不再把哨兵未清位当作崩溃。
+        await CrashDiagnosticsCoordinator.shared.flushPendingReports()
+        await Task.yield()
+        await MediaMaintenance.shared.reclaimOrphansIfNeeded(
+            personalContainer: dataSpace.personalContainer,
+            demoContainer: dataSpace.demoContainer
+        )
+        didFinishInitialMaintenance = true
+    }
+
+    private func handleScenePhaseChange(from oldPhase: ScenePhase, to newPhase: ScenePhase) {
+        if newPhase == .active {
+            AppPerformance.event(
+                .sceneActive,
+                detail: "tab=\(selectedTab.performanceName)"
+            )
+            dataManagement.cancelAutomaticBackupForForeground()
+            presentCaptureIfReady()
+            // 首次 active 与上面的 root task 处在同一启动窗口。等待初次
+            // 收口完成后才允许执行真正的前台恢复，避免启动时重复查询。
+            guard didFinishInitialMaintenance else { return }
+            foregroundRecovery.schedule { generation in
+                guard scenePhase == .active,
+                      foregroundRecovery.isCurrent(generation)
+                else {
+                    return
+                }
+                if selectedTab == .coach {
+                    AppPerformance.event(.coachFirstFrame, detail: "result=visible")
+                }
+                AppPerformance.event(
+                    .foregroundInteractive,
+                    detail: "tab=\(selectedTab.performanceName)"
+                )
                 let performanceInterval = AppPerformance.begin(
-                    .rootMaintenance,
+                    .foregroundRecovery,
                     detail: "space=\(dataSpace.activeSpace.rawValue)"
                 )
-                defer {
-                    AppPerformance.end(
-                        performanceInterval,
-                        detail: "space=\(dataSpace.activeSpace.rawValue)"
-                    )
-                }
-                await RemoteAgentRevocationService.retryIfNeeded()
-                if dataSpace.activeSpace == .demo {
-                    DemoSeeder.seedIfNeeded(modelContext)
-                }
-                DataIntegrityRepair.finalizeInterruptedAgentTraces(in: modelContext)
-                await Task.yield()
-                let bundledContentKey = "exercise.bundledContent.\(dataSpace.activeSpace.rawValue).v1"
-                if !UserDefaults.standard.bool(forKey: bundledContentKey) {
-                    ExerciseLibraryStore.activateBundledContent(in: modelContext)
-                    UserDefaults.standard.set(true, forKey: bundledContentKey)
-                }
-                if dataSpace.activeSpace == .demo {
-                    DemoTrainingPlanSeeder.seedIfNeeded(in: modelContext)
-                }
-                let performanceSession = PerformanceTestFixture
-                    .seedLongStreamIfRequested(in: modelContext)
-                TrainingContentTestFixture.seedIfRequested(in: modelContext)
-                ProgressHistoryTestFixture.seedIfRequested(in: modelContext)
-                LibraryAndMealTestFixture.seedBackfillIfRequested(in: modelContext)
-                ConversationSessionHistoryFixture.seedIfRequested(in: modelContext)
-                conversationSessions.resolveForEntry(
-                    dataSpace: dataSpace.activeSpace,
-                    in: modelContext
-                )
-                if let performanceSession {
-                    conversationSessions.select(
-                        performanceSession.session,
-                        dataSpace: dataSpace.activeSpace
-                    )
-                    processor.startLongStreamPerformanceFixture(
-                        dataSpace: dataSpace.activeSpace,
-                        sessionID: performanceSession.session.id,
-                        responseMessageID: performanceSession.responseMessageID,
-                        modelContext: modelContext
-                    )
-                }
-                BatchReviewPerformanceFixture.start(session: conversationSessions.activeSessionReference, context: modelContext) {
-                    tabSelection.wrappedValue = $0
-                }
-                startDevicePerformanceHarnessIfRequested()
-                await Task.yield()
-                processor.resumePendingJobs(
+                await processor.resumePendingJobsAfterForeground(
                     dataSpace: dataSpace.activeSpace,
                     ai: ai,
+                    modelContainer: dataSpace.activeContainer,
                     modelContext: modelContext,
                     locationService: locationContext
                 )
-                // ADR 0095：启动只投递已有的系统确认报告，不再把哨兵未清位当作崩溃。
-                await CrashDiagnosticsCoordinator.shared.flushPendingReports()
-                await Task.yield()
-                await MediaMaintenance.shared.reclaimOrphansIfNeeded(
-                    personalContainer: dataSpace.personalContainer,
-                    demoContainer: dataSpace.demoContainer
+                AppPerformance.end(
+                    performanceInterval,
+                    detail: "space=\(dataSpace.activeSpace.rawValue)"
                 )
-                didFinishInitialMaintenance = true
-            }
-            .onChange(of: scenePhase) { oldPhase, newPhase in
-                if newPhase == .active {
-                    AppPerformance.event(
-                        .sceneActive,
-                        detail: "tab=\(selectedTab.performanceName)"
+                Task { @MainActor in
+                    let revocationInterval = AppPerformance.begin(
+                        .remoteRevocation,
+                        detail: "phase=foreground"
                     )
-                    dataManagement.cancelAutomaticBackupForForeground()
-                    presentCaptureIfReady()
-                    // 首次 active 与上面的 root task 处在同一启动窗口。等待初次
-                    // 收口完成后才允许执行真正的前台恢复，避免启动时重复查询。
-                    guard didFinishInitialMaintenance else { return }
-                    foregroundRecovery.schedule { generation in
-                        guard scenePhase == .active,
-                              foregroundRecovery.isCurrent(generation)
-                        else {
-                            return
-                        }
-                        if selectedTab == .coach {
-                            AppPerformance.event(.coachFirstFrame, detail: "result=visible")
-                        }
-                        AppPerformance.event(
-                            .foregroundInteractive,
-                            detail: "tab=\(selectedTab.performanceName)"
-                        )
-                        let performanceInterval = AppPerformance.begin(
-                            .foregroundRecovery,
-                            detail: "space=\(dataSpace.activeSpace.rawValue)"
-                        )
-                        await processor.resumePendingJobsAfterForeground(
-                            dataSpace: dataSpace.activeSpace,
-                            ai: ai,
-                            modelContainer: dataSpace.activeContainer,
-                            modelContext: modelContext,
-                            locationService: locationContext
-                        )
-                        AppPerformance.end(
-                            performanceInterval,
-                            detail: "space=\(dataSpace.activeSpace.rawValue)"
-                        )
-                        Task { @MainActor in
-                            let revocationInterval = AppPerformance.begin(
-                                .remoteRevocation,
-                                detail: "phase=foreground"
-                            )
-                            await RemoteAgentRevocationService.retryIfNeeded()
-                            AppPerformance.end(
-                                revocationInterval,
-                                detail: foregroundRecovery.isCurrent(generation)
-                                    ? "result=completed"
-                                    : "result=stale"
-                            )
-                        }
-                    }
-                } else {
-                    foregroundRecovery.cancel()
-                    if oldPhase == .active,
-                       let requestID = capturePresentation
-                           .cancelForSceneDeactivation()
-                    {
-                        captureRouter.clear(requestID)
-                    }
-                }
-                if newPhase == .background {
-                    dataManagement.backupWhenEnteringBackground(
-                        personalContainer: dataSpace.personalContainer
+                    await RemoteAgentRevocationService.retryIfNeeded()
+                    AppPerformance.end(
+                        revocationInterval,
+                        detail: foregroundRecovery.isCurrent(generation)
+                            ? "result=completed"
+                            : "result=stale"
                     )
                 }
             }
+        } else {
+            foregroundRecovery.cancel()
+            if oldPhase == .active,
+               let requestID = capturePresentation
+                   .cancelForSceneDeactivation()
+            {
+                captureRouter.clear(requestID)
+            }
+        }
+        if newPhase == .background {
+            dataManagement.backupWhenEnteringBackground(
+                personalContainer: dataSpace.personalContainer
+            )
+        }
     }
 
     private var testAppearanceColorScheme: ColorScheme? {
