@@ -419,6 +419,52 @@ final class AgentBatchCreateToolTests: XCTestCase {
         )
     }
 
+    @MainActor
+    func testCreateWorkoutPersistsExtraTrailingSetWithoutDroppingAGroup() throws {
+        let fixture = try makeContext()
+        defer { fixture.defaults.removePersistentDomain(forName: fixture.suite) }
+        let pullUp = try ExerciseLibraryStore.resolveOrCreateExact(
+            canonicalName: "虚构弹力带辅助颈前引体向上",
+            in: fixture.context
+        )
+        let exerciseID = try XCTUnwrap(pullUp.businessID)
+        let reps = [6, 6, 6, 4]
+        let result = ConversationRecorder.executeAgentTool(
+            AgentToolCall(
+                name: .createWorkout,
+                arguments: .init(workouts: [AgentWorkoutCreateInput(
+                    exerciseID: exerciseID,
+                    targetKind: .repetitions,
+                    laterality: .none,
+                    setEntries: reps.enumerated().map { index, value in
+                        AgentWorkoutSetInput(
+                            logicalSetIndex: index + 1,
+                            side: .none,
+                            targetKind: .repetitions,
+                            reps: value,
+                            externalWeightKG: 0,
+                            restSeconds: index < reps.count - 1 ? 90 : nil
+                        )
+                    },
+                    restSeconds: 90
+                )])
+            ),
+            sourceText: "示例动作：6×3组 + 4，间歇 90s",
+            mediaKind: .none,
+            mediaPath: nil,
+            in: fixture.context
+        )
+
+        XCTAssertTrue(result.ok, result.message)
+        let workout = try XCTUnwrap(
+            fixture.context.fetch(FetchDescriptor<WorkoutEntry>()).first
+        )
+        XCTAssertEqual(workout.setEntries.map(\.reps), reps)
+        XCTAssertEqual(workout.setEntries.count, 4)
+        XCTAssertEqual(workout.setEntries.compactMap(\.reps).reduce(0, +), 22)
+        XCTAssertTrue(result.message.contains("4次") || result.message.contains("4 次"))
+    }
+
     private func json(_ object: [String: Any]) throws -> Data {
         try JSONSerialization.data(withJSONObject: object)
     }
