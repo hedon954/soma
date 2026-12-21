@@ -59,26 +59,10 @@ struct CoachComposer: View {
         )
     }
 
-    /// PRD 020：输入区同一时间最多一层内容上下文条，附件预览优先于联想建议。
+    /// PRD 087 / ADR 0166：附件条和联想条可以同时显示，附件在上、联想在下。
     /// PRD 037：场馆切换与快捷按钮同属发送前控制，固定在同一个横向滚动行。
-    enum ContextStrip {
-        case attachments
-        case suggestions([CoachInputSuggestion])
-    }
-
-    private func resolvedContextStrip() -> ContextStrip? {
-        if !state.attachments.isEmpty {
-            return .attachments
-        }
-        let suggestions = inputSuggestions
-        if !suggestions.isEmpty {
-            return .suggestions(suggestions)
-        }
-        return nil
-    }
-
     var body: some View {
-        let strip = resolvedContextStrip()
+        let suggestions = inputSuggestions
         VStack(spacing: 8) {
             composerContextControls
 
@@ -90,15 +74,16 @@ struct CoachComposer: View {
                 )
             }
 
-            switch strip {
-            case .attachments:
+            if !state.attachments.isEmpty {
                 AttachmentPreview(
                     attachments: state.attachments,
                     onRemove: { id in
                         state.attachments.removeAll { $0.id == id }
                     }
                 )
-            case let .suggestions(suggestions):
+                .accessibilityIdentifier("coach-attachment-strip")
+            }
+            if !suggestions.isEmpty {
                 InputSuggestionList(
                     items: suggestions.map(Self.suggestionItem),
                     selectionHint: "填入所选训练动作或常吃标品名称",
@@ -112,8 +97,7 @@ struct CoachComposer: View {
                     }
                     applySuggestion(suggestion)
                 }
-            case nil:
-                EmptyView()
+                .accessibilityIdentifier("coach-suggestion-strip")
             }
 
             if let speechMessage = state.speechInput?.errorMessage, !isListening {
@@ -146,6 +130,7 @@ struct CoachComposer: View {
         .padding(.horizontal, 12)
         .padding(.vertical, 6)
         .background(AppTheme.pageBackground)
+        .onAppear(perform: seedUITestAttachmentIfNeeded)
         .onChange(of: state.focusRequest) {
             state.focusesAfterMount = false
             focused = true
@@ -166,6 +151,21 @@ struct CoachComposer: View {
         .onChange(of: state.draft) {
             state.reconcileSelectedSuggestion()
         }
+    }
+
+    private func seedUITestAttachmentIfNeeded() {
+        #if DEBUG
+            guard AppTestRuntime.isRunning,
+                  ProcessInfo.processInfo.environment["SOMA_UI_COMPOSER_SEED_ATTACHMENT"] == "1",
+                  state.attachments.isEmpty,
+                  let url = Bundle.main.url(
+                      forResource: "meal-chicken-bowl",
+                      withExtension: "jpg"
+                  ),
+                  let data = try? Data(contentsOf: url)
+            else { return }
+            state.attachments = [PendingAttachment(kind: .image, imageData: data)]
+        #endif
     }
 
     private func applySuggestion(_ suggestion: CoachInputSuggestion) {
