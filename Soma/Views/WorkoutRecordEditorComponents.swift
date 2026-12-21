@@ -88,7 +88,7 @@ struct WorkoutLogicalGroupsEditor: View {
                     workoutChip(group.targetKindLabel)
                     workoutChip(draft.sideLabel(for: group))
                     Spacer(minLength: 6)
-                    WorkoutRunCountLabel(count: run.count)
+                    runCountControl(run: run, representativeGroupID: group.id)
                     if isEditable {
                         groupMenu(
                             representativeGroupID: group.id,
@@ -179,7 +179,7 @@ struct WorkoutLogicalGroupsEditor: View {
                     )
 
                     if density == .chatCompact {
-                        WorkoutRunCountLabel(count: run.count)
+                        runCountControl(run: run, representativeGroupID: group.id)
                         if isEditable {
                             groupMenu(
                                 representativeGroupID: group.id,
@@ -286,7 +286,10 @@ struct WorkoutLogicalGroupsEditor: View {
             }
 
             if density == .chatCompact, let compactRunCount {
-                WorkoutRunCountLabel(count: compactRunCount)
+                runCountControl(
+                    count: compactRunCount,
+                    representativeGroupID: representativeGroupID
+                )
                 if isEditable {
                     groupMenu(
                         representativeGroupID: representativeGroupID,
@@ -297,6 +300,30 @@ struct WorkoutLogicalGroupsEditor: View {
             }
         }
         .frame(minHeight: density == .chatCompact ? AppTheme.minimumTapTarget : 48)
+    }
+
+    private func runCountControl(
+        run: WorkoutLogicalGroupRun,
+        representativeGroupID: UUID
+    ) -> some View {
+        runCountControl(count: run.count, representativeGroupID: representativeGroupID)
+    }
+
+    @ViewBuilder
+    private func runCountControl(
+        count: Int,
+        representativeGroupID: UUID
+    ) -> some View {
+        if isEditable {
+            WorkoutRunCountEditor(
+                draft: $draft,
+                representativeGroupID: representativeGroupID,
+                count: count,
+                defersInput: density == .chatCompact
+            )
+        } else {
+            WorkoutRunCountLabel(count: count)
+        }
     }
 
     private func groupMenu(
@@ -550,7 +577,7 @@ struct WorkoutLogicalGroupsEditor: View {
                 }
             }
             Spacer(minLength: 8)
-            WorkoutRunCountLabel(count: run.count)
+            runCountControl(run: run, representativeGroupID: representativeGroupID)
             groupMenu(
                 representativeGroupID: representativeGroupID,
                 groupIDs: groupIDs,

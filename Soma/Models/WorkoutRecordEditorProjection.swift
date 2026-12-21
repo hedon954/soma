@@ -702,6 +702,66 @@ struct WorkoutRecordDraft: Equatable, Sendable {
     mutating func removeGroup(id: UUID) {
         groups.removeAll { $0.id == id }
     }
+
+    /// 把某一压缩段的连续同值组数改成 `count`。增加时复制该段代表组并插在该段末尾；
+    /// 减少时从该段末尾去掉多余组。其它段的次数、重量和间歇保持不变。
+    mutating func setRunCount(_ count: Int, representativeGroupID: UUID) {
+        guard (1 ... 100).contains(count),
+              let run = displayRuns.first(where: {
+                  $0.groups.contains { $0.id == representativeGroupID }
+              })
+        else { return }
+        let ordered = run.groups.sorted { $0.sourceOrder < $1.sourceOrder }
+        let current = ordered.count
+        guard count != current, let anchor = ordered.last,
+              let anchorIndex = groups.firstIndex(where: { $0.id == anchor.id })
+        else { return }
+
+        if count > current {
+            var insertAt = anchorIndex + 1
+            for _ in 0 ..< (count - current) {
+                groups.insert(copiedGroup(from: anchor), at: insertAt)
+                insertAt += 1
+            }
+        } else {
+            let removeIDs = Set(ordered.suffix(current - count).map(\.id))
+            groups.removeAll { removeIDs.contains($0.id) }
+        }
+        reindexGroups()
+    }
+
+    private func copiedGroup(from source: LogicalWorkoutGroupDraft) -> LogicalWorkoutGroupDraft {
+        LogicalWorkoutGroupDraft(
+            logicalSetIndex: source.logicalSetIndex,
+            sourceOrder: source.sourceOrder,
+            efforts: source.efforts.map { effort in
+                WorkoutEffortDraft(
+                    sourceOrder: effort.sourceOrder,
+                    side: effort.side,
+                    alternating: effort.alternating,
+                    kind: effort.kind,
+                    targetKind: effort.targetKind,
+                    persistsTargetKind: true,
+                    reps: effort.reps,
+                    durationSeconds: effort.durationSeconds,
+                    externalWeightKG: effort.externalWeightKG,
+                    restSeconds: effort.restSeconds
+                )
+            }
+        )
+    }
+
+    private mutating func reindexGroups() {
+        var effortOrder = 0
+        for index in groups.indices {
+            groups[index].sourceOrder = index
+            groups[index].logicalSetIndex = index + 1
+            for effortIndex in groups[index].efforts.indices {
+                groups[index].efforts[effortIndex].sourceOrder = effortOrder
+                effortOrder += 1
+            }
+        }
+    }
 }
 
 struct WorkoutRecordEditorProjection: Equatable, Sendable {

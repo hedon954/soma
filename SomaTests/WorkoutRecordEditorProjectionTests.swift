@@ -299,6 +299,27 @@ final class WorkoutRecordEditorProjectionTests: XCTestCase {
         XCTAssertEqual(projection.evidence, evidence)
     }
 
+    func testSetRunCountChangesCompressedGroupCountWithoutRewritingOtherRuns() throws {
+        var draft = WorkoutRecordDraft(evidence: [
+            WorkoutSetEvidence(logicalSetIndex: 1, reps: 10, externalWeightKG: 0, restSeconds: 120),
+            WorkoutSetEvidence(logicalSetIndex: 2, reps: 10, externalWeightKG: 0, restSeconds: 120),
+            WorkoutSetEvidence(logicalSetIndex: 3, reps: 10, externalWeightKG: 0, restSeconds: 120),
+            WorkoutSetEvidence(logicalSetIndex: 4, reps: 8, externalWeightKG: 0, restSeconds: nil)
+        ])
+        let firstRunID = try XCTUnwrap(draft.displayRuns.first?.representative.id)
+
+        draft.setRunCount(4, representativeGroupID: firstRunID)
+
+        XCTAssertEqual(draft.displayRuns.map(\.count), [4, 1])
+        XCTAssertEqual(draft.evidence.compactMap(\.reps), [10, 10, 10, 10, 8])
+        XCTAssertEqual(draft.groups.count, 5)
+
+        draft.setRunCount(3, representativeGroupID: firstRunID)
+
+        XCTAssertEqual(draft.displayRuns.map(\.count), [3, 1])
+        XCTAssertEqual(draft.evidence.compactMap(\.reps), [10, 10, 10, 8])
+    }
+
     func testCopyCreatesNewLogicalGroupWithoutCopyingRecordingEvidence() {
         var draft = WorkoutRecordDraft(evidence: [
             WorkoutSetEvidence(

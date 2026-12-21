@@ -133,3 +133,40 @@ struct WorkoutRunCountLabel: View {
         }
     }
 }
+
+struct WorkoutRunCountEditor: View {
+    @Binding var draft: WorkoutRecordDraft
+    let representativeGroupID: UUID
+    let count: Int
+    var defersInput = true
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 2) {
+            Text("×")
+                .font(.subheadline.monospacedDigit())
+                .foregroundStyle(.secondary)
+            WorkoutNumericField(
+                text: countBinding,
+                accessibilityLabel: "组数",
+                unit: "",
+                decimal: false,
+                inline: true,
+                defersInput: defersInput,
+                validRange: 1 ... 100
+            )
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("workout-run-count-editor")
+        .accessibilityValue("\(count)")
+    }
+
+    private var countBinding: Binding<String> {
+        Binding(
+            get: { String(count) },
+            set: { newValue in
+                guard let value = Int(newValue) else { return }
+                draft.setRunCount(value, representativeGroupID: representativeGroupID)
+            }
+        )
+    }
+}

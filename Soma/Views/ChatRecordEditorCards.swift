@@ -290,6 +290,7 @@ private struct InlineWorkoutCard: View {
     @State private var pendingSideModeChange: WorkoutRecordSideMode?
     @State private var showsSplitConfirmation = false
     @State private var showsMergeConfirmation = false
+    @State private var showsDetail = false
 
     init(
         workout: WorkoutEntry,
@@ -389,6 +390,25 @@ private struct InlineWorkoutCard: View {
                 .accessibilityElement(children: .contain)
                 .accessibilityIdentifier("inline-workout-footer")
             }
+            Button {
+                showsDetail = true
+            } label: {
+                Text("查看详情")
+                    .font(.caption.weight(.semibold))
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 6)
+                    .background(
+                        AppTheme.trainingSoftTint,
+                        in: RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    )
+                    .foregroundStyle(AppTheme.trainingAccent)
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("inline-workout-open-detail")
+            .accessibilityHint("打开这条训练记录的详情并继续编辑")
+        }
+        .navigationDestination(isPresented: $showsDetail) {
+            WorkoutRecordDetailView(workout: workout)
         }
         .confirmationDialog("删除这条训练记录？", isPresented: $showsDelete) {
             Button("删除记录", role: .destructive, action: deleteRecord)

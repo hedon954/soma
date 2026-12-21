@@ -125,6 +125,55 @@ final class RecordOptimizationUITests: XCTestCase {
         keepScreenshot(of: app, named: "assistant-metadata-no-overlap")
     }
 
+    func testLatestWorkoutCardCanEditCompressedSetCount() {
+        let app = launchRecordFixture(appearance: "light")
+        revealWorkoutCard(in: app)
+        let editor = app.descendants(matching: .any)["workout-run-count-editor"].firstMatch
+        XCTAssertTrue(editor.waitForExistence(timeout: 5))
+        XCTAssertEqual(editor.value as? String, "3")
+        let countButton = editor.buttons["组数"].firstMatch
+        XCTAssertTrue(countButton.waitForExistence(timeout: 5))
+        countButton.tap()
+        let field = app.textFields["组数"].firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        field.tap()
+        if let current = field.value as? String, !current.isEmpty {
+            field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: current.count))
+        }
+        field.typeText("4")
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2)).tap()
+
+        XCTAssertTrue(editor.waitForExistence(timeout: 5))
+        XCTAssertEqual(editor.value as? String, "4")
+        XCTAssertTrue(app.buttons["自动保存成功"].firstMatch.waitForExistence(timeout: 5))
+
+        app.tabBars.buttons["进展"].tap()
+        let history = app.buttons["全部训练"].firstMatch
+        for _ in 0 ..< 5 where !history.isHittable {
+            app.swipeUp()
+        }
+        XCTAssertTrue(history.waitForExistence(timeout: 15))
+        history.tap()
+        XCTAssertTrue(app.navigationBars["训练记录"].waitForExistence(timeout: 5))
+        let workout = app.staticTexts["单杠悬吊"].firstMatch
+        for _ in 0 ..< 5 where !workout.isHittable {
+            app.swipeUp()
+        }
+        XCTAssertTrue(workout.waitForExistence(timeout: 10))
+        workout.tap()
+        XCTAssertTrue(app.navigationBars["单杠悬吊"].waitForExistence(timeout: 5))
+        XCTAssertTrue(
+            app.descendants(matching: .any)["workout-run-count-editor"]
+                .firstMatch
+                .waitForExistence(timeout: 5)
+        )
+        XCTAssertEqual(
+            app.descendants(matching: .any)["workout-run-count-editor"].firstMatch.value as? String,
+            "4"
+        )
+        keepScreenshot(of: app, named: "workout-card-edited-set-count")
+    }
+
     func testWorkoutFooterKeepsAddActionAndCaloriesOnOneLine() {
         let app = launchRecordFixture(appearance: "dark")
         revealWorkoutCard(in: app)
