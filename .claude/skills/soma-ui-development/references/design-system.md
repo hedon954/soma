@@ -76,7 +76,7 @@ Widget 扩展不编译 `DesignSystem.swift`，必须使用 `Shared` 里与 `AppT
 - Composer 只保留加号、文本、麦克风和发送；不显示独立相机按钮。
 - 三个 Skill 快捷按钮使用紧凑边框/浅灰胶囊，44 pt 触达。
 - 每条消息显示日期与时间；跨年再显示年份。
-- AI 回复只由 `CoachResponseView` 呈现受控 Markdown：标题、段落、分隔线和列表。
+- AI 回复只由 `CoachResponseView` 呈现受控 Markdown：标题、段落、分隔线、列表和已经写出的 GFM 表。
 - AI 回复不设置重复头像或装饰列，正文从消息区左边界开始。
 
 ## 组件选择

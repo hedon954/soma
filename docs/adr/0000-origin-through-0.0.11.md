@@ -7,6 +7,9 @@
 - 部分替代：无
 - 修订自：无。更早原文在 `docs/archive/`，仅供考古，默认不要读取
 - 后续修订：
+  - [ADR 0167](0167-record-write-claim-guard.md)（无成功写入时不展示已经记下）
+  - [ADR 0166](0166-composer-attachment-and-suggestion-layers.md)（输入区附件条与联想条同时显示）
+  - [ADR 0165](0165-controlled-gfm-table-rendering.md)（受控 Markdown 渲染已经写出的 GFM 表）
   - [ADR 0164](0164-long-press-save-images.md)（应用内图片统一支持长按保存到相册与拷贝）
   - [ADR 0163](0163-health-body-source-allowlist.md)（Apple 健康体重与体脂只采用 Keep 与 Apple 健康来源）
   - [ADR 0162](0162-food-profile-items-and-agent-write-guards.md)（合并意图授权删除被合并记录；已有训练历史的动作改名需要动作库意图）

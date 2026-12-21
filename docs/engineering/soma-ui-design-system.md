@@ -95,7 +95,7 @@ AI 回复采用开放阅读版式，避免每段都装进厚重气泡，也不�
 视频统一从加号进入。三个快捷 Skill 使用紧凑胶囊，视觉尺寸小但保持 44 pt 触达。
 
 AI 文本不是自由 UI。Prompt 只允许普通 Markdown，本地 `CoachResponseDocument` 解析标题、段落、
-分隔线和列表，`CoachResponseView` 再映射成原生布局。建议、分析、训练和提醒标题可以由本地附加
+分隔线、列表和已经写出的 GFM 表，`CoachResponseView` 再映射成原生布局。建议、分析、训练和提醒标题可以由本地附加
 单个语义图标；模型无法插入任意按钮、卡片或 SF Symbol。
 
 ### 4.3 训练

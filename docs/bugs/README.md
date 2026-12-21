@@ -11,6 +11,13 @@
 
 | Bug | 状态 | 摘要 | 回归门禁 |
 | --- | --- | --- | --- |
+| [0088](0088-composer-attachment-hides-suggestions.md) | 已修复 | 附图后输入区联想被附件条替换 | 附件与联想同时可见，点选只替换末尾片段 |
+| [0087](0087-coach-markdown-table-collapsed.md) | 已修复 | 教练回复中的 Markdown 表格连成正文 | 表头与数据列对应，重进会话排版一致 |
+| [0086](0086-coach-claims-save-without-write.md) | 已修复 | 未执行饮食写入时教练仍回复已记下 | 无成功写入时改写保存声称、成功写入保持原回执 |
+| [0085](0085-settings-feedback-keyboard-covers-send.md) | 已修复，真机中文输入法待复验 | 设置页反馈附图后键盘遮住发送按钮 | 浅深色附图键盘下发送可点 |
+| [0084](0084-nutrition-correction-skips-profile-card.md) | 已修复，真实模型待复验 | 跨轮纠正营养表后没有标品保存卡 | 后一次同规格草稿替换前一次 |
+| [0083](0083-workout-card-cannot-correct-sets.md) | 已修复 | 训练记录卡上的 ×N 不能直接改组数 | 可编辑 ×N，3 改成 4 后详情重读 |
+| [0082](0082-workout-plus-set-undercount.md) | 已修复，真实模型待复验 | 「N×M组 + 末组」被收成 M 组 | 四组入参原样落盘 |
 | [0081](0081-coach-exercise-suggestion-misses-latest-record.md) | 已修复，真机待复验 | 教练动作联想漏匹配、点选草稿过细或为空 | 双向索引 `.last` 直取、全量多级模糊匹配、紧凑摘要、性能门禁 |
 | [0080](0080-image-context-lost-on-next-turn.md) | 已修复，真机待复验 | 下一句不带附件时读不到窗口内的历史图片 | 窗口内回读、新附件不回放、缺原件不阻断文字 |
 | [0079](0079-feedback-composer-visibility-and-success.md) | 已修复，真机待复验 | 键盘挡住逐回复反馈的发送按钮，设置反馈确认层无法自动退出 | 双主题多行输入直接发送、设置页连续发送 |

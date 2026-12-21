@@ -3,7 +3,7 @@
 - 状态：已修复，真实模型待复验
 - 发现日期：2026-12-21
 - 影响范围：教练 `create_workout` 组次展开与回执
-- 上游依据：无
+- 上游依据：[PRD 087](../prd/087-coach-reply-tables-composer-and-record-corrections.md)
 - 下游落地：暂无
 
 ## 症状
