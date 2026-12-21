@@ -59,6 +59,42 @@ final class FeedbackComposerUITests: XCTestCase {
         keepScreenshot("settings-feedback-ready-for-next-draft")
     }
 
+    func testSettingsFeedbackKeepsSendVisibleWithAttachmentAndKeyboard() {
+        for appearance in ["light", "dark"] {
+            let app = launch(
+                appearance: appearance,
+                seedsReply: false,
+                seedsAttachment: true
+            )
+            app.tabBars.buttons["设置"].tap()
+            let editor = app.descendants(matching: .any)["反馈内容"].firstMatch
+            for _ in 0 ..< 6 where !editor.isHittable {
+                app.swipeUp()
+            }
+            XCTAssertTrue(editor.waitForExistence(timeout: 5))
+            XCTAssertTrue(
+                app.buttons["移除照片"].waitForExistence(timeout: 5),
+                "Settings feedback should show the seeded demo attachment"
+            )
+            editor.tap()
+            editor.typeText("附图后的一行反馈")
+            let keyboard = app.keyboards.firstMatch
+            XCTAssertTrue(keyboard.waitForExistence(timeout: 5))
+            let send = app.buttons["feedback-send"]
+            XCTAssertTrue(send.waitForExistence(timeout: 5))
+            XCTAssertTrue(
+                send.isHittable,
+                "Send must stay hittable above the keyboard after attaching a photo"
+            )
+            XCTAssertLessThanOrEqual(send.frame.maxY, keyboard.frame.minY + 1)
+            editor.typeText("\n第二行\n第三行\n第四行\n第五行")
+            XCTAssertTrue(send.isHittable)
+            XCTAssertLessThanOrEqual(send.frame.maxY, keyboard.frame.minY + 1)
+            keepScreenshot("settings-feedback-attachment-keyboard-\(appearance)")
+            app.terminate()
+        }
+    }
+
     private func assertAboveShortcut(
         _ send: XCUIElement,
         shortcut: XCUIElement,
@@ -79,13 +115,20 @@ final class FeedbackComposerUITests: XCTestCase {
         add(attachment)
     }
 
-    private func launch(appearance: String, seedsReply: Bool = false) -> XCUIApplication {
+    private func launch(
+        appearance: String,
+        seedsReply: Bool = false,
+        seedsAttachment: Bool = false
+    ) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchEnvironment["SOMA_UI_TEST_PROCESS"] = "1"
         app.launchEnvironment["SOMA_UI_TEST_APPEARANCE"] = appearance
         app.launchEnvironment["SOMA_UI_FEEDBACK_SUCCESS"] = "1"
         if seedsReply {
             app.launchEnvironment["SOMA_UI_PERFORMANCE_FIXTURE"] = "record-optimizations"
+        }
+        if seedsAttachment {
+            app.launchEnvironment["SOMA_UI_FEEDBACK_SEED_ATTACHMENT"] = "1"
         }
         app.launch()
         return app

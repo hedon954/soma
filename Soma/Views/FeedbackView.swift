@@ -5,6 +5,7 @@ struct FeedbackView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.modelContext) private var modelContext
+    @Environment(\.settingsFeedbackFocusChanged) private var settingsFeedbackFocusChanged
     var isEmbedded = false
     var assistantMessageID: UUID?
     var isCompact = false
@@ -61,8 +62,24 @@ struct FeedbackView: View {
                 dismissButton: .default(Text("知道了"))
             )
         }
+        .onAppear {
+            seedUITestAttachmentIfNeeded()
+        }
         .onChange(of: editorFocused) { _, isFocused in
             onEditorFocusChanged(isFocused)
+            settingsFeedbackFocusChanged(isFocused)
+        }
+        .onChange(of: message) { _, _ in
+            if editorFocused {
+                onEditorFocusChanged(true)
+                settingsFeedbackFocusChanged(true)
+            }
+        }
+        .onChange(of: attachments.count) { _, _ in
+            if editorFocused {
+                onEditorFocusChanged(true)
+                settingsFeedbackFocusChanged(true)
+            }
         }
         .onDisappear {
             if editorFocused {
@@ -156,6 +173,7 @@ struct FeedbackView: View {
             composerActions
         }
         .padding(16)
+        .settingsFeedbackComposerAnchor()
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(
             AppTheme.insetBackground,
@@ -338,6 +356,21 @@ struct FeedbackView: View {
                 alert = FeedbackAlert(error: error)
             }
         }
+    }
+
+    private func seedUITestAttachmentIfNeeded() {
+        #if DEBUG
+            guard AppTestRuntime.isRunning,
+                  ProcessInfo.processInfo.environment["SOMA_UI_FEEDBACK_SEED_ATTACHMENT"] == "1",
+                  attachments.isEmpty,
+                  let url = Bundle.main.url(
+                      forResource: "meal-chicken-bowl",
+                      withExtension: "jpg"
+                  ),
+                  let data = try? Data(contentsOf: url)
+            else { return }
+            attachments = [PendingAttachment(kind: .image, imageData: data)]
+        #endif
     }
 
     private func removeAttachment(_ id: UUID) {

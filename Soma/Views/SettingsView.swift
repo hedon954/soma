@@ -1,5 +1,6 @@
 import SwiftData
 import SwiftUI
+import UIKit
 
 struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
@@ -11,6 +12,7 @@ struct SettingsView: View {
     @AppStorage(AppAppearancePreference.defaultsKey)
     private var appearanceRaw = AppAppearancePreference.system.rawValue
     @State private var path: [SettingsRoute]
+    @State private var settingsFeedbackFocused = false
     private let showsAIConfigurationReminder: Bool
     private let isEmbeddedInTab: Bool
     private let tabNavigationState: AppTabNavigationState?
@@ -44,13 +46,23 @@ struct SettingsView: View {
 
     var body: some View {
         NavigationStack(path: $path) {
-            Form {
-                ForEach(SettingsHomeSection.allCases) { section in
-                    settingsSection(section)
+            ScrollViewReader { proxy in
+                Form {
+                    ForEach(SettingsHomeSection.allCases) { section in
+                        settingsSection(section)
+                    }
                 }
+                .environment(\.settingsFeedbackFocusChanged) { settingsFeedbackFocused = $0 }
+                .scrollContentBackground(.hidden)
+                .listSectionSpacing(18)
+                .scrollDismissesKeyboard(.interactively)
+                .modifier(
+                    SettingsFeedbackKeyboardScroll(
+                        isFocused: settingsFeedbackFocused,
+                        proxy: proxy
+                    )
+                )
             }
-            .scrollContentBackground(.hidden)
-            .listSectionSpacing(18)
             .frame(maxWidth: AppTheme.readableContentMaxWidth)
             .frame(maxWidth: .infinity)
             .appPageBackground()
@@ -223,6 +235,7 @@ struct SettingsView: View {
                     EdgeInsets(top: 12, leading: 0, bottom: 12, trailing: 0)
                 )
                 .listRowBackground(Color.clear)
+                .settingsFeedbackComposerAnchor()
         } header: {
             settingsHomeSectionHeader("反馈")
         }
