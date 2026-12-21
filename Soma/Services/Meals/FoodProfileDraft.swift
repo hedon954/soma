@@ -94,15 +94,19 @@ struct FoodProfileDraftPayload: Codable, Equatable, Identifiable, Sendable {
     }
 
     static func from(items: [AgentTurnItem]) -> [Self] {
-        var seen = Set<String>()
+        var indexByKey: [String: Int] = [:]
         var drafts: [Self] = []
         for item in items where item.kind == .tool && item.status == .succeeded {
             guard let output = item.output,
                   let result = try? JSONDecoder().decode(AgentToolResult.self, from: Data(output.utf8)),
-                  let payload = Self.from(result),
-                  seen.insert(payload.variantIdentityKey).inserted
+                  let payload = Self.from(result)
             else { continue }
-            drafts.append(payload)
+            if let index = indexByKey[payload.variantIdentityKey] {
+                drafts[index] = payload
+            } else {
+                indexByKey[payload.variantIdentityKey] = drafts.count
+                drafts.append(payload)
+            }
         }
         return drafts
     }

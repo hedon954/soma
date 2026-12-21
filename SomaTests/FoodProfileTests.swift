@@ -346,4 +346,60 @@ final class FoodProfileTests: XCTestCase {
         XCTAssertTrue(duplicateResult.ok)
         XCTAssertNil(FoodProfileDraftPayload.from(duplicateResult))
     }
+
+    func testLaterFoodProfileDraftReplacesEarlierDraftOfSameVariant() throws {
+        let first = FoodProfileDraftPayload(
+            canonicalName: "示例每日坚果",
+            variantSpec: "25g",
+            aliases: [],
+            referenceAmount: 100,
+            referenceUnit: .gram,
+            servingGrams: 25,
+            caloriesPerReference: 500,
+            proteinPerReference: 10,
+            carbsPerReference: 20,
+            fatPerReference: 40,
+            barcode: nil,
+            notes: "",
+            sourceImagePaths: ["demo/first.jpg"]
+        )
+        let corrected = FoodProfileDraftPayload(
+            canonicalName: "示例每日坚果",
+            variantSpec: "25g",
+            aliases: [],
+            referenceAmount: 100,
+            referenceUnit: .gram,
+            servingGrams: 25,
+            caloriesPerReference: 612,
+            proteinPerReference: 11.3,
+            carbsPerReference: 28.4,
+            fatPerReference: 50.3,
+            barcode: nil,
+            notes: "",
+            sourceImagePaths: ["demo/first.jpg"]
+        )
+        let items = try [first, corrected].enumerated().map { index, payload in
+            let encoded = try JSONEncoder().encode(payload)
+            let data = try JSONDecoder().decode(AgentJSONValue.self, from: encoded)
+            let result = AgentToolResult(
+                ok: true,
+                code: FoodProfileDraftPayload.code,
+                message: "draft",
+                data: data
+            )
+            return AgentTurnItem(
+                sequence: index + 1,
+                kind: .tool,
+                status: .succeeded,
+                title: "推荐常吃标品",
+                output: AgentTraceText.json(result)
+            )
+        }
+
+        let drafts = FoodProfileDraftPayload.from(items: items)
+        XCTAssertEqual(drafts.count, 1)
+        XCTAssertEqual(drafts.first?.proteinPerReference, 11.3)
+        XCTAssertEqual(drafts.first?.fatPerReference, 50.3)
+        XCTAssertEqual(drafts.first?.carbsPerReference, 28.4)
+    }
 }

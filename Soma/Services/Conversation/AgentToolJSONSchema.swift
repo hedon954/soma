@@ -63,7 +63,11 @@ extension AgentToolName {
         case .searchFoodProfiles:
             "按商品名、规格、别名或条码搜索本地常吃标品档案；支持简称、空格分词和带用量的写法（如「金典牛奶」「牛奶 450mL」）。返回 food_profile_id、基准量、单位与营养基准；记录饮食时在菜品里传 food_profile_id 由本机按用量缩放。"
         case .proposeFoodProfile:
-            "当餐食中包含带清晰营养标签或固定规格的标品且本地尚未建档时调用，在对话流中生成一张一键确认存入卡片（不直接落库）；严禁把同餐里的非标品（如散装面包、家常菜）混入。所有新建标品必须走本工具由用户点卡片确认。"
+            "当餐食中包含带清晰营养标签或固定规格的标品且本地尚未建档时调用，"
+                + "在对话流中生成一张一键确认存入卡片（不直接落库）；"
+                + "严禁把同餐里的非标品（如散装面包、家常菜）混入。"
+                + "跨轮纠正营养表并已更新原餐后，若仍无同规格档案，用最新数值和原图再推荐一次。"
+                + "所有新建标品必须走本工具由用户点卡片确认。"
         case .updateFoodProfile:
             "按已有 Int64 food_profile_id 更新常吃标品的名称、规格、营养基准或封面图；支持传入 source_turn_id 与 source_image_index 直接复用历史会话原图作封面，无需用户重新上传。禁止用于新建标品。"
         case .listBodyEntries:
@@ -97,6 +101,7 @@ extension AgentToolName {
         case .updateMeal:
             "按 list_meals 或 get_meal 返回的 Int64 record_id 更新一条饮食记录，并把本次新媒体合并到原记录。"
                 + "用户纠正食材、餐名或营养估算时优先使用；改用常吃标品数据时在菜品里传 food_profile_id。"
+                + "纠正包装营养表后，若该标品尚未建档，同一轮再用 propose_food_profile 给出确认卡。"
                 + "用户要求把多条饮食合并成一条时，保留最早的一条写入全部菜品，再用 delete_meal 删除其余记录，不要新建第三条。"
         case .updateBody:
             "按 list_body_entries 或 get_body_entry 返回的 Int64 record_id 更新一条身体记录，并把本次新媒体合并到原记录。不得补写没有证据的指标。"
