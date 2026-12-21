@@ -95,6 +95,42 @@ final class CoachResponseDocumentTests: XCTestCase {
         )
     }
 
+    func testParsesGFMTablesWithoutCollapsingColumns() {
+        let document = CoachResponseDocument.parse(
+            """
+            | 项目 | 计划 | 实际 | 变化 |
+            |---|---|---|---|
+            | 甲 | A | B | 更换 |
+            | 乙 | C | C | 不变 |
+
+            **汇总**
+
+            | 类别 | 数量 |
+            |---|---|
+            | 示例 | 2 |
+            """
+        )
+
+        XCTAssertEqual(
+            document.blocks,
+            [
+                .table(
+                    headers: ["项目", "计划", "实际", "变化"],
+                    rows: [
+                        ["甲", "A", "B", "更换"],
+                        ["乙", "C", "C", "不变"]
+                    ]
+                ),
+                .paragraph("**汇总**"),
+                .table(
+                    headers: ["类别", "数量"],
+                    rows: [["示例", "2"]]
+                )
+            ]
+        )
+        XCTAssertTrue(document.containsTable)
+    }
+
     func testParsesOrderedListWithoutCreatingArbitraryComponents() {
         let document = CoachResponseDocument.parse(
             """

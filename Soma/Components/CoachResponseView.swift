@@ -104,12 +104,7 @@ enum CoachTextRenderCache {
         return completedTexts.object(forKey: key)
     }
 
-    @discardableResult
-    static func store(
-        _ preparation: CoachTextRenderPreparation,
-        for markdown: String
-    ) -> CoachCompletedTextRender {
-        let key = markdown as NSString
+    static func cacheAttributedTexts(from preparation: CoachTextRenderPreparation) {
         for (content, value) in preparation.attributedTexts {
             attributedTexts.setObject(
                 CoachAttributedTextBox(value),
@@ -117,6 +112,15 @@ enum CoachTextRenderCache {
                 cost: content.utf8.count
             )
         }
+    }
+
+    @discardableResult
+    static func store(
+        _ preparation: CoachTextRenderPreparation,
+        for markdown: String
+    ) -> CoachCompletedTextRender {
+        let key = markdown as NSString
+        cacheAttributedTexts(from: preparation)
         let completedText = CoachCompletedTextRender(
             CoachCompletedResponseTextBuilder.make(from: preparation)
         )
@@ -153,152 +157,12 @@ enum CoachTextRenderCache {
     }
 }
 
-enum CoachResponseBlock: Equatable, Sendable {
-    case heading(level: Int, text: String)
-    case paragraph(String)
-    case unorderedList([String])
-    case orderedList([String])
-    case divider
-}
-
-struct CoachResponseDocument: Equatable, Sendable {
-    var blocks: [CoachResponseBlock]
-
-    var inlineMarkdownContents: [String] {
-        var seen: Set<String> = []
-        return blocks.flatMap { block -> [String] in
-            switch block {
-            case let .paragraph(text):
-                [text]
-            case let .unorderedList(items), let .orderedList(items):
-                items
-            case .heading, .divider:
-                []
-            }
-        }.filter { seen.insert($0).inserted }
-    }
-
-    static func parse(_ markdown: String) -> CoachResponseDocument {
-        let lines = markdown
-            .replacingOccurrences(of: "\r\n", with: "\n")
-            .components(separatedBy: "\n")
-        var blocks: [CoachResponseBlock] = []
-        var paragraph: [String] = []
-        var listKind: ListKind?
-        var listItems: [String] = []
-
-        func flushParagraph() {
-            guard !paragraph.isEmpty else { return }
-            blocks.append(.paragraph(paragraph.joined(separator: " ")))
-            paragraph = []
-        }
-
-        func flushList() {
-            guard let resolvedKind = listKind, !listItems.isEmpty else { return }
-            blocks.append(
-                resolvedKind == .ordered
-                    ? .orderedList(listItems)
-                    : .unorderedList(listItems)
-            )
-            listItems = []
-            listKind = nil
-        }
-
-        for rawLine in lines {
-            let line = rawLine.trimmingCharacters(in: .whitespaces)
-            if line.isEmpty {
-                flushParagraph()
-                flushList()
-                continue
-            }
-
-            if Self.isDivider(line) {
-                flushParagraph()
-                flushList()
-                blocks.append(.divider)
-                continue
-            }
-
-            if let heading = Self.heading(in: line) {
-                flushParagraph()
-                flushList()
-                blocks.append(.heading(level: heading.level, text: heading.text))
-                continue
-            }
-
-            if let item = Self.listItem(in: line) {
-                flushParagraph()
-                if let listKind, listKind != item.kind {
-                    flushList()
-                }
-                listKind = item.kind
-                listItems.append(item.text)
-                continue
-            }
-
-            if listKind != nil, rawLine.first?.isWhitespace == true,
-               !listItems.isEmpty
-            {
-                listItems[listItems.count - 1] += " " + line
-                continue
-            }
-
-            flushList()
-            paragraph.append(line)
-        }
-
-        flushParagraph()
-        flushList()
-        return CoachResponseDocument(blocks: blocks)
-    }
-
-    private enum ListKind {
-        case ordered, unordered
-    }
-
-    private static func isDivider(_ line: String) -> Bool {
-        let compact = line.replacingOccurrences(of: " ", with: "")
-        return compact == "---" || compact == "***" || compact == "___"
-    }
-
-    private static func heading(in line: String) -> (level: Int, text: String)? {
-        let markerCount = line.prefix { $0 == "#" }.count
-        guard (1 ... 3).contains(markerCount) else { return nil }
-        let markerEnd = line.index(line.startIndex, offsetBy: markerCount)
-        guard markerEnd < line.endIndex, line[markerEnd].isWhitespace else {
-            return nil
-        }
-        let text = line[markerEnd...]
-            .trimmingCharacters(in: .whitespaces)
-        return text.isEmpty ? nil : (markerCount, text)
-    }
-
-    private static func listItem(
-        in line: String
-    ) -> (kind: ListKind, text: String)? {
-        for prefix in ["- ", "* ", "+ ", "• "] where line.hasPrefix(prefix) {
-            let text = String(line.dropFirst(prefix.count))
-                .trimmingCharacters(in: .whitespaces)
-            return text.isEmpty ? nil : (.unordered, text)
-        }
-
-        guard let dot = line.firstIndex(of: ".") else { return nil }
-        let number = line[..<dot]
-        guard !number.isEmpty, number.allSatisfy(\.isNumber) else { return nil }
-        let afterDot = line.index(after: dot)
-        guard afterDot < line.endIndex, line[afterDot].isWhitespace else {
-            return nil
-        }
-        let text = line[afterDot...].trimmingCharacters(in: .whitespaces)
-        return text.isEmpty ? nil : (.ordered, text)
-    }
-}
-
-/// AI 只输出普通 Markdown；本地把有限的标题、段落、分隔线和列表映射成原生布局。
+/// AI 只输出普通 Markdown；本地把有限的标题、段落、分隔线、列表和表格映射成原生布局。
 /// 未识别内容仍按正文显示，模型不能注入任意 SwiftUI 组件。
 struct CoachResponseView: View {
     let markdown: String
     @State private var completedText: CoachCompletedTextRender?
+    @State private var completedTableDocument: CoachResponseDocument?
 
     init(_ markdown: String) {
         self.markdown = markdown
@@ -307,7 +171,16 @@ struct CoachResponseView: View {
 
     var body: some View {
         Group {
-            if let completedText {
+            if let completedTableDocument {
+                CoachResponseBlocksView(document: completedTableDocument)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .onAppear {
+                        AppPerformance.event(
+                            .agentCompletedRender,
+                            detail: "phase=table-layout-visible"
+                        )
+                    }
+            } else if let completedText {
                 CompletedChatTextView(render: completedText)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("coach-completed-agent-markdown")
@@ -328,7 +201,11 @@ struct CoachResponseView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .textSelection(.enabled)
         .accessibilityIdentifier("coach-completed-agent-text")
-        .accessibilityValue(completedText == nil ? "正文准备中" : "Markdown 已就绪")
+        .accessibilityValue(
+            completedText == nil && completedTableDocument == nil
+                ? "正文准备中"
+                : "Markdown 已就绪"
+        )
         .task(id: markdown) {
             await prepareText()
         }
@@ -336,6 +213,32 @@ struct CoachResponseView: View {
 
     @MainActor
     private func prepareText() async {
+        if markdown.contains("|"), CoachResponseDocument.parse(markdown).containsTable {
+            let interval = AppPerformance.begin(
+                .agentMarkdownParse,
+                detail: "phase=background-parse,bytes=\(markdown.utf8.count)"
+            )
+            let source = markdown
+            let worker = Task.detached(priority: .userInitiated) {
+                try CoachTextRenderPreparation.make(for: source)
+            }
+            do {
+                let preparation = try await withTaskCancellationHandler {
+                    try await worker.value
+                } onCancel: {
+                    worker.cancel()
+                }
+                guard !Task.isCancelled else { throw CancellationError() }
+                CoachTextRenderCache.cacheAttributedTexts(from: preparation)
+                completedTableDocument = preparation.document
+                completedText = nil
+                AppPerformance.end(interval, detail: "phase=background-parse,result=ready")
+            } catch {
+                worker.cancel()
+                AppPerformance.end(interval, detail: "phase=background-parse,result=cancelled")
+            }
+            return
+        }
         if let cached = CoachTextRenderCache.completedText(for: markdown) {
             if completedText !== cached {
                 completedText = cached
@@ -395,6 +298,8 @@ enum CoachCompletedResponseTextBuilder {
                 appendList(items, ordered: true, preparation: preparation, to: output)
             case .divider:
                 output.append(divider())
+            case let .table(headers, rows):
+                output.append(tableFallback(headers: headers, rows: rows, preparation: preparation))
             }
         }
 
@@ -467,6 +372,22 @@ enum CoachCompletedResponseTextBuilder {
                 length: output.length - listStart
             )
         )
+    }
+
+    private static func tableFallback(
+        headers: [String],
+        rows: [[String]],
+        preparation: CoachTextRenderPreparation
+    ) -> NSAttributedString {
+        let lines = ([headers] + rows).map { $0.joined(separator: "  ") }
+        let output = NSMutableAttributedString()
+        for (index, line) in lines.enumerated() {
+            if index > 0 {
+                output.append(NSAttributedString(string: "\n"))
+            }
+            output.append(inline(line, from: preparation))
+        }
+        return output
     }
 
     private static func spacer() -> NSAttributedString {

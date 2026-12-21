@@ -259,6 +259,8 @@ private struct CompactionSummaryMarkdownView: View {
                 case .divider:
                     Divider()
                         .padding(.vertical, 2)
+                case let .table(headers, rows):
+                    CoachResponseTableView(headers: headers, rows: rows, compact: true)
                 }
             }
         }
