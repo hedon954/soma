@@ -262,11 +262,16 @@ extension ConversationProcessingService {
                 }
             }
 
-            responseMessage.text = outcome.finalAnswer
+            let presentedAnswer = RecordWriteClaimGuard.presentedAnswer(
+                answer: outcome.finalAnswer,
+                userText: userMessage.text,
+                observations: outcome.observations
+            )
+            responseMessage.replaceFinalAnswerText(presentedAnswer)
             if let checkpoint = job.loopCheckpoint {
                 var snapshot = job.contextSnapshot
                 snapshot?.canonicalTurn = AgentCanonicalTurn.make(
-                    checkpoint: checkpoint, user: userMessage.text, answer: outcome.finalAnswer
+                    checkpoint: checkpoint, user: userMessage.text, answer: presentedAnswer
                 )
                 job.contextSnapshot = snapshot
                 var completed = checkpoint

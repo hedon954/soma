@@ -495,9 +495,13 @@ extension ConversationProcessingService {
                 trace: trace,
                 responseMessage: responseMessage
             )
-            let presentedAnswer = answer
+            let presentedAnswer = RecordWriteClaimGuard.presentedAnswer(
+                answer: answer,
+                userText: userMessage.text,
+                turnItems: responseMessage.agentTurnItems
+            )
             job.responseTextSnapshot = presentedAnswer
-            responseMessage.text = presentedAnswer
+            responseMessage.replaceFinalAnswerText(presentedAnswer)
             responseMessage.agentStatus = .succeeded
             completeRemoteCanonicalTurn(
                 job: job,

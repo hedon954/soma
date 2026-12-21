@@ -393,6 +393,15 @@ final class CoachMessage {
         agentEventsData = (try? JSONEncoder().encode(events)) ?? agentEventsData
     }
 
+    func replaceFinalAnswerText(_ answer: String) {
+        text = answer
+        var items = agentTurnItems
+        if let index = items.lastIndex(where: { $0.kind == .text }) {
+            items[index].text = answer
+            replaceAgentTurnItems(items)
+        }
+    }
+
     func replaceAgentTurnItems(_ items: [AgentTurnItem]) {
         var normalized = items
         for index in normalized.indices {
