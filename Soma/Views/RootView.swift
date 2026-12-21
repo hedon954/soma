@@ -337,10 +337,17 @@ struct RootView: View {
         ProgressHistoryTestFixture.seedIfRequested(in: modelContext)
         LibraryAndMealTestFixture.seedBackfillIfRequested(in: modelContext)
         ConversationSessionHistoryFixture.seedIfRequested(in: modelContext)
+        let tableSession = CoachIssueAcceptanceFixture.seedIfRequested(in: modelContext)
         conversationSessions.resolveForEntry(
             dataSpace: dataSpace.activeSpace,
             in: modelContext
         )
+        if let tableSession {
+            conversationSessions.select(
+                tableSession,
+                dataSpace: dataSpace.activeSpace
+            )
+        }
         if let performanceSession {
             conversationSessions.select(
                 performanceSession.session,
