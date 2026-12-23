@@ -13,7 +13,7 @@
 | --- | --- | --- | --- |
 | [0092](0092-missing-meal-calories-unlabeled-subtotal.md) | 修复中 | 一项大卡为空或为零时进展页不显示热量差 | 每项大卡必填，0 可保存，热量差继续显示 |
 | [0091](0091-weight-overwrite-before-anomaly-confirm.md) | 修复中 | 体重异常变动先覆盖记录再提示 | 未确认不写入，确认后只更新原记录 |
-| [0090](0090-weight-without-unit-assumed-pounds.md) | 修复中 | 体重未写单位时被按磅换算保存 | 无单位按 kg，写入值须与原文一致 |
+| [0090](0090-weight-without-unit-assumed-pounds.md) | 修复中 | 体重未写单位时被按磅换算保存 | 提示词按斤或 kg 结合语境判断，禁止理解成磅 |
 | [0089](0089-food-profile-serving-creates-new-card.md) | 已修复，真实模型待复验 | 补充常吃标品单份容量时重新生成建档卡 | 同规格只留最新确认卡，已保存则更新原档案 |
 | [0088](0088-composer-attachment-hides-suggestions.md) | 已修复 | 附图后输入区联想被附件条替换 | 附件与联想同时可见，点选只替换末尾片段 |
 | [0087](0087-coach-markdown-table-collapsed.md) | 已修复 | 教练回复中的 Markdown 表格连成正文 | 表头与数据列对应，重进会话排版一致 |

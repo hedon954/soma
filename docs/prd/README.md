@@ -8,7 +8,7 @@
 | 0.0.39 | [PRD 084](084-coach-context-and-weekday.md) | 教练上下文连续性、压缩结果与日期星期 |
 | 0.0.40 | [PRD 085](085-coach-history-and-async-assessment.md) | 教练历史查询、边界收口、时间线没吃事件卡、独立异步动作评估与常吃标品（配套[技术方案](../../.cursor/plans/2026-12-09-soma-0.0.40-tdd.md)） |
 | 0.0.41 | [PRD 086](086-food-profile-logging-and-body-sources.md) | 标品直接入账与合并、动作改名守卫、Apple 健康身体记录只采用 Keep 与 Apple 健康、图片长按保存、会话回到底部（配套[技术方案](../../.cursor/plans/2026-12-16-soma-0.0.41-tdd.md)） |
-| 未发布 | [PRD 087](087-coach-reply-tables-composer-and-record-corrections.md) | 教练表格按列阅读、附图时仍可联想、训练组数可改、纠正后标品确认卡、设置页反馈发送可见、无写入不称已记下、补单份容量不新建档、体重缺省千克并确认大幅变动、热量缺项标明已知小计（配套[技术方案](../../.cursor/plans/2026-12-22-soma-open-issues-36-42-tdd.md)） |
+| 未发布 | [PRD 087](087-coach-reply-tables-composer-and-record-corrections.md) | 教练表格按列阅读、附图时仍可联想、训练组数可改、纠正后标品确认卡、设置页反馈发送可见、无写入不称已记下、补单份容量不新建档、体重单位由提示词按斤或 kg 判断并确认大幅变动、饮食每项大卡必填且热量差继续显示（配套[技术方案](../../.cursor/plans/2026-12-22-soma-open-issues-36-42-tdd.md)） |
 
 每次发布，把滑出窗口的原文移入[文档归档](../archive/README.md)，将仍有效的边界合并进压缩起点。
 窗口内最早文档的前驱指向起点。同一修订的正向与反向关系写入两份文档的头部，并由 `make check` 验证。
