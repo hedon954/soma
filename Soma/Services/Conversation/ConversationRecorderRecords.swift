@@ -297,6 +297,14 @@ extension ConversationRecorder {
         if let weight = arguments.weight, !(0 ... 500).contains(weight) {
             return .failure("weight 必须在 0 到 500kg 之间。")
         }
+        if let failure = BodyWeightChangeGuard.rejectionIfNeeded(
+            candidateKG: arguments.weight,
+            excluding: nil,
+            sourceText: sourceText,
+            in: context
+        ) {
+            return failure
+        }
         if let bodyFat = arguments.bodyFat, !(0 ... 100).contains(bodyFat) {
             return .failure("body_fat 必须在 0 到 100 之间。")
         }
@@ -593,6 +601,14 @@ extension ConversationRecorder {
         }
         if let weight = arguments.weight, !(0 ... 500).contains(weight) {
             return .failure("weight 必须在 0 到 500kg 之间。")
+        }
+        if let failure = BodyWeightChangeGuard.rejectionIfNeeded(
+            candidateKG: arguments.weight,
+            excluding: entry.businessID,
+            sourceText: sourceText,
+            in: context
+        ) {
+            return failure
         }
         if let bodyFat = arguments.bodyFat, !(0 ... 100).contains(bodyFat) {
             return .failure("body_fat 必须在 0 到 100 之间。")

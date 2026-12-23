@@ -1,6 +1,6 @@
 # BUG 0091 · 体重异常变动先覆盖记录再提示
 
-- 状态：修复中
+- 状态：已修复
 - 发现日期：2026-12-23
 - 影响范围：`create_body_entry`、`update_body`
 - 上游依据：[ADR 0169](../adr/0169-body-weight-default-kg-and-large-change-confirm.md)、[PRD 087](../prd/087-coach-reply-tables-composer-and-record-corrections.md)
@@ -25,4 +25,4 @@
 
 ## 验证
 
-待实施后补。
+`BodyWeightChangeGuardTests` 覆盖大幅变动未确认不写入、确认后只更新原记录。
