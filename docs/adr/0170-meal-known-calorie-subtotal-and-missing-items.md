@@ -7,7 +7,7 @@
 - 修订自：[ADR 0000](0000-origin-through-0.0.11.md)（热量缺项的日子不参与缺口；显式 0 kcal 有效；部分有值显示已知小计）
 - 后续替代：暂无
 - 上游依据：[PRD 087](../prd/087-coach-reply-tables-composer-and-record-corrections.md)
-- 下游落地：[BUG 0092](../bugs/0092-missing-meal-calories-unlabeled-subtotal.md)
+- 下游落地：[BUG 0092](../bugs/0092-missing-meal-calories-unlabeled-subtotal.md)、[Agent Tool 目录](../engineering/agent-tool-catalog.md)
 
 ## 背景
 

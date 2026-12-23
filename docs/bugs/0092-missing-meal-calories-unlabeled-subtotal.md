@@ -1,6 +1,6 @@
 # BUG 0092 · 一项大卡为空或为零时进展页不显示热量差
 
-- 状态：修复中
+- 状态：已修复
 - 发现日期：2026-12-23
 - 影响范围：饮食详情、聊天饮食卡、`create_meal` / `update_meal`、进展日页热量差
 - 上游依据：[ADR 0170](../adr/0170-meal-known-calorie-subtotal-and-missing-items.md)、[PRD 087](../prd/087-coach-reply-tables-composer-and-record-corrections.md)
@@ -25,4 +25,4 @@
 
 ## 验证
 
-待实施后补。
+`MealNutritionTotalsTests.testCreateMealRejectsItemsWithoutCaloriesAndKeepsExplicitZero` 与 `ProgressEnergyDeficitTests` 通过。模拟器界面复验待完成。

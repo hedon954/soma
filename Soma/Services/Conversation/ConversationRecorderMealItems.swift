@@ -58,6 +58,14 @@ extension ConversationRecorder {
         guard inRange else {
             return .failure(.failure("items 包含空名称或超出范围的营养值。"))
         }
+        if let missing = items.first(where: { $0.calories == nil }) {
+            return .failure(.failure(
+                "「\(missing.name)」缺少大卡，请填写数字或 0。",
+                code: "invalid_argument",
+                field: "items.calories",
+                expected: "integer kilocalories, 0 allowed"
+            ))
+        }
         return .items(items)
     }
 

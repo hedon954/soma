@@ -655,6 +655,7 @@ private struct MealRecordEditor: View {
     @State private var macrosExpanded = false
     @State private var notesExpanded = false
     @State private var foodProfileToast: String?
+    @State private var missingCalorieMessage: String?
     init(meal: MealEntry) {
         self.meal = meal
         _date = State(initialValue: meal.date)
@@ -708,6 +709,11 @@ private struct MealRecordEditor: View {
                 if drafts.isEmpty {
                     Text("尚未拆分食物项")
                         .foregroundStyle(.secondary)
+                }
+                if let missingCalorieMessage {
+                    Text(missingCalorieMessage)
+                        .font(.caption)
+                        .foregroundStyle(.orange)
                 }
                 ForEach($drafts) { $draft in
                     MealItemDraftRow(draft: $draft) {
@@ -841,8 +847,13 @@ private struct MealRecordEditor: View {
         drafts.compactMap(\.item)
     }
 
+    private var missingCalorieNames: [String] {
+        drafts.compactMap(\.missingCalorieName)
+    }
+
     private var isValid: Bool {
         !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            && missingCalorieNames.isEmpty
             && EditorValue.validInt(calories, range: 0 ... 20000)
             && EditorValue.validDouble(protein, range: 0 ... 2000)
             && EditorValue.validDouble(carbs, range: 0 ... 2000)
@@ -872,6 +883,11 @@ private struct MealRecordEditor: View {
     }
 
     private func save() {
+        if !missingCalorieNames.isEmpty {
+            missingCalorieMessage = "请填写这些菜品的大卡，可以是 0：\(missingCalorieNames.joined(separator: "、"))。"
+            return
+        }
+        missingCalorieMessage = nil
         guard isValid else { return }
 
         let normalizedTitle = title.trimmingCharacters(in: .whitespacesAndNewlines)

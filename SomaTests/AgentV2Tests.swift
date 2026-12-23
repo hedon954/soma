@@ -116,8 +116,8 @@ final class AgentV2Tests: XCTestCase {
                     glycemicAssessment: "混合餐，仅作定性估算。",
                     recommendedEatingOrder: "虚构食物乙 → 虚构食物甲",
                     items: [
-                        AgentMealItemInput(name: "虚构食物甲", protein: 2),
-                        AgentMealItemInput(name: "虚构食物乙", protein: 3)
+                        AgentMealItemInput(name: "虚构食物甲", calories: 80, protein: 2),
+                        AgentMealItemInput(name: "虚构食物乙", calories: 90, protein: 3)
                     ],
                     recordID: recordID
                 )
@@ -156,6 +156,7 @@ final class AgentV2Tests: XCTestCase {
                         AgentMealItemInput(
                             name: "荞麦面",
                             portionDescription: "一碗",
+                            calories: 280,
                             protein: 8,
                             carbs: 52,
                             fat: 2
@@ -179,7 +180,7 @@ final class AgentV2Tests: XCTestCase {
         XCTAssertTrue(result.ok)
         XCTAssertEqual(result.code, "ok")
         XCTAssertEqual(result.recordRefs?.first?.recordID, meal.businessID)
-        XCTAssertNil(meal.calories)
+        XCTAssertEqual(meal.calories, 500)
         XCTAssertEqual(meal.protein, 38)
         XCTAssertEqual(meal.carbs, 54)
         XCTAssertEqual(meal.fat, 11)

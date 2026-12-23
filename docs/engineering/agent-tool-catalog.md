@@ -1,5 +1,7 @@
 # Agent Tool 目录
 
+- 后续修订：[ADR 0170](../adr/0170-meal-known-calorie-subtotal-and-missing-items.md)（饮食菜品必须带 calories，0 有效）
+- 后续修订：[ADR 0169](../adr/0169-body-weight-default-kg-and-large-change-confirm.md)（体重 `weight` 仍为 kg；未写单位由提示词按斤或 kg 判断；大幅变动先确认）
 - 后续修订：[ADR 0168](../adr/0168-food-profile-draft-session-supersession.md)（已有同规格标品时 `propose_food_profile` 返回原档案 ID，改走更新）
 - 后续修订：[ADR 0162](../adr/0162-food-profile-items-and-agent-write-guards.md)（饮食菜品可引用 `food_profile_id` 由本机缩放；合并意图授权删除；动作改名守卫）
 - 后续修订：[ADR 0160](../adr/0160-local-food-profile-and-progress-grid.md)（新增本地常吃标品工具 `search_food_profiles` / `propose_food_profile` / `update_food_profile`）

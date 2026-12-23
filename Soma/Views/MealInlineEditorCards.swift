@@ -19,6 +19,7 @@ struct InlineMealCards: View {
     @State private var drafts: [MealItemDraft]
     @State private var showsDelete = false
     @State private var saveState: InlineRecordSaveState = .idle
+    @State private var missingCalorieMessage: String?
 
     init(meal: MealEntry, sourceMessage: CoachMessage?, isEditable: Bool) {
         self.meal = meal
@@ -53,6 +54,15 @@ struct InlineMealCards: View {
         }
         .confirmationDialog("删除这条饮食记录？", isPresented: $showsDelete) {
             Button("删除记录", role: .destructive, action: deleteRecord)
+        }
+        .alert("还不能保存", isPresented: Binding(get: { missingCalorieMessage != nil }, set: {
+            if !$0 {
+                missingCalorieMessage = nil
+            }
+        })) {
+            Button("好", role: .cancel) {}
+        } message: {
+            Text(missingCalorieMessage ?? "")
         }
     }
 
@@ -145,6 +155,11 @@ struct InlineMealCards: View {
     }
 
     private func save() -> Bool {
+        let missingNames = drafts.compactMap(\.missingCalorieName)
+        if !missingNames.isEmpty {
+            missingCalorieMessage = "请填写这些菜品的大卡，可以是 0：\(missingNames.joined(separator: "、"))。"
+            return false
+        }
         let items = drafts.compactMap(\.item)
         guard !items.isEmpty else { return false }
         let changedType = meal.mealType != mealType

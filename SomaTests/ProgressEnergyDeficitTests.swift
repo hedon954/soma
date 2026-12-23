@@ -35,12 +35,21 @@ final class ProgressEnergyDeficitTests: XCTestCase {
     }
 
     func testMissingAndPartialIntakeNeverBecomeZeroButExplicitZeroIsValid() throws {
-        for meals in [[], [meal(10, nil)], [meal(10, 100, partial: true)], [meal(10, 100), meal(10, nil)]] {
+        for meals in [[], [meal(10, nil)]] {
             let facts = snapshot(.day, meals)
             XCTAssertNil(facts.days.first?.estimatedEnergyDeficit)
             XCTAssertNil(try XCTUnwrap(ProgressEnergyDeficit.make(snapshot: facts)).kilocalories)
             XCTAssertNotNil(facts.days.first?.energyDeficitMissingReason)
         }
+        let partial = snapshot(.day, [meal(10, 100, partial: true)])
+        XCTAssertEqual(try XCTUnwrap(partial.days.first?.estimatedEnergyDeficit), 2264.5 - 100, accuracy: 0.001)
+        XCTAssertEqual(
+            try XCTUnwrap(ProgressEnergyDeficit.make(snapshot: partial)?.kilocalories),
+            2264.5 - 100,
+            accuracy: 0.001
+        )
+        let mixed = snapshot(.day, [meal(10, 100), meal(10, nil)])
+        XCTAssertEqual(try XCTUnwrap(mixed.days.first?.estimatedEnergyDeficit), 2264.5 - 100, accuracy: 0.001)
         let result = try XCTUnwrap(ProgressEnergyDeficit.make(snapshot: snapshot(.day, [meal(10, 0)])))
         XCTAssertEqual(try XCTUnwrap(result.kilocalories), 2264.5, accuracy: 0.001)
     }
@@ -66,10 +75,14 @@ final class ProgressEnergyDeficitTests: XCTestCase {
         for period in [ProgressPeriod.week, .month] {
             let facts = snapshot(period, recorded, confirmsFood: false)
             let result = try XCTUnwrap(ProgressEnergyDeficit.make(snapshot: facts))
-            XCTAssertEqual(try XCTUnwrap(result.kilocalories), 574.5, accuracy: 0.001)
-            XCTAssertEqual(result.includedDayCount, 1)
+            XCTAssertEqual(try XCTUnwrap(result.kilocalories), 1849.0, accuracy: 0.001)
+            XCTAssertEqual(result.includedDayCount, 2)
             XCTAssertNil(facts.days.first { $0.date == date(9) }?.estimatedEnergyDeficit)
-            XCTAssertNil(facts.days.first { $0.date == date(10) }?.estimatedEnergyDeficit)
+            XCTAssertEqual(
+                try XCTUnwrap(facts.days.first { $0.date == date(10) }?.estimatedEnergyDeficit),
+                1274.5,
+                accuracy: 0.001
+            )
         }
     }
 
@@ -135,9 +148,11 @@ final class ProgressEnergyDeficitTests: XCTestCase {
         let over = try XCTUnwrap(ProgressEnergyDeficit.make(snapshot: snapshot(.day, [meal(10, 3000)])))
         XCTAssertEqual(over.remainingIntakeKilocalories, 0)
         XCTAssertTrue(over.accessibilityValue.contains("仍可摄入 0 千卡"))
-        for records in [[], [meal(10, 100, partial: true)]] {
-            XCTAssertNil(try XCTUnwrap(ProgressEnergyDeficit.make(snapshot: snapshot(.day, records))).remainingIntakeKilocalories)
-        }
+        XCTAssertNil(try XCTUnwrap(ProgressEnergyDeficit.make(snapshot: snapshot(.day, []))).remainingIntakeKilocalories)
+        XCTAssertNotNil(
+            try XCTUnwrap(ProgressEnergyDeficit.make(snapshot: snapshot(.day, [meal(10, 100, partial: true)])))
+                .remainingIntakeKilocalories
+        )
         for period in [ProgressPeriod.week, .month] {
             XCTAssertNil(try XCTUnwrap(ProgressEnergyDeficit.make(snapshot: snapshot(period, [meal(9, 1000)]))).remainingIntakeKilocalories)
         }

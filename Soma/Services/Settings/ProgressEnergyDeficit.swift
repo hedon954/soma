@@ -8,8 +8,8 @@ extension ProgressDailyMetrics {
         if intake.recordCount == 0, !allMealsExplicitlySkipped {
             return "未记录摄入"
         }
-        if !allMealsExplicitlySkipped, intake.knownCount == 0 || intake.missingCount > 0 {
-            return "饮食热量有缺项"
+        if !allMealsExplicitlySkipped, intake.knownCount == 0 {
+            return intake.recordCount == 0 ? "未记录摄入" : "饮食热量有缺项"
         }
         guard let expenditure = energy.estimate?.totalKilocalories,
               expenditure.isFinite, expenditure >= 0, intake.value.isFinite
@@ -21,7 +21,7 @@ extension ProgressDailyMetrics {
     }
 
     var recordedEnergyDifference: Double? {
-        guard !isFuture, allMealsExplicitlySkipped || (intake.knownCount > 0 && intake.missingCount == 0),
+        guard !isFuture, allMealsExplicitlySkipped || intake.knownCount > 0,
               let expenditure = energy.estimate?.totalKilocalories, expenditure.isFinite, intake.value.isFinite else { return nil }
         return expenditure - intake.value
     }
@@ -79,7 +79,7 @@ struct ProgressEnergyDeficit: Equatable, Sendable {
             unavailable = "待补齐"
             let missing = days.count { !$0.foodConfirmedComplete }
             let missingCalories = days.count { day in
-                day.foodConfirmedComplete && !day.allMealsExplicitlySkipped && (day.intake.missingCount > 0 || day.intake.knownCount == 0)
+                day.foodConfirmedComplete && !day.allMealsExplicitlySkipped && day.intake.knownCount == 0
             }
             let includesToday = days.contains { !$0.isCompleteDay && $0.estimatedEnergyDeficit != nil }
             detail = "已计 \(values.count)/\(days.count) 天 · 其中 \(missing) 天缺饮食记录"

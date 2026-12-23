@@ -1,4 +1,5 @@
 @testable import Soma
+import SwiftData
 import XCTest
 
 /// 菜品拆解是事实来源；完整总值和可解释的已知小计必须同时保留。
@@ -92,6 +93,9 @@ final class MealNutritionTotalsTests: XCTestCase {
         XCTAssertNil(item?.protein)
         XCTAssertEqual(item?.carbs, 0)
         XCTAssertNil(unnamed.item)
+        XCTAssertNil(named.missingCalorieName)
+        XCTAssertEqual(MealItemDraft(name: "清水汤", calories: "").missingCalorieName, "清水汤")
+        XCTAssertNil(MealItemDraft(name: "清水汤", calories: "0").missingCalorieName)
     }
 
     func testChangingOnlyPortionCountScalesExistingNutritionFields() {
@@ -161,6 +165,48 @@ final class MealNutritionTotalsTests: XCTestCase {
         XCTAssertEqual(drafts.count, 1)
         XCTAssertEqual(drafts.first?.name, "牛肉面")
         XCTAssertEqual(drafts.first?.calories, "620")
+    }
+
+    @MainActor
+    func testCreateMealRejectsItemsWithoutCaloriesAndKeepsExplicitZero() throws {
+        let container = try ModelContainer(
+            for: Schema(SomaDataSchema.models),
+            configurations: [ModelConfiguration(isStoredInMemoryOnly: true)]
+        )
+        let context = container.mainContext
+        let rejected = ConversationRecorder.executeAgentTool(
+            AgentToolCall(
+                name: .createMeal,
+                arguments: AgentToolArguments(
+                    title: "示例加餐",
+                    items: [AgentMealItemInput(name: "清水汤", protein: 0, carbs: 0, fat: 0)]
+                )
+            ),
+            sourceText: "加餐清水汤",
+            mediaKind: .none,
+            mediaPath: nil,
+            in: context
+        )
+        XCTAssertFalse(rejected.ok)
+        XCTAssertEqual(try context.fetch(FetchDescriptor<MealEntry>()).count, 0)
+
+        let accepted = ConversationRecorder.executeAgentTool(
+            AgentToolCall(
+                name: .createMeal,
+                arguments: AgentToolArguments(
+                    title: "示例加餐",
+                    items: [AgentMealItemInput(name: "清水汤", calories: 0, protein: 0, carbs: 0, fat: 0)]
+                )
+            ),
+            sourceText: "加餐清水汤 0 kcal",
+            mediaKind: .none,
+            mediaPath: nil,
+            in: context
+        )
+        XCTAssertTrue(accepted.ok)
+        let meal = try XCTUnwrap(context.fetch(FetchDescriptor<MealEntry>()).first)
+        XCTAssertEqual(meal.items.first?.calories, 0)
+        XCTAssertEqual(meal.calories, 0)
     }
 
     func testTitleSummarizesMoreThanTwoDishes() {

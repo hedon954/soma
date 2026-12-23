@@ -56,6 +56,12 @@ struct MealItemDraft: Identifiable, Equatable {
         fat = scaledDecimal(fat, by: factor)
     }
 
+    var missingCalorieName: String? {
+        let trimmedName = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmedName.isEmpty, Int(calories) == nil else { return nil }
+        return trimmedName
+    }
+
     /// 名称为空的行视为未填写，不写入记录。
     var item: MealItem? {
         let trimmedName = name.trimmingCharacters(in: .whitespacesAndNewlines)

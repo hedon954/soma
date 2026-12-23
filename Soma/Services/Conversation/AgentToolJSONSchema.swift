@@ -57,7 +57,10 @@ extension AgentToolName {
         case .getMeal:
             "按 Int64 record_id 读取一条饮食详情。"
         case .createMeal:
-            "创建一餐新记录；同一轮可多次调用，每次都新增。同一条消息里一起提到的食物写成一条记录的多个菜品，只有用户明确说了不同餐次或时间才拆开。命中常吃标品的菜品传 food_profile_id，没说用量按 1 份记录，不要追问。未知营养字段省略。纠正、补图或同一餐新视角必须先读取再用 update_meal，不要用本工具代替更新。"
+            "创建一餐新记录；同一轮可多次调用，每次都新增。同一条消息里一起提到的食物写成一条记录的多个菜品，"
+                + "只有用户明确说了不同餐次或时间才拆开。命中常吃标品的菜品传 food_profile_id，没说用量按 1 份记录，不要追问。"
+                + "每个菜品必须给 calories，可以是 0，不能省略；宏量未知仍可省略。"
+                + "纠正、补图或同一餐新视角必须先读取再用 update_meal，不要用本工具代替更新。"
         case .deleteMeal:
             "删除指定 Int64 饮食记录；仅在当前用户消息明确要求删除或合并时使用。合并时删除已并入保留记录的其余记录，不再追问。"
         case .searchFoodProfiles:
@@ -316,7 +319,7 @@ extension AgentToolName {
         case .createBodyEntry:
             object([
                 "occurred_at": string("可选 ISO-8601 发生时间；省略时使用当前 Job 冻结的默认记录时间"),
-                "weight": number("明确读到或用户提供的体重 kg"),
+                "weight": number("体重 kg。用户没写单位时按斤或 kg 结合最近体重和对话判断后换成 kg，禁止理解成磅；明确写出的单位换算一次"),
                 "body_fat": number("明确读到或用户提供的体脂率"),
                 "posture_note": string("中性、非诊断的可见体态观察"),
                 "safety_note": string("局限性与安全提醒")
@@ -368,7 +371,7 @@ extension AgentToolName {
             object([
                 "record_id": integer("身体记录 Int64 ID"),
                 "occurred_at": string("仅在用户明确纠正时间时提供的 ISO-8601 发生时间"),
-                "weight": number("明确读到或用户提供的体重 kg"),
+                "weight": number("体重 kg。用户没写单位时按斤或 kg 结合最近体重和对话判断后换成 kg，禁止理解成磅；明确写出的单位换算一次"),
                 "body_fat": number("明确读到或用户提供的体脂率"),
                 "posture_note": string("中性、非诊断的可见体态观察"),
                 "safety_note": string("局限性与安全提醒")
@@ -493,7 +496,7 @@ extension AgentToolName {
             object([
                 "name": string("食物名称"),
                 "portion_description": string("份量说明"),
-                "calories": integer("分项千卡"),
+                "calories": integer("分项千卡，必填，可以是 0，不能省略"),
                 "protein": number("分项蛋白质克数"),
                 "carbs": number("分项碳水克数"),
                 "fat": number("分项脂肪克数"),
@@ -501,7 +504,7 @@ extension AgentToolName {
                 "amount": number("标品实际用量；省略按 1 份"),
                 "unit": string("标品用量单位：g、mL、serving，或份、杯、瓶、盒、袋、包、罐、个、支；省略按份")
             ], required: ["name"]),
-            description: "有序食物项；未知营养字段省略。同一条消息里一起吃的食物写在同一餐的多个菜品里"
+            description: "有序食物项；每个菜品必须给 calories，可以是 0。宏量未知可省略。同一条消息里一起吃的食物写在同一餐的多个菜品里"
         )
     }
 
