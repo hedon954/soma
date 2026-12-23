@@ -7,6 +7,8 @@
 - 部分替代：无
 - 修订自：无。更早原文在 `docs/archive/`，仅供考古，默认不要读取
 - 后续修订：
+  - [ADR 0170](0170-meal-known-calorie-subtotal-and-missing-items.md)（热量缺项标明已知小计，显式零值保持为零）
+  - [ADR 0169](0169-body-weight-default-kg-and-large-change-confirm.md)（体重缺省按千克，大幅变动先确认再写入）
   - [ADR 0167](0167-record-write-claim-guard.md)（无成功写入时不展示已经记下）
   - [ADR 0166](0166-composer-attachment-and-suggestion-layers.md)（输入区附件条与联想条同时显示）
   - [ADR 0165](0165-controlled-gfm-table-rendering.md)（受控 Markdown 渲染已经写出的 GFM 表）
