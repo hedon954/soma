@@ -67,9 +67,11 @@ extension AgentToolName {
                 + "在对话流中生成一张一键确认存入卡片（不直接落库）；"
                 + "严禁把同餐里的非标品（如散装面包、家常菜）混入。"
                 + "跨轮纠正营养表并已更新原餐后，若仍无同规格档案，用最新数值和原图再推荐一次。"
+                + "用户只补充每份容量时，沿用原商品名、规格和营养基准，只更新 serving_grams 再推荐一次。"
+                + "库中已有同规格档案时不要生成新卡，改用返回的 food_profile_id 调用 update_food_profile。"
                 + "所有新建标品必须走本工具由用户点卡片确认。"
         case .updateFoodProfile:
-            "按已有 Int64 food_profile_id 更新常吃标品的名称、规格、营养基准或封面图；支持传入 source_turn_id 与 source_image_index 直接复用历史会话原图作封面，无需用户重新上传。禁止用于新建标品。"
+            "按已有 Int64 food_profile_id 更新常吃标品的名称、规格、单份容量、营养基准或封面图；支持传入 source_turn_id 与 source_image_index 直接复用历史会话原图作封面，无需用户重新上传。禁止用于新建标品。已按新容量入账的餐食不要再次缩放。"
         case .listBodyEntries:
             "按可选日期范围读取体重与体态摘要；已预加载的近期记录无需重复读取。"
         case .getBodyEntry:

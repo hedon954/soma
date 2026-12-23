@@ -7,7 +7,7 @@
 - 修订自：[ADR 0160](0160-local-food-profile-and-progress-grid.md)（未建档包装标品须经确认卡；同规格后一次草稿原先只在同一条消息内替换）
 - 后续替代：暂无
 - 上游依据：[PRD 087](../prd/087-coach-reply-tables-composer-and-record-corrections.md)
-- 下游落地：[BUG 0089](../bugs/0089-food-profile-serving-creates-new-card.md)
+- 下游落地：[BUG 0089](../bugs/0089-food-profile-serving-creates-new-card.md)、[Agent Tool 目录](../engineering/agent-tool-catalog.md)
 
 ## 背景
 

@@ -67,6 +67,7 @@ extension CoachSessionView {
                 && message.id == projection.latestAssistantMessageID
                 && conversationSessions.activeSessionReference.map { Calendar.current.isDateInToday($0.effectiveBusinessDate) } == true,
             latestUserEndedTraining: userConfirmedTrainingEnd(projection, for: message),
+            visibleFoodProfileDraftKeys: projection.visibleFoodProfileDraftKeysByMessageID[message.id] ?? [],
             onSuggestedRead: { read in await submitSuggestedRead(read, from: message) },
             onSuggestionsWillReveal: {
                 guard didFinishInitialScroll, visibility.tailScroll.followState.isFollowing,

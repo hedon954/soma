@@ -1,6 +1,6 @@
 # BUG 0089 · 补充常吃标品单份容量时重新生成建档卡
 
-- 状态：修复中
+- 状态：已修复，真实模型待复验
 - 发现日期：2026-12-22
 - 影响范围：`propose_food_profile`、对话流标品确认卡、`update_food_profile`
 - 上游依据：[ADR 0160](../adr/0160-local-food-profile-and-progress-grid.md)、[ADR 0168](../adr/0168-food-profile-draft-session-supersession.md)、[PRD 087](../prd/087-coach-reply-tables-composer-and-record-corrections.md)
@@ -25,4 +25,4 @@
 
 ## 验证
 
-待实施后补。
+`FoodProfileTests.testLaterSessionMessageOwnsTheOnlyActionableDraftOfSameVariant` 与 `testProposeFoodProfileReturnsExistingIDInsteadOfANewDraft` 通过。真实模型复验待完成。

@@ -166,8 +166,19 @@ enum FoodProfileDraftTool {
             referenceUnit: unit
         )
         let existingProfiles = (try? context.fetch(FetchDescriptor<FoodProfile>())) ?? []
-        if existingProfiles.contains(where: { $0.variantIdentityKey == targetKey }) {
-            return .success("常吃标品中已存在同规格档案「\(name)」，无需重复推荐。")
+        if let existing = existingProfiles.first(where: { $0.variantIdentityKey == targetKey }) {
+            let profileID = existing.businessID.map(String.init) ?? "未知"
+            return AgentToolResult(
+                ok: true,
+                code: "food_profile_exists",
+                message: "常吃标品中已存在同规格档案「\(name)」（food_profile_id: \(profileID)）。"
+                    + "补充单份容量或纠正营养请调用 update_food_profile，不要再生成确认卡。",
+                data: .object([
+                    "food_profile_id": existing.businessID.map { .number(Double($0)) } ?? .null,
+                    "canonical_name": .string(existing.canonicalName),
+                    "serving_grams": existing.servingGrams.map(AgentJSONValue.number) ?? .null
+                ])
+            )
         }
 
         let resolvedCalories: Double? = if let kcal = arguments.calories {

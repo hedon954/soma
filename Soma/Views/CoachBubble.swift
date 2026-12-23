@@ -13,6 +13,7 @@ struct CoachBubble: View, Equatable {
     var showsUserQuestions = false
     var showsSuggestedReads = false
     var latestUserEndedTraining = false
+    var visibleFoodProfileDraftKeys: Set<String>?
     var onSuggestedRead: (DeviceCoachRead) async -> Bool = { _ in false }
     var onSuggestionsWillReveal: () -> Void = {}
     var onQuestionAnswer: (String, String?, String?) throws -> Bool = { _, _, _ in false }
@@ -31,6 +32,7 @@ struct CoachBubble: View, Equatable {
             && lhs.showsUserQuestions == rhs.showsUserQuestions
             && lhs.showsSuggestedReads == rhs.showsSuggestedReads
             && lhs.latestUserEndedTraining == rhs.latestUserEndedTraining
+            && lhs.visibleFoodProfileDraftKeys == rhs.visibleFoodProfileDraftKeys
             && (lhs.onDiscardPending == nil) == (rhs.onDiscardPending == nil)
     }
 
@@ -141,8 +143,11 @@ struct CoachBubble: View, Equatable {
                 if let draft = payload.scheduleDraft {
                     CoachScheduleDraftCard(payload: draft)
                 }
-                if !payload.foodProfileDrafts.isEmpty {
-                    ForEach(payload.foodProfileDrafts) { draft in
+                let visibleDrafts = payload.foodProfileDrafts.filter { draft in
+                    visibleFoodProfileDraftKeys?.contains(draft.variantIdentityKey) ?? true
+                }
+                if !visibleDrafts.isEmpty {
+                    ForEach(visibleDrafts) { draft in
                         CoachFoodProfileDraftCard(payload: draft)
                     }
                 }

@@ -257,6 +257,7 @@ struct CoachMessageRenderProjection {
     let stagedTurnIDs: Set<UUID>
     let retryableMessageIDs: Set<UUID>
     let pendingJobCount: Int
+    let visibleFoodProfileDraftKeysByMessageID: [UUID: Set<String>]
 
     init(
         recentMessages: [CoachMessage],
@@ -297,6 +298,8 @@ struct CoachMessageRenderProjection {
                 in: messages,
                 jobByResponseMessageID: jobByResponseMessageID
             )
+        visibleFoodProfileDraftKeysByMessageID = FoodProfileDraftSessionVisibility
+            .visibleKeysByMessageID(messages: messages)
     }
 }
 

@@ -1,5 +1,6 @@
 # Agent Tool 目录
 
+- 后续修订：[ADR 0168](../adr/0168-food-profile-draft-session-supersession.md)（已有同规格标品时 `propose_food_profile` 返回原档案 ID，改走更新）
 - 后续修订：[ADR 0162](../adr/0162-food-profile-items-and-agent-write-guards.md)（饮食菜品可引用 `food_profile_id` 由本机缩放；合并意图授权删除；动作改名守卫）
 - 后续修订：[ADR 0160](../adr/0160-local-food-profile-and-progress-grid.md)（新增本地常吃标品工具 `search_food_profiles` / `propose_food_profile` / `update_food_profile`）
 - 后续修订：[ADR 0153](../archive/0.0.37/adr/0153-agent-daily-energy-read.md)（本机 Agent 只读当日日账）
@@ -81,6 +82,7 @@ Prompt 不声明 Tool 名称或 Schema。判断发生在 ReAct Loop 开始时，
   覆盖该项模型数值；省略用量按 1 份。档案无单份克重时按份返回 `amount_required`，单位不可换算返回
   `unit_not_convertible`，ID 不存在返回 `not_found`。菜品不持久保存标品 ID，餐食保留营养快照。
   `search_food_profiles` 按词匹配名称、规格、别名与条码，中文词支持有序子序列，用量词只用于优先同规格。
+  已有同规格档案时，`propose_food_profile` 不生成确认卡，返回 `food_profile_exists` 和原 `food_profile_id`，由 `update_food_profile` 改单份容量或营养。同一会话同一规格只保留最新一张可操作确认卡。
 - list/get/create/update/delete 彼此独立；get/update/delete 必须传对应领域的精确 Int64 ID。`list_workouts`、`list_meals`、`list_body_entries` 均支持可选 `cursor` 分页（`limit` 默认 10、上限 30）；`list_workouts` 支持 `exercise_id` 与 `muscle_group` 筛选，通过过采样排除日常活动并附带 `exercise_id`/`primary_muscles`/`secondary_muscles`/`session_id`/`program_name`；`list_meals` 支持 `date_from`/`date_to`、`meal_type`、`query` 与 `include_items` 组合检索。
 - `create_workout`/`update_workout` 显式提供本次 `target_kind` 与 `laterality`（支持五种做法：`none` 双侧同时、`alternating` 左右交替、`both` 左右各做、`left` 仅左、`right` 仅右）；每条
   `set_entries` 包含 `logical_set_index`、`side`、`target_kind`、对应的 `reps` 或

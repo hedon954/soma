@@ -402,4 +402,70 @@ final class FoodProfileTests: XCTestCase {
         XCTAssertEqual(drafts.first?.fatPerReference, 50.3)
         XCTAssertEqual(drafts.first?.carbsPerReference, 28.4)
     }
+
+    func testLaterSessionMessageOwnsTheOnlyActionableDraftOfSameVariant() {
+        let firstMessage = UUID()
+        let secondMessage = UUID()
+        let visible = FoodProfileDraftSessionVisibility.visibleKeysByMessageID(
+            occurrences: [
+                .init(messageID: firstMessage, variantIdentityKey: "yogurt|100ml"),
+                .init(messageID: secondMessage, variantIdentityKey: "yogurt|100ml")
+            ]
+        )
+
+        XCTAssertNil(visible[firstMessage])
+        XCTAssertEqual(visible[secondMessage], ["yogurt|100ml"])
+    }
+
+    func testProposeFoodProfileReturnsExistingIDInsteadOfANewDraft() throws {
+        let container = try makeContainer()
+        let context = container.mainContext
+        let saved = try FoodProfileStore.saveOrUpdate(
+            FoodProfileStore.SaveInput(
+                canonicalName: "示例酸奶",
+                variantSpec: "杯装",
+                aliases: [],
+                referenceAmount: 100,
+                referenceUnit: .milliliter,
+                servingGrams: nil,
+                caloriesPerReference: 80,
+                proteinPerReference: 3,
+                carbsPerReference: 12,
+                fatPerReference: 2,
+                barcode: nil,
+                notes: "",
+                sourceAttachments: []
+            ),
+            in: context
+        )
+        let profileID = try XCTUnwrap(saved.profile.businessID)
+
+        let result = FoodProfileDraftTool.propose(
+            AgentToolArguments(
+                canonicalName: "示例酸奶",
+                variantSpec: "杯装",
+                referenceAmount: 100,
+                referenceUnit: "mL",
+                servingGrams: 135
+            ),
+            source: TypedAgentToolSource(
+                text: "每份是135ml",
+                date: .now,
+                explicitOccurredAt: nil,
+                sessionID: UUID(),
+                turnID: UUID(),
+                mediaKind: .none,
+                mediaPath: nil,
+                mediaAttachments: []
+            ),
+            in: context
+        )
+
+        XCTAssertTrue(result.ok)
+        XCTAssertEqual(result.code, "food_profile_exists")
+        XCTAssertNil(FoodProfileDraftPayload.from(result))
+        XCTAssertEqual(try context.fetch(FetchDescriptor<FoodProfile>()).count, 1)
+        XCTAssertEqual(saved.profile.businessID, profileID)
+        XCTAssertNil(saved.profile.servingGrams)
+    }
 }
