@@ -148,6 +148,11 @@ extension ConversationProcessingService {
                 let elapsed = job.activeLoopDuration(at: .now)
                 let remainingLoopBudget = max(0.01, loopBudget - elapsed)
                 var remainingToolMediaBudget = Self.maximumAnalysisImageCount
+                let attemptHistory = history
+                let attemptProjection = projection
+                let attemptCheckpoint = resumeCheckpoint
+                let attemptHistorySummary = compaction.summary
+                let attemptUnattachedSummary = unattachedSessionMediaSummary
                 do {
                     outcome = try await AgentLoopDeadline.run(
                         seconds: remainingLoopBudget
@@ -159,16 +164,16 @@ extension ConversationProcessingService {
                             hasVideo: media.hasVideo,
                             imageAttachmentCount: media.imageCount,
                             videoAttachmentCount: media.videoCount,
-                            history: history,
+                            history: attemptHistory,
                             context: agentContext,
                             route: route,
                             selectedSkillID: job.selectedSkillID,
                             selectedShortcutID: job.selectedShortcutID,
-                            checkpoint: resumeCheckpoint,
+                            checkpoint: attemptCheckpoint,
                             configuration: job.contextSnapshot?.configuration,
                             turnID: turnID,
-                            historySummary: compaction.summary,
-                            unattachedSessionMediaSummary: unattachedSessionMediaSummary,
+                            historySummary: attemptHistorySummary,
+                            unattachedSessionMediaSummary: attemptUnattachedSummary,
                             firstStepDeadlineEnabled: firstStepDeadlineEnabled && overflowRecoveryCount == 0,
                             sessionMediaLoader: { call in
                                 let loaded = AgentSessionMediaRead.load(
@@ -216,7 +221,7 @@ extension ConversationProcessingService {
                             let attributedMedia = AgentToolMediaAttribution.attachments(
                                 for: call,
                                 current: media.attachments,
-                                history: projection
+                                history: attemptProjection
                             )
                             return try await self.executeAgentTool(
                                 call,
