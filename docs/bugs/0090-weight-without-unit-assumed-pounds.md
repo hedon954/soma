@@ -1,6 +1,6 @@
 # BUG 0090 · 体重未写单位时被按磅换算保存
 
-- 状态：修复中
+- 状态：已修复，真实模型待复验
 - 发现日期：2026-12-23
 - 影响范围：体态 Skill、教练 System 提示词、`create_body_entry`、`update_body`
 - 上游依据：[ADR 0169](../adr/0169-body-weight-default-kg-and-large-change-confirm.md)、[PRD 087](../prd/087-coach-reply-tables-composer-and-record-corrections.md)
@@ -24,4 +24,4 @@ Soma 一直按 kg 记录体重，但提示词没有要求未写单位时按斤�
 
 ## 验证
 
-待实施后补。
+System 与体态 Skill 已写明未写单位时按斤或 kg 判断，禁止理解成磅。真实模型复验待完成。
