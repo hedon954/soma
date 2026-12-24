@@ -326,6 +326,15 @@ final class BodyMassHistoryUITests: XCTestCase {
         XCTAssertTrue(weightCopy.waitForExistence(timeout: 5))
         let fatCopy = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "体脂")).firstMatch
         XCTAssertTrue(fatCopy.waitForExistence(timeout: 5))
+        let syncCopy = app.staticTexts.matching(
+            NSPredicate(format: "label CONTAINS %@", "回到前台时读取体重和体脂")
+        ).firstMatch
+        reveal(syncCopy, in: app)
+        XCTAssertTrue(syncCopy.waitForExistence(timeout: 5))
+        XCTAssertTrue(
+            app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Keep 和 Apple 健康"))
+                .firstMatch.exists
+        )
         keepScreenshot(app, "health-settings-weight-bodyfat-scope")
     }
 
