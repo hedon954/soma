@@ -7,8 +7,8 @@
   - [PRD 000](000-origin-through-0.0.11.md)（受控 Markdown 展示、记录可审查、回复必须依据真实写入、已知小计与显式零热量）
   - [PRD 085](085-coach-history-and-async-assessment.md)（未建档包装标品的确认卡覆盖纠正路径）
 - 后续修订：暂无
-- 上游依据：[ADR 0160](../adr/0160-local-food-profile-and-progress-grid.md)（未建档包装标品须经确认卡，禁止静默建档）；开放 Issue [#36](https://github.com/hedon954/soma/issues/36)、[#37](https://github.com/hedon954/soma/issues/37)、[#38](https://github.com/hedon954/soma/issues/38)、[#39](https://github.com/hedon954/soma/issues/39)、[#40](https://github.com/hedon954/soma/issues/40)、[#41](https://github.com/hedon954/soma/issues/41)、[#42](https://github.com/hedon954/soma/issues/42)、[#43](https://github.com/hedon954/soma/issues/43)、[#44](https://github.com/hedon954/soma/issues/44)、[#45](https://github.com/hedon954/soma/issues/45)、[#46](https://github.com/hedon954/soma/issues/46)
-- 下游落地：[ADR 0165](../adr/0165-controlled-gfm-table-rendering.md)（渲染已经写出的 GFM 表）、[ADR 0166](../adr/0166-composer-attachment-and-suggestion-layers.md)（附件条与联想条同时显示）、[ADR 0167](../adr/0167-record-write-claim-guard.md)（无成功写入时不展示已记下）、[ADR 0168](../adr/0168-food-profile-draft-session-supersession.md)（同规格标品确认卡只保留最新一张）、[ADR 0169](../adr/0169-body-weight-default-kg-and-large-change-confirm.md)（体重单位由提示词按斤或 kg 判断，大幅变动先确认）、[ADR 0170](../adr/0170-meal-known-calorie-subtotal-and-missing-items.md)（饮食每项大卡必填，热量差不因单项为空或为零而隐藏）、[BUG 0082](../bugs/0082-workout-plus-set-undercount.md)、[BUG 0083](../bugs/0083-workout-card-cannot-correct-sets.md)、[BUG 0084](../bugs/0084-nutrition-correction-skips-profile-card.md)、[BUG 0085](../bugs/0085-settings-feedback-keyboard-covers-send.md)、[BUG 0086](../bugs/0086-coach-claims-save-without-write.md)、[BUG 0087](../bugs/0087-coach-markdown-table-collapsed.md)、[BUG 0088](../bugs/0088-composer-attachment-hides-suggestions.md)、[BUG 0089](../bugs/0089-food-profile-serving-creates-new-card.md)、[BUG 0090](../bugs/0090-weight-without-unit-assumed-pounds.md)、[BUG 0091](../bugs/0091-weight-overwrite-before-anomaly-confirm.md)、[BUG 0092](../bugs/0092-missing-meal-calories-unlabeled-subtotal.md)
+- 上游依据：[ADR 0160](../adr/0160-local-food-profile-and-progress-grid.md)（未建档包装标品须经确认卡，禁止静默建档）；开放 Issue [#36](https://github.com/hedon954/soma/issues/36)、[#37](https://github.com/hedon954/soma/issues/37)、[#38](https://github.com/hedon954/soma/issues/38)、[#39](https://github.com/hedon954/soma/issues/39)、[#40](https://github.com/hedon954/soma/issues/40)、[#41](https://github.com/hedon954/soma/issues/41)、[#42](https://github.com/hedon954/soma/issues/42)、[#43](https://github.com/hedon954/soma/issues/43)、[#44](https://github.com/hedon954/soma/issues/44)、[#45](https://github.com/hedon954/soma/issues/45)、[#46](https://github.com/hedon954/soma/issues/46)、[#47](https://github.com/hedon954/soma/issues/47)、[#48](https://github.com/hedon954/soma/issues/48)、[#49](https://github.com/hedon954/soma/issues/49)
+- 下游落地：[ADR 0165](../adr/0165-controlled-gfm-table-rendering.md)（渲染已经写出的 GFM 表）、[ADR 0166](../adr/0166-composer-attachment-and-suggestion-layers.md)（附件条与联想条同时显示）、[ADR 0167](../adr/0167-record-write-claim-guard.md)（无成功写入时不展示已记下）、[ADR 0168](../adr/0168-food-profile-draft-session-supersession.md)（同规格标品确认卡只保留最新一张）、[ADR 0169](../adr/0169-body-weight-default-kg-and-large-change-confirm.md)（体重单位由提示词按斤或 kg 判断，大幅变动先确认）、[ADR 0170](../adr/0170-meal-known-calorie-subtotal-and-missing-items.md)（饮食每项大卡必填，热量差不因单项为空或为零而隐藏）、[BUG 0082](../bugs/0082-workout-plus-set-undercount.md)、[BUG 0083](../bugs/0083-workout-card-cannot-correct-sets.md)、[BUG 0084](../bugs/0084-nutrition-correction-skips-profile-card.md)、[BUG 0085](../bugs/0085-settings-feedback-keyboard-covers-send.md)、[BUG 0086](../bugs/0086-coach-claims-save-without-write.md)、[BUG 0087](../bugs/0087-coach-markdown-table-collapsed.md)、[BUG 0088](../bugs/0088-composer-attachment-hides-suggestions.md)、[BUG 0089](../bugs/0089-food-profile-serving-creates-new-card.md)、[BUG 0090](../bugs/0090-weight-without-unit-assumed-pounds.md)、[BUG 0091](../bugs/0091-weight-overwrite-before-anomaly-confirm.md)、[BUG 0092](../bugs/0092-missing-meal-calories-unlabeled-subtotal.md)、[BUG 0093](../bugs/0093-first-meal-skips-food-profile-cards.md)
 - 技术设计：[开放 Issue 36–46 技术方案](../../.cursor/plans/2026-12-22-soma-open-issues-36-42-tdd.md)
 
 ## 背景
@@ -28,6 +28,9 @@
 | [#44](https://github.com/hedon954/soma/issues/44) | 「体重 147.2」被理解成磅，再换算成约 66.8 kg 后保存 | 系统一直按 kg 记录，提示词却没要求按斤或 kg 结合语境判断，模型改用了磅 |
 | [#45](https://github.com/hedon954/soma/issues/45) | 纠正单位后，147.2 kg 先覆盖当天记录，再提示与 72.9 kg 相差很大 | 身体写入只校验范围，大幅变动没有在保存前确认 |
 | [#46](https://github.com/hedon954/soma/issues/46) | 一项大卡为空或为 0 时，进展页不显示热量差；用户认为每项大卡应必填 | 进展把缺热量当成不能计算热量差；菜品热量目前允许留空 |
+| [#47](https://github.com/hedon954/soma/issues/47) | 同一餐首次记录两款包装食品，餐已保存却没有标品确认卡 | 饮食 Skill 没有要求同一餐对每一款未建档标品分别推荐，模型保存后直接结束 |
+| [#48](https://github.com/hedon954/soma/issues/48) | 用户已用动作库规范名，回执仍复述同名对应并解释排除的变体 | System 要求说明名称映射，训练 Skill 只要求解释非规范名，两处不一致 |
+| [#49](https://github.com/hedon954/soma/issues/49) | 用户想知道体重何时同步，设置页只说明了日活动汇总 | Apple 健康设置没有写体重和体脂的读取时机、来源和重新读取 |
 
 产品选择已确认：#36 渲染模型已经写出的 GFM 表；#39 附件条和联想条同时显示，两层。#38 要改的是可编辑卡片上已有的 `×N`，例如把 3 改成 4。#44 与 #46 以维护者确认后的第 9、11 条及 ADR 0169、0170 为准。
 
@@ -35,7 +38,7 @@
 
 本次核对 12 月 8–24 日的 27 封 Soma 用户反馈（含垃圾邮件中的 2 封）。GitHub 上 #36–#46 共 11 项仍开放，均无评论。邮件中与这些 Issue 重合的报告沿用原验收项。最新发布为 0.0.41（46），当前分支的修复尚待发布。
 
-以下三项来自 12 月 24 日，前两项来自 0.0.41（46）。优先复验标品路径，另外两项作为文案改进提议。
+以下三项来自 12 月 24 日，前两项来自 0.0.41（46）。已分别立为 #47、#48、#49，纳入本版本。
 
 | 场景 | 用户期待与验收 |
 | --- | --- |
@@ -56,6 +59,9 @@
 9. **未写单位的体重按斤或 kg 理解**：提示词写明缺省单位是斤或 kg。用户只说「体重 147.2」时，结合最近体重、身高和对话用语判断是斤还是 kg，再换成 kg 写入。用户明确写出磅、斤或公斤时按该单位换算一次。不能因为系统存的是 kg，就把没写单位的数字理解成磅。
 10. **体重数量级不对时先确认**：与对照体重相差达到 10 kg 或 15% 时，保存前展示历史值、候选值和单位。未确认或取消时原记录不变。明确确认后允许保存真实的大幅变化。正常波动不额外确认。
 11. **热量差继续显示，每项大卡必填**：饮食每一项的大卡必须填写，可以是 0，不能留空。明确填写 0 kcal 后重读仍为 0。一项为 0 或旧记录里仍有空热量时，进展页继续用已记录热量显示热量差，不改成「饮食热量有缺项」。保存时若有菜品没填大卡，指出具体菜名，补上数字或 0 后才能保存。
+12. **同一餐多款包装食品逐项建档**：一次记下多款包装食品时，只保存一餐并保留各项明细。已建档的按原档案入账。资料足够且未建档的，当轮各给一张确认卡。用户确认后才保存档案。
+13. **规范名精确命中时回执从简**：用户用动作库完整名称且唯一精确命中时，只确认保存结果。别名或错字能唯一匹配时，简短说明实际采用的规范名。有歧义先问。用户主动追问时再说明判断依据。
+14. **Apple 健康设置写清体重同步**：设置页说明个人空间打开或回到前台会读取体重和体脂，前台收到健康数据变更也会刷新，并可点「重新读取」。写清只采用 Keep 和 Apple 健康手动录入。
 
 ## 产品规则
 
@@ -101,4 +107,7 @@
 - #44：提示词要求未写单位时按斤或 kg、结合最近体重和对话判断，禁止理解成磅。演示空间发送「体重 73.2」，在最近体重大约 70 kg 时应记为 73.2 kg，不能记成磅换算值。「体重 160 磅」按磅换算一次。
 - #45：对照 72.9 kg 时，未确认不得把记录改成 147.2 kg。确认后只更新原记录。70.2 到 70.5 这类波动不额外确认。
 - #46：每项大卡留空时不能保存，并指出缺的菜名。填 0 后可以保存，重读仍为 0。一项为 0 或旧记录仍有空热量时，进展页继续显示热量差。
+- #47：两款虚构包装食品同一轮记录，预置零、一、两款同规格档案时，确认卡分别为两、一、零张。只保存一餐、两个菜品。
+- #48：用动作库完整名称记录一组训练，回执不复述同名对应。用别名时简短说明规范名。
+- #49：Apple 健康设置能看到体重和体脂的同步时机、来源和「重新读取」。
 - 实施完成后 `make verify` 通过；UI 项在 iPhone 模拟器检查浅色和深色。

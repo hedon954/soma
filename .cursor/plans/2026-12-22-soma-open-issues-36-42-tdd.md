@@ -1,6 +1,6 @@
-# TDD · 开放 Issue 36–46 教练表格、附图联想、记录纠正与反馈发送
+# TDD · 开放 Issue 36–49 教练表格、附图联想、记录纠正与反馈发送
 
-- 状态：#36–#46 均有分支实现，待验收与发布（2026-12-24 复核）
+- 状态：#36–#46 均有分支实现；#47–#49 纳入同一未发布版本，实施中
 - 对应需求：[PRD 087](../../docs/prd/087-coach-reply-tables-composer-and-record-corrections.md)
 - 对应决策：[ADR 0165](../../docs/adr/0165-controlled-gfm-table-rendering.md)、[ADR 0166](../../docs/adr/0166-composer-attachment-and-suggestion-layers.md)、[ADR 0167](../../docs/adr/0167-record-write-claim-guard.md)、[ADR 0168](../../docs/adr/0168-food-profile-draft-session-supersession.md)、[ADR 0169](../../docs/adr/0169-body-weight-default-kg-and-large-change-confirm.md)、[ADR 0170](../../docs/adr/0170-meal-known-calorie-subtotal-and-missing-items.md)
 - 代码基线：0.0.41（46）之后的本地分支 `cursor/fix-open-issues-37-42-4e7b`
@@ -140,3 +140,20 @@
 - 一项为 0 或旧记录仍有空热量时，进展页继续用已记录热量显示热量差。
 - `create_meal` / `update_meal` 的菜品必须带热量。
 - 关键故障补 BUG 0089–0092。
+
+## 15. #47 同餐多款标品逐项推荐
+
+- Skill 和 `create_meal` / `propose_food_profile` 写明：同一餐每一款未建档包装标品都要在当轮分别推荐。
+- 推荐完成前不要结束本轮。散装食品不推荐。
+- 同一条消息可同时保留多张不同规格确认卡。
+
+## 16. #48 规范名回执从简
+
+- System 与训练 Skill 统一：精确命中规范名时只确认保存；别名或错字才说明对应规范名。
+- 有歧义先问。用户主动追问时再解释依据。
+
+## 17. #49 体重同步说明
+
+- Apple 健康设置写明个人空间打开或回到前台会读取体重和体脂，前台变更通知也会刷新，可点「重新读取」。
+- 写清只采用 Keep 与 Apple 健康手动录入。权限不足时指向健康 App 的 Soma 访问设置。
+- 关键故障补 BUG 0093。

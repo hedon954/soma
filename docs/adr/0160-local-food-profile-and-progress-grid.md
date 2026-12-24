@@ -10,7 +10,7 @@
 - 后续修订：[PRD 087](../prd/087-coach-reply-tables-composer-and-record-corrections.md)（跨轮纠正营养表后仍要给出标品确认卡；补充单份容量时沿用原卡或原档案）
 - 后续替代：暂无
 - 上游依据：[PRD 085](../prd/085-coach-history-and-async-assessment.md)
-- 下游落地：[数据库结构与 ER 图](../engineering/database-schema.md)、[Agent Tool 目录](../engineering/agent-tool-catalog.md)、[BUG 0084](../bugs/0084-nutrition-correction-skips-profile-card.md)（跨轮纠正营养表后仍要给出标品确认卡）、[BUG 0089](../bugs/0089-food-profile-serving-creates-new-card.md)（补充单份容量时沿用原卡或原档案）
+- 下游落地：[数据库结构与 ER 图](../engineering/database-schema.md)、[Agent Tool 目录](../engineering/agent-tool-catalog.md)、[BUG 0084](../bugs/0084-nutrition-correction-skips-profile-card.md)（跨轮纠正营养表后仍要给出标品确认卡）、[BUG 0089](../bugs/0089-food-profile-serving-creates-new-card.md)（补充单份容量时沿用原卡或原档案）、[BUG 0093](../bugs/0093-first-meal-skips-food-profile-cards.md)（同一餐首次记录多款包装食品时逐项推荐）
 
 ## 背景
 
