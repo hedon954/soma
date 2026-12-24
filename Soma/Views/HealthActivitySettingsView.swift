@@ -113,6 +113,8 @@ struct HealthActivitySettingsView: View {
             Section {
                 Text("先在 COROS App 的第三方应用中开启 Apple 健康同步，并允许写入这三项。Soma 只读取 Apple 健康，不要求额外授权 COROS。")
                 Text("连接后，每次打开 Soma 或回到前台都会重新读取每日汇总并覆盖旧值，不累加历次同步结果。")
+                Text("连接 Apple 健康后，Soma 在个人空间打开或回到前台时读取体重和体脂。前台使用期间收到 Apple 健康的数据变更通知也会刷新。想立即查看，可点“重新读取”。")
+                Text("体重和体脂仅采用 Keep 和 Apple 健康 App 手动录入的数据。")
                 Text("今日数据可能因手表同步链路略旧；多数时候不必为查看 Soma 专门打开 COROS。")
                 Text("暂无数据也可能是未允许读取。可在 Apple 健康的个人资料 → App → Soma 中调整访问；断开后停止同步，已同步的运动记录保留。")
             } header: { Text("同步与访问") }
