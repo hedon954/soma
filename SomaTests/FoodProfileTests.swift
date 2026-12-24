@@ -403,6 +403,59 @@ final class FoodProfileTests: XCTestCase {
         XCTAssertEqual(drafts.first?.carbsPerReference, 28.4)
     }
 
+    func testSameTurnKeepsSeparateDraftsForDifferentPackagedFoods() throws {
+        let oats = FoodProfileDraftPayload(
+            canonicalName: "示例燕麦片",
+            variantSpec: "袋装",
+            aliases: [],
+            referenceAmount: 100,
+            referenceUnit: .gram,
+            servingGrams: 40,
+            caloriesPerReference: 380,
+            proteinPerReference: 12,
+            carbsPerReference: 60,
+            fatPerReference: 8,
+            barcode: nil,
+            notes: "",
+            sourceImagePaths: []
+        )
+        let soy = FoodProfileDraftPayload(
+            canonicalName: "示例豆乳",
+            variantSpec: "盒装",
+            aliases: [],
+            referenceAmount: 100,
+            referenceUnit: .milliliter,
+            servingGrams: 250,
+            caloriesPerReference: 54,
+            proteinPerReference: 3.6,
+            carbsPerReference: 4.8,
+            fatPerReference: 1.8,
+            barcode: nil,
+            notes: "",
+            sourceImagePaths: []
+        )
+        let items = try [oats, soy].enumerated().map { index, payload in
+            let encoded = try JSONEncoder().encode(payload)
+            let data = try JSONDecoder().decode(AgentJSONValue.self, from: encoded)
+            let result = AgentToolResult(
+                ok: true,
+                code: FoodProfileDraftPayload.code,
+                message: "draft",
+                data: data
+            )
+            return AgentTurnItem(
+                sequence: index + 1,
+                kind: .tool,
+                status: .succeeded,
+                title: "推荐常吃标品",
+                output: AgentTraceText.json(result)
+            )
+        }
+
+        let drafts = FoodProfileDraftPayload.from(items: items)
+        XCTAssertEqual(drafts.map(\.canonicalName), ["示例燕麦片", "示例豆乳"])
+    }
+
     func testLaterSessionMessageOwnsTheOnlyActionableDraftOfSameVariant() {
         let firstMessage = UUID()
         let secondMessage = UUID()

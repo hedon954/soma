@@ -84,7 +84,7 @@ Prompt 不声明 Tool 名称或 Schema。判断发生在 ReAct Loop 开始时，
   覆盖该项模型数值；省略用量按 1 份。档案无单份克重时按份返回 `amount_required`，单位不可换算返回
   `unit_not_convertible`，ID 不存在返回 `not_found`。菜品不持久保存标品 ID，餐食保留营养快照。
   `search_food_profiles` 按词匹配名称、规格、别名与条码，中文词支持有序子序列，用量词只用于优先同规格。
-  已有同规格档案时，`propose_food_profile` 不生成确认卡，返回 `food_profile_exists` 和原 `food_profile_id`，由 `update_food_profile` 改单份容量或营养。同一会话同一规格只保留最新一张可操作确认卡。
+  已有同规格档案时，`propose_food_profile` 不生成确认卡，返回 `food_profile_exists` 和原 `food_profile_id`，由 `update_food_profile` 改单份容量或营养。同一会话同一规格只保留最新一张可操作确认卡。同一餐有多款未建档包装标品时，当轮对每一款分别调用 `propose_food_profile`。
 - list/get/create/update/delete 彼此独立；get/update/delete 必须传对应领域的精确 Int64 ID。`list_workouts`、`list_meals`、`list_body_entries` 均支持可选 `cursor` 分页（`limit` 默认 10、上限 30）；`list_workouts` 支持 `exercise_id` 与 `muscle_group` 筛选，通过过采样排除日常活动并附带 `exercise_id`/`primary_muscles`/`secondary_muscles`/`session_id`/`program_name`；`list_meals` 支持 `date_from`/`date_to`、`meal_type`、`query` 与 `include_items` 组合检索。
 - `create_workout`/`update_workout` 显式提供本次 `target_kind` 与 `laterality`（支持五种做法：`none` 双侧同时、`alternating` 左右交替、`both` 左右各做、`left` 仅左、`right` 仅右）；每条
   `set_entries` 包含 `logical_set_index`、`side`、`target_kind`、对应的 `reps` 或

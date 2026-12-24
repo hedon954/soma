@@ -11,7 +11,7 @@
 
 | Bug | 状态 | 摘要 | 回归门禁 |
 | --- | --- | --- | --- |
-| [0093](0093-first-meal-skips-food-profile-cards.md) | 修复中 | 同一餐首次记录多款包装食品时漏掉标品确认卡 | 未建档标品当轮逐款推荐，同一规格只留一张卡 |
+| [0093](0093-first-meal-skips-food-profile-cards.md) | 已修复，真实模型待复验 | 同一餐首次记录多款包装食品时漏掉标品确认卡 | 未建档标品当轮逐款推荐，同一规格只留一张卡 |
 | [0092](0092-missing-meal-calories-unlabeled-subtotal.md) | 已修复 | 一项大卡为空或为零时进展页不显示热量差 | 每项大卡必填，0 可保存，热量差继续显示 |
 | [0091](0091-weight-overwrite-before-anomaly-confirm.md) | 已修复 | 体重异常变动先覆盖记录再提示 | 未确认不写入，确认后只更新原记录 |
 | [0090](0090-weight-without-unit-assumed-pounds.md) | 已修复，真实模型待复验 | 体重未写单位时被按磅换算保存 | 提示词按斤或 kg 结合语境判断，禁止理解成磅 |
