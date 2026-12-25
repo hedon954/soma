@@ -25,8 +25,14 @@ struct InlineMealCards: View {
         self.meal = meal
         self.sourceMessage = sourceMessage
         self.isEditable = isEditable
-        _mealType = State(initialValue: meal.mealType)
-        _drafts = State(initialValue: MealItemDraft.drafts(for: meal))
+        let snapshot = isEditable ? nil : sourceMessage?.mealCardSnapshot(for: meal.businessID ?? 0)
+        _mealType = State(initialValue: snapshot?.mealType ?? meal.mealType)
+        _drafts = State(initialValue: snapshot.map { MealItemDraft.drafts(for: $0) } ?? MealItemDraft.drafts(for: meal))
+    }
+
+    private var historicalSnapshot: MealCardSnapshot? {
+        guard !isEditable, let recordID = meal.businessID else { return nil }
+        return sourceMessage?.mealCardSnapshot(for: recordID)
     }
 
     private var totals: MealNutritionTotals {
@@ -34,12 +40,23 @@ struct InlineMealCards: View {
     }
 
     private var assessmentIsCurrent: Bool {
-        drafts.compactMap(\.item) == meal.items
+        historicalSnapshot == nil && drafts.compactMap(\.item) == meal.items
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            HStack { Spacer(); MealShareButton(meal: meal) }
+            if historicalSnapshot != nil {
+                Text("当时记录")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+            } else if !isEditable, sourceMessage != nil {
+                Text("当前记录")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+            }
+            if historicalSnapshot == nil {
+                HStack { Spacer(); MealShareButton(meal: meal) }
+            }
             itemsCard
             MealTotalsCard(
                 meal: meal,
@@ -139,13 +156,14 @@ struct InlineMealCards: View {
 
     @ViewBuilder
     private var readOnlyItems: some View {
-        if meal.items.isEmpty {
+        let items = historicalSnapshot?.items ?? meal.items
+        if items.isEmpty {
             Text("没有菜品明细")
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .padding(.vertical, 6)
         } else {
-            ForEach(Array(meal.items.enumerated()), id: \.element.id) { index, item in
+            ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
                 if index > 0 {
                     Divider()
                 }
@@ -182,6 +200,8 @@ struct InlineMealCards: View {
                 )
             }
             try modelContext.save()
+            MealCardSnapshotStore.capture(meal, on: sourceMessage, replacingExisting: true)
+            try? modelContext.save()
             return true
         } catch {
             modelContext.rollback()

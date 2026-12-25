@@ -47,6 +47,7 @@ struct CoachMessageDTO: Codable, Equatable, Sendable {
     var effectiveGymID: UUID?
     var manualCorrectionSummary: String?
     var deviceReadKindRaw: String?
+    var recordCardSnapshotsData: Data?
 
     init(_ model: CoachMessage) {
         id = model.id
@@ -67,6 +68,7 @@ struct CoachMessageDTO: Codable, Equatable, Sendable {
         effectiveGymID = model.effectiveGymID
         manualCorrectionSummary = model.manualCorrectionSummary
         deviceReadKindRaw = model.deviceReadKindRaw
+        recordCardSnapshotsData = model.recordCardSnapshotsData
     }
 
     func makeModel(mediaPathMapping: [String: String]) -> CoachMessage {
@@ -96,6 +98,7 @@ struct CoachMessageDTO: Codable, Equatable, Sendable {
         model.locationData = locationData
         model.manualCorrectionSummary = manualCorrectionSummary
         model.deviceReadKindRaw = deviceReadKindRaw
+        model.recordCardSnapshotsData = recordCardSnapshotsData ?? Data()
         return model
     }
 }

@@ -333,6 +333,7 @@ enum CoachMessageRenderPayloadCache {
         let turnItemsData: Data
         let locationData: Data
         let agentStatusRaw: String?
+        let recordCardSnapshotsData: Data
         let payload: CoachMessageRenderPayload
 
         var approximateCost: Int {
@@ -343,6 +344,7 @@ enum CoachMessageRenderPayloadCache {
             cost += turnItemsData.count
             cost += locationData.count
             cost += agentStatusRaw?.utf8.count ?? 0
+            cost += recordCardSnapshotsData.count
             return cost
         }
 
@@ -355,6 +357,7 @@ enum CoachMessageRenderPayloadCache {
                 && turnItemsData == message.agentTurnItemsData
                 && locationData == message.locationData
                 && agentStatusRaw == message.agentStatusRaw
+                && recordCardSnapshotsData == message.recordCardSnapshotsData
         }
     }
 
@@ -424,6 +427,7 @@ enum CoachMessageRenderPayloadCache {
             turnItemsData: message.agentTurnItemsData,
             locationData: message.locationData,
             agentStatusRaw: message.agentStatusRaw,
+            recordCardSnapshotsData: message.recordCardSnapshotsData,
             payload: payload
         )
         if entries.updateValue(entry, forKey: message.id) == nil {

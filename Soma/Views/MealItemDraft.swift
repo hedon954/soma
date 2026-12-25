@@ -93,6 +93,19 @@ struct MealItemDraft: Identifiable, Equatable {
         return meal.items.map(MealItemDraft.init(item:))
     }
 
+    static func drafts(for snapshot: MealCardSnapshot) -> [MealItemDraft] {
+        guard !snapshot.items.isEmpty else {
+            return [MealItemDraft(
+                name: snapshot.title,
+                calories: snapshot.calories.map(String.init) ?? "",
+                protein: snapshot.protein.map { $0.formatted() } ?? "",
+                carbs: snapshot.carbs.map { $0.formatted() } ?? "",
+                fat: snapshot.fat.map { $0.formatted() } ?? ""
+            )]
+        }
+        return snapshot.items.map(MealItemDraft.init(item:))
+    }
+
     static func title(for items: [MealItem]) -> String {
         let names = items.map(\.name)
         guard names.count > 2 else {

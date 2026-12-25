@@ -269,6 +269,13 @@ extension ConversationRecorder {
             }
             try BusinessIDAllocator.assign(created, namespace: "meal", in: context)
             try context.save()
+            MealCardSnapshotStore.capture(
+                created,
+                turnID: sourceTurnID,
+                replacingExisting: false,
+                in: context
+            )
+            try? context.save()
         } catch {
             context.rollback()
             return .failure("饮食记录未保存，请重试。", code: "save_failed")
@@ -481,6 +488,7 @@ extension ConversationRecorder {
         _ arguments: AgentToolArguments,
         sourceText: String,
         occurredAt: Date? = nil,
+        sourceTurnID: UUID? = nil,
         mediaKind: MediaKind,
         mediaPath: String?,
         mediaAttachments: [MediaAttachmentReference],
@@ -568,6 +576,13 @@ extension ConversationRecorder {
                 try MealCoverageStore.setSkipped(false, meal: entry.mealType, day: entry.date, in: context, save: false)
             }
             try context.save()
+            MealCardSnapshotStore.capture(
+                entry,
+                turnID: sourceTurnID,
+                replacingExisting: false,
+                in: context
+            )
+            try? context.save()
         } catch {
             context.rollback()
             return .failure("饮食记录未更新，请重试。", code: "save_failed")

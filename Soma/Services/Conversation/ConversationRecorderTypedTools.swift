@@ -139,6 +139,7 @@ extension ConversationRecorder {
                 call.arguments,
                 sourceText: source.text,
                 occurredAt: source.explicitOccurredAt,
+                sourceTurnID: source.turnID,
                 mediaKind: source.mediaKind,
                 mediaPath: source.mediaPath,
                 mediaAttachments: source.mediaAttachments,
