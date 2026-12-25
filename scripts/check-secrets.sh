@@ -13,20 +13,44 @@ patterns=(
   '-----BEGIN [A-Z ]*PRIVATE KEY-----'
 )
 
-failed=0
+files=()
 while IFS= read -r -d '' file_path; do
   [[ -f "$file_path" ]] || continue
   case "$file_path" in
     *.jpg | *.jpeg | *.png | *.gif | *.pdf | *.xcassets/*) continue ;;
   esac
+  files+=("$file_path")
+done < <(git ls-files --cached --others --exclude-standard -z)
 
+failed=0
+chunk_size=200
+
+scan_chunk() {
+  local pattern="$1"
+  shift
+  local matched_file
+  while IFS= read -r matched_file; do
+    [[ -n "$matched_file" ]] || continue
+    echo "Potential secret in $matched_file matching: $pattern" >&2
+    failed=1
+  done < <(LC_ALL=C grep -I -lE -- "$pattern" "$@" || true)
+}
+
+if [[ "${#files[@]}" -gt 0 ]]; then
   for pattern in "${patterns[@]}"; do
-    if LC_ALL=C grep -I -nE -- "$pattern" "$file_path" >/dev/null; then
-      echo "Potential secret in $file_path matching: $pattern" >&2
-      failed=1
+    chunk=()
+    for file_path in "${files[@]}"; do
+      chunk+=("$file_path")
+      if [[ "${#chunk[@]}" -ge "$chunk_size" ]]; then
+        scan_chunk "$pattern" "${chunk[@]}"
+        chunk=()
+      fi
+    done
+    if [[ "${#chunk[@]}" -gt 0 ]]; then
+      scan_chunk "$pattern" "${chunk[@]}"
     fi
   done
-done < <(git ls-files --cached --others --exclude-standard -z)
+fi
 
 if [[ "$failed" -ne 0 ]]; then
   echo "Secret check failed. Remove the credential before committing." >&2
