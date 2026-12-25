@@ -78,6 +78,13 @@ extension ConversationRecorder {
         guard allowCreate, let rawName else {
             throw ExerciseLibraryError.emptyName
         }
+        let matches = ExerciseNameMatcher.matches(query: rawName, in: context)
+        if matches.count == 1 {
+            return matches[0].exercise
+        }
+        if matches.count > 1 {
+            throw ExerciseLibraryError.ambiguousReference
+        }
         return try ExerciseLibraryStore.resolveOrCreateExact(
             canonicalName: rawName,
             in: context

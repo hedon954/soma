@@ -397,33 +397,19 @@ extension ConversationRecorder {
             ExerciseLibraryStore.canonicalNameKey(entry.canonicalName) == queryKey
                 || entry.aliases.contains { ExerciseLibraryStore.canonicalNameKey($0) == queryKey }
         }.map(\.canonicalName)
-        let catalogKeys = Set(catalogNames.map(ExerciseLibraryStore.canonicalNameKey))
-        let definitions = ExerciseLibraryStore.activeDefinitions(in: context)
-        let matches = definitions.compactMap { exercise -> (ExerciseDefinition, ExerciseNameMatch)? in
-            guard arguments.targetKind == nil || exercise.targetKind == arguments.targetKind,
-                  arguments.laterality == nil || exercise.laterality == arguments.laterality else { return nil }
-            if exercise.canonicalNameKey == queryKey {
-                return (exercise, .canonical)
-            }
-            if catalogKeys.contains(exercise.canonicalNameKey) {
-                return (exercise, .alias)
-            }
-            if exercise.canonicalName.localizedCaseInsensitiveContains(query) || query.localizedCaseInsensitiveContains(exercise.canonicalName) {
-                return (exercise, .related)
-            }
-            return nil
-        }.sorted { $0.1.rawValue < $1.1.rawValue }
-        let items: [AgentJSONValue] = matches.prefix(limit).map { exercise, match in
+        let matches = ExerciseNameMatcher.matches(query: query, in: context)
+        let items: [AgentJSONValue] = matches.prefix(limit).map { match in
             .object([
-                "exercise_id": exercise.businessID.map {
+                "exercise_id": match.exercise.businessID.map {
                     .number(Double($0))
                 } ?? .null,
-                "name": .string(exercise.canonicalName),
-                "target_kind": .string(exercise.targetKind.rawValue),
-                "laterality": .string(exercise.laterality.rawValue),
-                "match_kind": .string(String(describing: match))
+                "name": .string(match.exercise.canonicalName),
+                "target_kind": .string(match.exercise.targetKind.rawValue),
+                "laterality": .string(match.exercise.laterality.rawValue),
+                "match_kind": .string(String(describing: match.kind))
             ])
         }
+        let definitions = ExerciseLibraryStore.activeDefinitions(in: context)
         let activeKeys = Set(definitions.map(\.canonicalNameKey))
         let catalogCandidates = catalogNames.filter { !activeKeys.contains(ExerciseLibraryStore.canonicalNameKey($0)) }
         return .success(
@@ -434,10 +420,6 @@ extension ConversationRecorder {
                 "catalog_names": .array(catalogCandidates.map(AgentJSONValue.string))
             ])
         )
-    }
-
-    private enum ExerciseNameMatch: Int {
-        case canonical, alias, related
     }
 
     static func createExercise(
@@ -493,17 +475,38 @@ extension ConversationRecorder {
             var items: [AgentJSONValue] = []
             var summaries: [String] = []
             for item in unique {
-                let exercise = try ExerciseLibraryStore.resolveOrCreateExact(
-                    canonicalName: item.name,
-                    saveChanges: false,
-                    muscleIDs: item.muscles,
-                    in: context
-                )
-                if let targetKind = item.targetKind {
-                    exercise.targetKind = targetKind
-                }
-                if let laterality = item.laterality {
-                    exercise.laterality = laterality
+                let exercise: ExerciseDefinition
+                switch try resolveExerciseForCreate(named: item.name, in: context) {
+                case let .existing(existing):
+                    exercise = existing
+                    if let muscles = item.muscles {
+                        existing.fillMissingMuscleMap(
+                            primary: muscles.primary,
+                            secondary: muscles.secondary
+                        )
+                    }
+                case .create:
+                    exercise = try ExerciseLibraryStore.resolveOrCreateExact(
+                        canonicalName: item.name,
+                        saveChanges: false,
+                        muscleIDs: item.muscles,
+                        in: context
+                    )
+                    if let targetKind = item.targetKind {
+                        exercise.targetKind = targetKind
+                    }
+                    if let laterality = item.laterality {
+                        exercise.laterality = laterality
+                    }
+                case let .ambiguous(candidates):
+                    context.rollback()
+                    let names = candidates.map(\.canonicalName).joined(separator: "、")
+                    return .failure(
+                        "「\(item.name)」对应多个已有动作：\(names)。请先确认要复用哪一个，不要新建。",
+                        code: "ambiguous_exercise",
+                        field: "exercise_name",
+                        expected: "existing exercise_id or a distinct new name"
+                    )
                 }
                 let id = exercise.businessID ?? 0
                 items.append(.object([
@@ -526,6 +529,34 @@ extension ConversationRecorder {
             context.rollback()
             return .failure(error.localizedDescription)
         }
+    }
+
+    private enum CreateExerciseResolution {
+        case existing(ExerciseDefinition)
+        case create
+        case ambiguous([ExerciseDefinition])
+    }
+
+    private static func resolveExerciseForCreate(
+        named name: String,
+        in context: ModelContext
+    ) throws -> CreateExerciseResolution {
+        let key = ExerciseLibraryStore.canonicalNameKey(name)
+        if let exact = ExerciseLibraryStore.activeDefinitions(in: context).first(where: { $0.canonicalNameKey == key }) {
+            return .existing(exact)
+        }
+        let matches = ExerciseNameMatcher.matches(query: name, in: context)
+            .filter { match in
+                match.kind != .related
+                    || ExerciseNameMatcher.compact(name).count >= 2
+            }
+        if matches.count == 1 {
+            return .existing(matches[0].exercise)
+        }
+        if matches.count > 1 {
+            return .ambiguous(matches.map(\.exercise))
+        }
+        return .create
     }
 
     static func updateExercise(
