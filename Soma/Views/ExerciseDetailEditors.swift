@@ -166,6 +166,8 @@ struct ExerciseManagementView: View {
 
     @State private var mergeTargetID: UUID?
     @State private var errorMessage: String?
+    @State private var showsDeleteConfirm = false
+    @State private var deleteBlockMessage: String?
 
     init(exercise: ExerciseDefinition) {
         self.exercise = exercise
@@ -209,6 +211,10 @@ struct ExerciseManagementView: View {
                         Text("该动作已归档，历史记录仍然保留。")
                             .foregroundStyle(.secondary)
                     }
+                    Button("删除动作", role: .destructive) {
+                        prepareDelete()
+                    }
+                    .accessibilityLabel("删除\(exercise.canonicalName)")
                 } else {
                     if !mergeTargets.isEmpty {
                         Picker("合并到", selection: $mergeTargetID) {
@@ -234,11 +240,40 @@ struct ExerciseManagementView: View {
                             errorMessage = AppErrorMessage.message(for: error, operation: .save)
                         }
                     }
+                    Button("删除动作", role: .destructive) {
+                        prepareDelete()
+                    }
+                    .accessibilityLabel("删除\(exercise.canonicalName)")
                 }
             }
         }
         .navigationTitle("管理动作")
         .navigationBarTitleDisplayMode(.inline)
+        .confirmationDialog(
+            "删除「\(exercise.canonicalName)」？",
+            isPresented: $showsDeleteConfirm,
+            titleVisibility: .visible
+        ) {
+            Button("删除动作", role: .destructive, action: confirmDelete)
+            Button("取消", role: .cancel) {}
+        } message: {
+            Text("删除后不能恢复。提交前会再次检查训练记录和课程引用。")
+        }
+        .alert(
+            "不能删除这个动作",
+            isPresented: Binding(
+                get: { deleteBlockMessage != nil },
+                set: {
+                    if !$0 {
+                        deleteBlockMessage = nil
+                    }
+                }
+            )
+        ) {
+            Button("好", role: .cancel) {}
+        } message: {
+            Text(deleteBlockMessage ?? "")
+        }
         .alert(
             "无法完成操作",
             isPresented: Binding(
@@ -269,6 +304,30 @@ struct ExerciseManagementView: View {
                 in: modelContext
             )
             dismiss()
+        } catch {
+            errorMessage = AppErrorMessage.message(for: error, operation: .save)
+        }
+    }
+
+    private func prepareDelete() {
+        do {
+            let counts = try ExerciseLibraryStore.referenceCounts(for: exercise, in: modelContext)
+            if counts.hasReferences {
+                deleteBlockMessage = counts.blockingMessage
+            } else {
+                showsDeleteConfirm = true
+            }
+        } catch {
+            errorMessage = AppErrorMessage.message(for: error, operation: .save)
+        }
+    }
+
+    private func confirmDelete() {
+        do {
+            try ExerciseLibraryStore.deleteIfUnreferenced(exercise, in: modelContext)
+            dismiss()
+        } catch let error as ExerciseLibraryDeletionError {
+            deleteBlockMessage = AppErrorMessage.message(for: error, operation: .save)
         } catch {
             errorMessage = AppErrorMessage.message(for: error, operation: .save)
         }
