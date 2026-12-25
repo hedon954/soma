@@ -1,14 +1,14 @@
 # PRD 087 · 教练表格、附图联想、记录纠正与反馈发送
 
-- 状态：截至 2026-12-24，#36–#46 均有分支实现，待验收与发布
+- 状态：截至 2026-12-25，#36–#52 均有分支实现，待验收与发布
 - 日期：2026-12-23
 - 版本：未发布，基线为 0.0.41（构建 46）
 - 修订自：
   - [PRD 000](000-origin-through-0.0.11.md)（受控 Markdown 展示、记录可审查、回复必须依据真实写入、已知小计与显式零热量）
   - [PRD 085](085-coach-history-and-async-assessment.md)（未建档包装标品的确认卡覆盖纠正路径）
 - 后续修订：暂无
-- 上游依据：[ADR 0160](../adr/0160-local-food-profile-and-progress-grid.md)（未建档包装标品须经确认卡，禁止静默建档）；开放 Issue [#36](https://github.com/hedon954/soma/issues/36)、[#37](https://github.com/hedon954/soma/issues/37)、[#38](https://github.com/hedon954/soma/issues/38)、[#39](https://github.com/hedon954/soma/issues/39)、[#40](https://github.com/hedon954/soma/issues/40)、[#41](https://github.com/hedon954/soma/issues/41)、[#42](https://github.com/hedon954/soma/issues/42)、[#43](https://github.com/hedon954/soma/issues/43)、[#44](https://github.com/hedon954/soma/issues/44)、[#45](https://github.com/hedon954/soma/issues/45)、[#46](https://github.com/hedon954/soma/issues/46)、[#47](https://github.com/hedon954/soma/issues/47)、[#48](https://github.com/hedon954/soma/issues/48)、[#49](https://github.com/hedon954/soma/issues/49)
-- 下游落地：[ADR 0165](../adr/0165-controlled-gfm-table-rendering.md)（渲染已经写出的 GFM 表）、[ADR 0166](../adr/0166-composer-attachment-and-suggestion-layers.md)（附件条与联想条同时显示）、[ADR 0167](../adr/0167-record-write-claim-guard.md)（无成功写入时不展示已记下）、[ADR 0168](../adr/0168-food-profile-draft-session-supersession.md)（同规格标品确认卡只保留最新一张）、[ADR 0169](../adr/0169-body-weight-default-kg-and-large-change-confirm.md)（体重单位由提示词按斤或 kg 判断，大幅变动先确认）、[ADR 0170](../adr/0170-meal-known-calorie-subtotal-and-missing-items.md)（饮食每项大卡必填，热量差不因单项为空或为零而隐藏）、[BUG 0082](../bugs/0082-workout-plus-set-undercount.md)、[BUG 0083](../bugs/0083-workout-card-cannot-correct-sets.md)、[BUG 0084](../bugs/0084-nutrition-correction-skips-profile-card.md)、[BUG 0085](../bugs/0085-settings-feedback-keyboard-covers-send.md)、[BUG 0086](../bugs/0086-coach-claims-save-without-write.md)、[BUG 0087](../bugs/0087-coach-markdown-table-collapsed.md)、[BUG 0088](../bugs/0088-composer-attachment-hides-suggestions.md)、[BUG 0089](../bugs/0089-food-profile-serving-creates-new-card.md)、[BUG 0090](../bugs/0090-weight-without-unit-assumed-pounds.md)、[BUG 0091](../bugs/0091-weight-overwrite-before-anomaly-confirm.md)、[BUG 0092](../bugs/0092-missing-meal-calories-unlabeled-subtotal.md)、[BUG 0093](../bugs/0093-first-meal-skips-food-profile-cards.md)
+- 上游依据：[ADR 0160](../adr/0160-local-food-profile-and-progress-grid.md)（未建档包装标品须经确认卡，禁止静默建档）；开放 Issue [#36](https://github.com/hedon954/soma/issues/36)、[#37](https://github.com/hedon954/soma/issues/37)、[#38](https://github.com/hedon954/soma/issues/38)、[#39](https://github.com/hedon954/soma/issues/39)、[#40](https://github.com/hedon954/soma/issues/40)、[#41](https://github.com/hedon954/soma/issues/41)、[#42](https://github.com/hedon954/soma/issues/42)、[#43](https://github.com/hedon954/soma/issues/43)、[#44](https://github.com/hedon954/soma/issues/44)、[#45](https://github.com/hedon954/soma/issues/45)、[#46](https://github.com/hedon954/soma/issues/46)、[#47](https://github.com/hedon954/soma/issues/47)、[#48](https://github.com/hedon954/soma/issues/48)、[#49](https://github.com/hedon954/soma/issues/49)、[#50](https://github.com/hedon954/soma/issues/50)、[#51](https://github.com/hedon954/soma/issues/51)、[#52](https://github.com/hedon954/soma/issues/52)
+- 下游落地：[ADR 0165](../adr/0165-controlled-gfm-table-rendering.md)（渲染已经写出的 GFM 表）、[ADR 0166](../adr/0166-composer-attachment-and-suggestion-layers.md)（附件条与联想条同时显示）、[ADR 0167](../adr/0167-record-write-claim-guard.md)（无成功写入时不展示已记下）、[ADR 0168](../adr/0168-food-profile-draft-session-supersession.md)（同规格标品确认卡只保留最新一张）、[ADR 0169](../adr/0169-body-weight-default-kg-and-large-change-confirm.md)（体重单位由提示词按斤或 kg 判断，大幅变动先确认）、[ADR 0170](../adr/0170-meal-known-calorie-subtotal-and-missing-items.md)（饮食每项大卡必填，热量差不因单项为空或为零而隐藏）、[ADR 0171](../adr/0171-reuse-unique-existing-exercise.md)（唯一已有动作复用原 ID）、[ADR 0172](../adr/0172-delete-unreferenced-exercise.md)（无引用动作可删除）、[ADR 0173](../adr/0173-meal-card-historical-snapshot.md)（饮食聊天卡保留当时快照）、[BUG 0082](../bugs/0082-workout-plus-set-undercount.md)、[BUG 0083](../bugs/0083-workout-card-cannot-correct-sets.md)、[BUG 0084](../bugs/0084-nutrition-correction-skips-profile-card.md)、[BUG 0085](../bugs/0085-settings-feedback-keyboard-covers-send.md)、[BUG 0086](../bugs/0086-coach-claims-save-without-write.md)、[BUG 0087](../bugs/0087-coach-markdown-table-collapsed.md)、[BUG 0088](../bugs/0088-composer-attachment-hides-suggestions.md)、[BUG 0089](../bugs/0089-food-profile-serving-creates-new-card.md)、[BUG 0090](../bugs/0090-weight-without-unit-assumed-pounds.md)、[BUG 0091](../bugs/0091-weight-overwrite-before-anomaly-confirm.md)、[BUG 0092](../bugs/0092-missing-meal-calories-unlabeled-subtotal.md)、[BUG 0093](../bugs/0093-first-meal-skips-food-profile-cards.md)、[BUG 0094](../bugs/0094-incline-walk-creates-duplicate-exercise.md)、[BUG 0095](../bugs/0095-meal-card-shows-latest-portion.md)、[BUG 0096](../bugs/0096-cannot-delete-unused-exercise.md)
 - 技术设计：[开放 Issue 36–46 技术方案](../../.cursor/plans/2026-12-22-soma-open-issues-36-42-tdd.md)
 
 ## 背景
@@ -31,6 +31,9 @@
 | [#47](https://github.com/hedon954/soma/issues/47) | 同一餐首次记录两款包装食品，餐已保存却没有标品确认卡 | 饮食 Skill 没有要求同一餐对每一款未建档标品分别推荐，模型保存后直接结束 |
 | [#48](https://github.com/hedon954/soma/issues/48) | 用户已用动作库规范名，回执仍复述同名对应并解释排除的变体 | System 要求说明名称映射，训练 Skill 只要求解释非规范名，两处不一致 |
 | [#49](https://github.com/hedon954/soma/issues/49) | 用户想知道体重何时同步，设置页只说明了日活动汇总 | Apple 健康设置没有写体重和体脂的读取时机、来源和重新读取 |
+| [#50](https://github.com/hedon954/soma/issues/50) | 库里已有「爬坡走」，教练仍新建「跑步机爬坡走」 | 创建动作只按规范名精确键复用，近义名称会再插入一条 |
+| [#51](https://github.com/hedon954/soma/issues/51) | 用户要彻底删除多余动作，当前只能归档 | 动作管理没有按引用检查后的删除 |
+| [#52](https://github.com/hedon954/soma/issues/52) | 更正份量后，先前饮食卡也显示新值 | 聊天卡按记录 ID 读取当前餐，没有保存当时快照 |
 
 产品选择已确认：#36 渲染模型已经写出的 GFM 表；#39 附件条和联想条同时显示，两层。#38 要改的是可编辑卡片上已有的 `×N`，例如把 3 改成 4。#44 与 #46 以维护者确认后的第 9、11 条及 ADR 0169、0170 为准。
 
@@ -62,6 +65,9 @@
 12. **同一餐多款包装食品逐项建档**：一次记下多款包装食品时，只保存一餐并保留各项明细。已建档的按原档案入账。资料足够且未建档的，当轮各给一张确认卡。用户确认后才保存档案。
 13. **规范名精确命中时回执从简**：用户用动作库完整名称且唯一精确命中时，只确认保存结果。别名或错字能唯一匹配时，简短说明实际采用的规范名。有歧义先问。用户主动追问时再说明判断依据。
 14. **Apple 健康设置写清体重同步**：设置页说明个人空间打开或回到前台会读取体重和体脂，前台收到健康数据变更也会刷新，并可点「重新读取」。写清只采用 Keep 和 Apple 健康手动录入。
+15. **已有动作不重复建档**：库里已有「爬坡走」时，「爬坡走 20 分钟」或「跑步机爬坡走 20 分钟」复用原动作 ID，动作数不增加。同时有户外爬坡和跑步机等多个合理候选时先问。库中确无匹配时仍可创建。
+16. **无引用动作可以删除**：从动作管理删除，确认框写出动作名。有训练记录或课程引用时阻止删除并说明数量，仍可归档。无引用且确认后删除；取消或失败保留原动作。
+17. **饮食历史卡保留当时份量**：先记一片、再改成两片时，先前卡片仍显示一片和当时营养，后续位置显示更正后的当前卡。详情和进展只统计两片。旧消息没有快照时标明当前记录，不推测历史份量。
 
 ## 产品规则
 
@@ -76,10 +82,13 @@
 - 体重 Tool 的 `weight` 单位是千克。未写单位时由提示词按斤或 kg、结合语境和用户基本信息判断，本机不另做一套单位默认。大幅变动确认仍在写入前执行。
 - 饮食每一项的大卡必填，0 是有效值。空着不能保存，也不把空值默写成 0。
 - 进展页的热量差按已记录热量计算。一项为 0，或旧记录仍有空热量时，继续显示热量差。
+- 创建动作时，唯一已有候选复用原 ID；多个合理候选不新建。
+- 删除动作只针对当前数据空间、按稳定 ID，且必须没有训练、课程和带练引用。教练不直接永久删除动作。
+- 饮食更正更新同一条记录。历史聊天卡读当时快照，详情和进展读当前值。
 
 ## 数据与隐私
 
-- 不新增持久字段，不新增出网数据流，不新增权限说明。
+- 饮食聊天卡在本机消息上保存当时快照；旧消息缺字段时保持为空。不新增出网数据流，不新增权限说明。
 - 表格渲染、组数编辑、两层上下文条、键盘避让、保存声称守卫、标品卡替换、体重写入守卫和热量缺项说明都在本机完成。
 - 标品确认卡继续使用原包装图的本机引用；用户确认前不写入标品档案。
 - 设置页反馈的投递路径不变。演示与测试只用虚构数据和演示媒体。
@@ -110,4 +119,7 @@
 - #47：两款虚构包装食品同一轮记录，预置零、一、两款同规格档案时，确认卡分别为两、一、零张。只保存一餐、两个菜品。
 - #48：用动作库完整名称记录一组训练，回执不复述同名对应。用别名时简短说明规范名。
 - #49：Apple 健康设置能看到体重和体脂的同步时机、来源和「重新读取」。
+- #50：预置「爬坡走」后，近义说法复用原 ID，动作数不增加。两个合理候选时不新建。库中无匹配时可创建。
+- #51：无引用动作确认后删除；有训练或课程引用时阻止并保留原关系。
+- #52：更正份量后，先前卡片仍显示当时值，详情和进展只统计更正后的当前餐。
 - 实施完成后 `make verify` 通过；UI 项在 iPhone 模拟器检查浅色和深色。

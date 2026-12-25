@@ -1,5 +1,6 @@
 # Agent Tool 目录
 
+- 后续修订：[ADR 0171](../adr/0171-reuse-unique-existing-exercise.md)（`create_exercise` 遇到唯一已有候选时复用原 ID，多候选返回 `ambiguous_exercise`）
 - 后续修订：[ADR 0170](../adr/0170-meal-known-calorie-subtotal-and-missing-items.md)（饮食菜品必须带 calories，0 有效）
 - 后续修订：[ADR 0169](../adr/0169-body-weight-default-kg-and-large-change-confirm.md)（体重 `weight` 仍为 kg；未写单位由提示词按斤或 kg 判断；大幅变动先确认）
 - 后续修订：[ADR 0168](../adr/0168-food-profile-draft-session-supersession.md)（已有同规格标品时 `propose_food_profile` 返回原档案 ID，改走更新）
@@ -68,7 +69,7 @@ Prompt 不声明 Tool 名称或 Schema。判断发生在 ReAct Loop 开始时，
 - 训练记录 Tool 使用 Schema v4，`create_exercise` 使用 v5。`search_exercises` 返回动作 ID、规范名、`target_kind`、`laterality` 与
   `match_kind`（`canonical`、`alias`、`related`）。`has_more` 标明结果是否被截断，`catalog_names`
   是命中内置目录但尚未入库的规范名。动作
-  不存在时先搜索，确认无语义等价项后一次 `create_exercise(exercises)`，每项显式提供名称、目标
+  不存在时先搜索，确认无语义等价项后一次 `create_exercise(exercises)`。唯一已有候选时返回原 `exercise_id`；多个合理候选返回 `ambiguous_exercise`。每项显式提供名称、目标
   类型、侧别、`primary_muscle_ids` 和 `secondary_muscle_ids`，再一次 `create_workout(workouts)`。两组 ID 来自受力块枚举，主要至少一项，两组内外均不重复。旧工具版本仍支持恢复。新建训练记录不要传 `record_id`。
 - 计划的每个动作也必须绑定动作库 `exercise_id`。用户要求把当日原始训练总结为计划时，
   `create_program` 同时传唯一、同日的 `source_workout_record_ids`；设备组装一次完成 Session，原始

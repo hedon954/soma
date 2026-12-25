@@ -11,6 +11,9 @@
 
 | Bug | 状态 | 摘要 | 回归门禁 |
 | --- | --- | --- | --- |
+| [0096](0096-cannot-delete-unused-exercise.md) | 已修复，模拟器待复验 | 动作库不能删除未被引用的多余动作 | 无引用可删，有训练或课程引用时阻止 |
+| [0095](0095-meal-card-shows-latest-portion.md) | 已修复 | 修改饮食份量后先前卡片也显示新值 | 历史卡保留当时快照，详情和进展读当前餐 |
+| [0094](0094-incline-walk-creates-duplicate-exercise.md) | 已修复，真实模型待复验 | 记录爬坡走时忽略已有动作并重复建档 | 唯一已有动作复用原 ID，多候选不新建 |
 | [0093](0093-first-meal-skips-food-profile-cards.md) | 已修复，真实模型待复验 | 同一餐首次记录多款包装食品时漏掉标品确认卡 | 未建档标品当轮逐款推荐，同一规格只留一张卡 |
 | [0092](0092-missing-meal-calories-unlabeled-subtotal.md) | 已修复 | 一项大卡为空或为零时进展页不显示热量差 | 每项大卡必填，0 可保存，热量差继续显示 |
 | [0091](0091-weight-overwrite-before-anomaly-confirm.md) | 已修复 | 体重异常变动先覆盖记录再提示 | 未确认不写入，确认后只更新原记录 |

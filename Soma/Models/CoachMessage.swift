@@ -24,6 +24,7 @@ final class CoachMessage {
     var manualCorrectionSummary: String?
     var deviceReadKindRaw: String?
     var systemEventData: Data?
+    var recordCardSnapshotsData: Data = Data()
 
     init(
         date: Date = .now,
@@ -78,6 +79,31 @@ final class CoachMessage {
 
     var isSystemEventMessage: Bool {
         systemEventData != nil && !(systemEventData?.isEmpty ?? true)
+    }
+
+    var mealCardSnapshots: [MealCardSnapshot] {
+        get {
+            guard !recordCardSnapshotsData.isEmpty else { return [] }
+            return (try? JSONDecoder().decode([MealCardSnapshot].self, from: recordCardSnapshotsData)) ?? []
+        }
+        set {
+            recordCardSnapshotsData = (try? JSONEncoder().encode(newValue)) ?? Data()
+        }
+    }
+
+    func mealCardSnapshot(for recordID: Int64) -> MealCardSnapshot? {
+        mealCardSnapshots.first { $0.recordID == recordID }
+    }
+
+    func storeMealCardSnapshot(_ snapshot: MealCardSnapshot, replacingExisting: Bool) {
+        var snapshots = mealCardSnapshots
+        if let index = snapshots.firstIndex(where: { $0.recordID == snapshot.recordID }) {
+            guard replacingExisting else { return }
+            snapshots[index] = snapshot
+        } else {
+            snapshots.append(snapshot)
+        }
+        mealCardSnapshots = snapshots
     }
 
     func recordManualCorrection(_ summary: String) {

@@ -1,8 +1,8 @@
-# TDD · 开放 Issue 36–49 教练表格、附图联想、记录纠正与反馈发送
+# TDD · 开放 Issue 36–52 教练表格、附图联想、记录纠正与反馈发送
 
-- 状态：#36–#46 均有分支实现；#47–#49 纳入同一未发布版本，实施中
+- 状态：#36–#52 纳入同一未发布版本
 - 对应需求：[PRD 087](../../docs/prd/087-coach-reply-tables-composer-and-record-corrections.md)
-- 对应决策：[ADR 0165](../../docs/adr/0165-controlled-gfm-table-rendering.md)、[ADR 0166](../../docs/adr/0166-composer-attachment-and-suggestion-layers.md)、[ADR 0167](../../docs/adr/0167-record-write-claim-guard.md)、[ADR 0168](../../docs/adr/0168-food-profile-draft-session-supersession.md)、[ADR 0169](../../docs/adr/0169-body-weight-default-kg-and-large-change-confirm.md)、[ADR 0170](../../docs/adr/0170-meal-known-calorie-subtotal-and-missing-items.md)
+- 对应决策：[ADR 0165](../../docs/adr/0165-controlled-gfm-table-rendering.md)、[ADR 0166](../../docs/adr/0166-composer-attachment-and-suggestion-layers.md)、[ADR 0167](../../docs/adr/0167-record-write-claim-guard.md)、[ADR 0168](../../docs/adr/0168-food-profile-draft-session-supersession.md)、[ADR 0169](../../docs/adr/0169-body-weight-default-kg-and-large-change-confirm.md)、[ADR 0170](../../docs/adr/0170-meal-known-calorie-subtotal-and-missing-items.md)、[ADR 0171](../../docs/adr/0171-reuse-unique-existing-exercise.md)、[ADR 0172](../../docs/adr/0172-delete-unreferenced-exercise.md)、[ADR 0173](../../docs/adr/0173-meal-card-historical-snapshot.md)
 - 代码基线：0.0.41（46）之后的本地分支 `cursor/fix-open-issues-37-42-4e7b`
 
 ## 12 月 24 日复核与测试顺序
@@ -157,3 +157,18 @@
 - Apple 健康设置写明个人空间打开或回到前台会读取体重和体脂，前台变更通知也会刷新，可点「重新读取」。
 - 写清只采用 Keep 与 Apple 健康手动录入。权限不足时指向健康 App 的 Soma 访问设置。
 - 关键故障补 BUG 0093。
+
+## 18. #50 已有动作不重复建档
+
+- 搜索与创建共用名称匹配。唯一已有候选复用原 ID。
+- 多个合理候选返回 `ambiguous_exercise`。没有匹配才创建。
+
+## 19. #51 删除无引用动作
+
+- 动作管理按稳定 ID 检查训练、课程和带练引用。
+- 有引用阻止删除；无引用确认后删除。不新增教练永久删除工具。
+
+## 20. #52 饮食历史卡保留当时份量
+
+- 写入时把当时菜品和营养存到该轮消息。
+- 历史卡读快照；详情和进展读当前餐。旧消息无快照时标明当前记录。
