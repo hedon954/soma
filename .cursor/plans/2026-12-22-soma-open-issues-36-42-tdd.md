@@ -1,6 +1,6 @@
 # TDD · 开放 Issue 36–52 教练表格、附图联想、记录纠正与反馈发送
 
-- 状态：#36–#52 纳入同一未发布版本
+- 状态：#36–#52 纳入 0.0.42（构建 47）
 - 对应需求：[PRD 087](../../docs/prd/087-coach-reply-tables-composer-and-record-corrections.md)
 - 对应决策：[ADR 0165](../../docs/adr/0165-controlled-gfm-table-rendering.md)、[ADR 0166](../../docs/adr/0166-composer-attachment-and-suggestion-layers.md)、[ADR 0167](../../docs/adr/0167-record-write-claim-guard.md)、[ADR 0168](../../docs/adr/0168-food-profile-draft-session-supersession.md)、[ADR 0169](../../docs/adr/0169-body-weight-default-kg-and-large-change-confirm.md)、[ADR 0170](../../docs/adr/0170-meal-known-calorie-subtotal-and-missing-items.md)、[ADR 0171](../../docs/adr/0171-reuse-unique-existing-exercise.md)、[ADR 0172](../../docs/adr/0172-delete-unreferenced-exercise.md)、[ADR 0173](../../docs/adr/0173-meal-card-historical-snapshot.md)
 - 代码基线：0.0.41（46）之后的本地分支 `cursor/fix-open-issues-37-42-4e7b`

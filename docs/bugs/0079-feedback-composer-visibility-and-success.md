@@ -1,7 +1,7 @@
 # BUG 0079 · 反馈发送按钮被遮挡与成功确认无法退出
 
 - 修订自：[BUG 0031](0031-feedback-sheet-transition-jank.md)（逐回复反馈底部定位与成功确认）
-- 下游落地：[PRD 084](../prd/084-coach-context-and-weekday.md)
+- 下游落地：[PRD 000](../prd/000-origin-through-0.0.11.md)
 - 后续修订：[BUG 0085](0085-settings-feedback-keyboard-covers-send.md)（设置页反馈附图后的键盘避让）
 
 ## 症状

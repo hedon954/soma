@@ -3,7 +3,7 @@
 - 状态：已实现
 - 日期：2026-11-20
 - 版本：0.0.38
-- 后续修订：[PRD 084](../../../prd/084-coach-context-and-weekday.md)（上下文连续性、压缩结果与日期星期）
+- 后续修订：[PRD 084](../../0.0.39/prd/084-coach-context-and-weekday.md)（上下文连续性、压缩结果与日期星期）
 - 修订自：[PRD 000](../../../prd/000-origin-through-0.0.11.md)（补餐输入、进展明细与动作元数据）
 - 下游落地：[ADR 0154](../adr/0154-exercise-muscle-map-ids.md)、[BUG 0078](../../../bugs/0078-exercise-muscle-map-missing.md)
 

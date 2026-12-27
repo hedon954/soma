@@ -2,7 +2,7 @@
 
 - 状态：已采纳
 - 日期：2026-12-25
-- 版本：未发布
+- 版本：0.0.42
 - 维护者：Soma maintainers
 - 修订自：[ADR 0159](0159-meal-skip-timeline-events.md)（聊天时间线原先只持久化没吃事件，记录卡始终读取当前 `MealEntry`）
 - 后续替代：暂无

@@ -2,7 +2,7 @@
 
 - 状态：已采纳
 - 日期：2026-12-25
-- 版本：未发布
+- 版本：0.0.42
 - 维护者：Soma maintainers
 - 修订自：[ADR 0161](0161-exercise-workout-bidirectional-index.md)（动作搜索原先只做规范名、目录别名和简单包含）
 - 后续替代：暂无

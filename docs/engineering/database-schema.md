@@ -5,7 +5,7 @@
 - 后续修订：[ADR 0160](../adr/0160-local-food-profile-and-progress-grid.md)（新增本地常吃标品档案模型 `FoodProfile`）
 - 后续修订：[ADR 0159](../adr/0159-meal-skip-timeline-events.md)（`CoachMessage.systemEventData` 与 `EnergyContextEntry.skippedMealTokensData`）
 - 后续修订：[ADR 0158](../adr/0158-async-workflow-lane-and-assessment-subsession.md)（`AgentJob.laneRaw`、`ConversationSession.kindRaw` 与 `MovementAssessment`）
-- 后续修订：[ADR 0157](../adr/0157-context-window-and-prefix-dedup.md)（滚动摘要窗口扩大至 100 轮 / 200k tokens）
+- 后续修订：[ADR 0000](../adr/0000-origin-through-0.0.11.md)（滚动摘要窗口扩大至 100 轮 / 200k tokens）
 - 后续修订：[PRD 080](../archive/0.0.35/prd/080-healthkit-body-mass.md)、[ADR 0149](../archive/0.0.33/adr/0149-healthkit-body-mass.md)、[ADR 0150](../archive/0.0.35/adr/0150-healthkit-body-daily-records.md)（体重健康导入、每日一条记录与最初来源字段）
 - 后续修订：[PRD 075](../archive/0.0.30/prd/075-healthkit-daily-activity.md)、[ADR 0144](../archive/0.0.30/adr/0144-healthkit-daily-activity.md)（日常活动运动记录与统计）
 

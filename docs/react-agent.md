@@ -1,7 +1,6 @@
 # Soma ReAct Agent 运行时与上下文管理
 
-- 后续修订：[ADR 0157](adr/0157-context-window-and-prefix-dedup.md)（100 轮 / 200k 上下文窗口、追加式 Prefix Cache 去重与超限自动减半恢复）
-- 后续修订：[ADR 0156](adr/0156-session-media-stays-in-history.md)（压缩窗口内的历史图片和视频留在原消息上，配合 `read_session_media` 按需重读）
+- 后续修订：[ADR 0000](adr/0000-origin-through-0.0.11.md)（100 轮 / 200k 上下文窗口、追加式 Prefix Cache 去重、超限自动减半恢复，以及压缩窗口内历史画面留在原消息上）
 - 后续修订：[ADR 0152](archive/0.0.37/adr/0152-coach-progress-reliability.md)（完整视频门槛与本机部分保存检查点恢复）
 - 后续修订：[ADR 0000](adr/0000-origin-through-0.0.11.md)（完整视频输入、受控提问与确定性按钮承接）
 - 关联协议：[Agent Job 与远程执行协议](engineering/agent-job-protocol.md) · [Agent Tool 目录](engineering/agent-tool-catalog.md) · [LLM 提示词来源](engineering/prompt-source-catalog.md) · [训练领域模型与运行时协议](engineering/training-domain-model.md)
@@ -165,7 +164,7 @@ flowchart LR
 2. **追加式样板去重（`AgentPromptPrefixDeduplicator`）**
    - 本机与远程执行共用同一确定性去重器，覆盖 `## 用户教练人格`、`[执行前本机业务快照 observed_at=...][/本机业务快照]` 内的业务快照正文，以及 `## 本轮 Skill`。
    - 常规连续追问的当轮未命中样板大幅缩减，同时保持 `[system, Turn 1 .. Turn N-1]` 前缀 100% 逐字节稳定。
-3. **历史媒体留在原消息，不抖动前缀（[ADR 0156](adr/0156-session-media-stays-in-history.md) / [ADR 0157](adr/0157-context-window-and-prefix-dedup.md)）**
+3. **历史媒体留在原消息，不抖动前缀（[ADR 0000](adr/0000-origin-through-0.0.11.md)）**
    - 压缩窗口内的历史图片与视频默认持续附着在原 `canonicalTurn` 上，**无论本轮是否自带新附件**，也不再做固定 12 张前置截断，消除「发图 → 追问 → 再发图」引起的前缀缓存抖动。
    - 业务记录的媒体归属由 `AgentToolMediaAttribution` 硬隔离，创建/更新记录时只归属本轮新附件，绝不误把历史旧图挂到新记录上。
 
