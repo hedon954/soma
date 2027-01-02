@@ -55,6 +55,11 @@ enum AgentContextSections {
         return render(sections)
     }
 
+    static func removing(_ name: String, from text: String) -> String {
+        guard let sections = parse(text), sections.contains(where: { $0.name == name }) else { return text }
+        return render(sections.filter { $0.name != name })
+    }
+
     /// 按时间顺序吸收一份已发出的快照，得到模型此刻掌握的各段内容。
     static func absorb(_ text: String, into known: inout [String: String]) {
         guard let sections = parse(text) else {

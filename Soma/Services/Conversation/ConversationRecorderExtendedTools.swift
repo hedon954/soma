@@ -6,6 +6,9 @@ extension ConversationRecorder {
     static func executeExtendedTool(_ call: AgentToolCall, source: TypedAgentToolSource, in context: ModelContext) -> AgentToolResult {
         switch call.name {
         case .mergeMeals: mergeMeals(call, source: source, in: context)
+        case .getMemories: getMemories(call.arguments, in: context)
+        case .saveMemory: saveMemory(call.arguments, source: source, in: context)
+        case .deleteMemory: deleteMemory(call.arguments, in: context)
         default: .failure("Tool 路由异常。", code: "internal_error")
         }
     }

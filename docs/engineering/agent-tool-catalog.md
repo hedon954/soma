@@ -1,5 +1,6 @@
 # Agent Tool 目录
 
+- 后续修订：[ADR 0179](../adr/0179-coach-correction-memory.md)（新增记忆工具）
 - 后续修订：[ADR 0178](../adr/0178-model-judged-meal-type.md)（meal_type 必填与本地时间输出）
 - 后续修订：[ADR 0177](../adr/0177-model-judged-exercise-identity.md)（create_exercise 只认同名）
 - 后续修订：[ADR 0176](../adr/0176-model-judged-intent.md)（移除本地意图检查）
@@ -63,6 +64,7 @@ Prompt 不声明 Tool 名称或 Schema。判断发生在 ReAct Loop 开始时，
 | review | `record_performance_analysis` | 保存绑定 Performance 的视频复盘 |
 | feedback | `submit_feedback` | 仅在当前 Turn 明确授权时提交产品反馈 |
 | meals | `merge_meals` | 把 1–10 条饮食一次并入目标记录并删除来源；白名单同时含 `update_meal`、`delete_meal` 时自动附带 |
+| memory | `get_memories`、`save_memory`、`delete_memory` | 读取、保存和删除纠正记忆；教练对话中始终暴露，不能绑定到提问选项 |
 
 ## 输入契约
 

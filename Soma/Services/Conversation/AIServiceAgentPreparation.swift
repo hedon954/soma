@@ -271,9 +271,7 @@ extension AIService {
     ) -> [AgentToolName] {
         let restored = request.checkpoint?.restoredToolNames ?? []
         if !restored.isEmpty {
-            return AgentToolExposurePolicy.tools(
-                names: restored + [AgentToolName.askUserQuestions.rawValue, AgentToolName.readSessionMedia.rawValue]
-            )
+            return AgentToolExposurePolicy.tools(names: restored + AgentToolExposurePolicy.alwaysExposed.map(\.rawValue))
         }
         let shortcut = request.selectedShortcutID.flatMap {
             AgentInputShortcutStore.shortcut(id: $0, defaults: defaults)

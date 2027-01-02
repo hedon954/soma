@@ -4,6 +4,7 @@ import Foundation
 /// 快捷按钮上的 `toolNames`。
 enum AgentToolGroup: String, CaseIterable, Sendable {
     case core
+    case memory
     case exercises
     case workouts
     case meals
@@ -17,6 +18,8 @@ enum AgentToolGroup: String, CaseIterable, Sendable {
         switch self {
         case .core:
             [.loadSkill, .readSessionMedia, .askUserQuestions]
+        case .memory:
+            [.getMemories, .saveMemory, .deleteMemory]
         case .exercises:
             [
                 .searchExercises,
@@ -61,6 +64,7 @@ enum AgentToolGroup: String, CaseIterable, Sendable {
     var title: String {
         switch self {
         case .core: "基础"
+        case .memory: "教练记忆"
         case .exercises: "动作库"
         case .workouts: "训练记录"
         case .meals: "饮食记录"
@@ -101,7 +105,7 @@ enum AgentToolExposurePolicy {
         return orderedTools.filter(allowed.contains)
     }
 
-    static let alwaysExposed: Set<AgentToolName> = [.askUserQuestions, .readSessionMedia]
+    static let alwaysExposed: Set<AgentToolName> = [.askUserQuestions, .readSessionMedia, .getMemories, .saveMemory, .deleteMemory]
 
     /// 已保存的白名单是显式列表；新增工具在暴露时按依赖推导，不改写用户配置。
     private static let derivedTools: [(AgentToolName, Set<AgentToolName>)] = [

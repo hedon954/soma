@@ -124,6 +124,13 @@ struct SettingsView: View {
                 SettingsHomeRowLabel(item: .gym, title: "健身房")
             }
 
+            NavigationLink {
+                CoachMemoryListView()
+            } label: {
+                SettingsHomeRowLabel(item: .coachMemory, title: "教练记忆")
+            }
+            .accessibilityIdentifier("settings-coach-memory")
+
             // PRD 020：带练语音提示从每次开练的准备页移到设置。
             Toggle(isOn: $voiceCuesEnabled) {
                 SettingsHomeRowLabel(item: .voiceCues, title: "带练语音提示")

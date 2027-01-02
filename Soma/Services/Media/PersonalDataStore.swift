@@ -41,6 +41,7 @@ enum PersonalDataStore {
         try context.delete(model: AgentJob.self)
         try context.delete(model: MovementAssessment.self)
         try context.delete(model: FoodProfile.self)
+        try context.delete(model: CoachMemory.self)
     }
 
     static func clear(
@@ -123,6 +124,7 @@ extension PersonalDataSnapshot {
         total += mutationReceipts.count
         total += agentJobs?.count ?? 0
         total += agentEvents?.count ?? 0
+        total += coachModelCount
         return total
     }
 }

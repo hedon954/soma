@@ -42,6 +42,9 @@ enum AgentToolName: String, Codable, CaseIterable, Equatable, Sendable {
     case submitFeedback = "submit_feedback"
     case recordEnergyContext = "record_energy_context"
     case getDailyEnergy = "get_daily_energy"
+    case deleteMemory = "delete_memory"
+    case saveMemory = "save_memory"
+    case getMemories = "get_memories"
     case mergeMeals = "merge_meals"
 
     var isTypedTool: Bool {
@@ -56,7 +59,10 @@ enum AgentToolName: String, Codable, CaseIterable, Equatable, Sendable {
              .listPrograms, .getProgram, .createProgram,
              .updateProgram, .archiveProgram, .deleteProgram,
              .mergeMeals,
-             .startProgram:
+             .startProgram,
+             .getMemories,
+             .saveMemory,
+             .deleteMemory:
             true
         default:
             false
@@ -78,7 +84,8 @@ enum AgentToolName: String, Codable, CaseIterable, Equatable, Sendable {
              .getBodyEntry,
              .listPrograms,
              .getProgram,
-             .loadSkill, .readSessionMedia, .askUserQuestions, .proposeTrainingSchedule:
+             .loadSkill, .readSessionMedia, .askUserQuestions, .proposeTrainingSchedule,
+             .getMemories:
             false
         default:
             true
@@ -90,7 +97,10 @@ enum AgentToolName: String, Codable, CaseIterable, Equatable, Sendable {
         case .askUserQuestions, .proposeTrainingSchedule, .recordEnergyContext,
              .getDailyEnergy, .readSessionMedia, .getTrainingSummary,
              .searchFoodProfiles, .mergeMeals,
-             .proposeFoodProfile, .updateFoodProfile:
+             .proposeFoodProfile, .updateFoodProfile,
+             .getMemories,
+             .saveMemory,
+             .deleteMemory:
             1
         case .createExercise:
             5
@@ -190,6 +200,9 @@ enum AgentToolName: String, Codable, CaseIterable, Equatable, Sendable {
         case .submitFeedback: "提交产品反馈"
         case .recordEnergyContext: "记录生活与完整性事实"
         case .getDailyEnergy: "读取今日饮食与能量"
+        case .deleteMemory: "删除教练记忆"
+        case .saveMemory: "保存教练记忆"
+        case .getMemories: "读取教练记忆"
         case .mergeMeals: "合并饮食记录"
         }
     }

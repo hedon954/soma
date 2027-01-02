@@ -450,7 +450,7 @@ extension ConversationProcessingService {
                 AgentCrossTurnFactSummary.recentMutationFacts(sessionID: job.sessionID, excludingTurnID: turnID, in: context.modelContext)
             },
             to: AgentContextSections.todayName,
-            in: context.structuredContext(for: businessDate, referenceTime: job.stableDefaultOccurredAt)
+            in: businessContext(for: job, businessDate: businessDate, context: context)
         )
         let snapshotContext = [
             "[TURN \(turnID.uuidString.lowercased())]",
@@ -475,6 +475,12 @@ extension ConversationProcessingService {
         job.contextSnapshot = snapshot
         try? context.modelContext.save()
         return snapshotContext
+    }
+
+    private func businessContext(for job: AgentJob, businessDate: Date, context: ConversationProcessingContext) -> String {
+        let text = context.structuredContext(for: businessDate, referenceTime: job.stableDefaultOccurredAt)
+        return job.contextSnapshot?.configuration?.scene == .performanceReview
+            ? AgentContextSections.removing(CoachMemoryStore.directoryName, from: text) : text
     }
 
     private func continuationContext(for job: AgentJob) -> String? {

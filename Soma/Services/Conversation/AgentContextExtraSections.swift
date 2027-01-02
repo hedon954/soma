@@ -4,6 +4,7 @@ import SwiftData
 extension AgentContextPackBuilder {
     static func extraSections(dayEnd: Date, calendar: Calendar, in context: ModelContext) -> [AgentContextSection] {
         [
+            .init(name: CoachMemoryStore.directoryName, body: CoachMemoryStore.directory(in: context)),
             .init(name: "常练动作", body: frequentExercises(before: dayEnd, calendar: calendar, in: context))
         ]
     }

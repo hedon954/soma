@@ -66,6 +66,7 @@ enum SettingsHomeItem: String, CaseIterable, Sendable {
     case bodyInfo
     case health
     case gym
+    case coachMemory
     case voiceCues
     case llm
     case dataBackup
@@ -80,6 +81,7 @@ enum SettingsHomeItem: String, CaseIterable, Sendable {
         case .bodyInfo: "person.text.rectangle"
         case .health: "heart.text.square"
         case .gym: "building.2"
+        case .coachMemory: "brain"
         case .voiceCues: "speaker.wave.2"
         case .llm: "sparkles"
         case .dataBackup: "externaldrive"
@@ -95,7 +97,7 @@ enum SettingsHomeItem: String, CaseIterable, Sendable {
         switch self {
         case .bodyInfo, .privacy: .body
         case .gym, .voiceCues: .training
-        case .llm, .advanced: .intelligence
+        case .llm, .advanced, .coachMemory: .intelligence
         case .dataBackup, .appearance, .health: .data
         case .taskProgress: .notification
         case .backgroundProcessing: .background

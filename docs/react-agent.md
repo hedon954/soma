@@ -1,5 +1,6 @@
 # Soma ReAct Agent 运行时与上下文管理
 
+- 后续修订：[ADR 0179](adr/0179-coach-correction-memory.md)（教练记忆）
 - 后续修订：[ADR 0176](adr/0176-model-judged-intent.md)（移除跨 Turn 去重与关键词回补）
 - 后续修订：[ADR 0175](adr/0175-clarification-continuation.md)（澄清续接）
 - 后续修订：[ADR 0174](adr/0174-expanded-sectioned-coach-context.md)（业务快照分段去重）
@@ -377,3 +378,4 @@ flowchart LR
 
 - `AgentTurnContinuation` 随 Job 快照保存澄清链，作为单轮上下文注入；明确续接继承业务日、工具范围和原附件（ADR 0175）。
 - 本机不再用关键词或阈值判断意图；默认业务日为会话业务日，教练对话固定使用标准模型，窗口外图片由 `read_session_media` 按需读取（ADR 0176）。
+- 教练记忆目录作为独立上下文段注入，`CoachMemoryStore` 负责校验与持久化（ADR 0179）。

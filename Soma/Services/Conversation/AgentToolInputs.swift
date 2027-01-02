@@ -371,6 +371,15 @@ struct AgentToolArguments: Codable, Equatable {
     var sourceImageIndex: Int?
     var sourceTurnID: String?
     var foodProfileID: Int64?
+    var correctedResult: String? = nil
+    var previousUnderstanding: String? = nil
+    var userQuote: String? = nil
+    var conclusion: String? = nil
+    var whenToUse: String? = nil
+    var topic: String? = nil
+    var includeEvidence: Bool? = nil
+    var memoryIDs: [Int64]? = nil
+    var memoryID: Int64? = nil
     var sourceRecordIDs: [Int64]? = nil
     var targetRecordID: Int64? = nil
     var attachOriginalMedia: Bool? = nil
@@ -439,6 +448,15 @@ struct AgentToolArguments: Codable, Equatable {
         case attachOriginalMedia = "attach_original_media"
         case targetRecordID = "target_record_id"
         case sourceRecordIDs = "source_record_ids"
+        case memoryID = "memory_id"
+        case memoryIDs = "memory_ids"
+        case includeEvidence = "include_evidence"
+        case topic
+        case whenToUse = "when_to_use"
+        case conclusion
+        case userQuote = "user_quote"
+        case previousUnderstanding = "previous_understanding"
+        case correctedResult = "corrected_result"
         case sourceTurnID = "source_turn_id"
         case foodProfileID = "food_profile_id"
     }

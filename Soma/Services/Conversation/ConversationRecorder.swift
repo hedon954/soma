@@ -65,7 +65,10 @@ enum ConversationRecorder {
              .listPrograms, .getProgram, .createProgram,
              .updateProgram, .archiveProgram, .deleteProgram,
              .mergeMeals,
-             .startProgram:
+             .startProgram,
+             .getMemories,
+             .saveMemory,
+             .deleteMemory:
             .failure("v3 Tool 路由异常。", code: "internal_error")
         case .askUserQuestions:
             AgentUserQuestionsTool.result(

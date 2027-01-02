@@ -52,6 +52,15 @@ private struct AgentToolSignatureArguments {
         }
         values["target_record_id"] = arguments.targetRecordID
         values["source_record_ids"] = arguments.sourceRecordIDs?.sorted()
+        values["memory_id"] = arguments.memoryID
+        values["memory_ids"] = arguments.memoryIDs
+        values["include_evidence"] = arguments.includeEvidence
+        values["topic"] = arguments.topic
+        values["when_to_use"] = arguments.whenToUse
+        values["conclusion"] = arguments.conclusion
+        values["user_quote"] = arguments.userQuote
+        values["previous_understanding"] = arguments.previousUnderstanding
+        values["corrected_result"] = arguments.correctedResult
         // extended
         appendFields(arguments.fields)
         appendPayload(arguments.payload)

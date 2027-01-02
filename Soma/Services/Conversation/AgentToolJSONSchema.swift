@@ -18,6 +18,9 @@ extension AgentToolName {
     private var toolDescription: String {
         switch self {
         case .mergeMeals: AgentExtendedToolSchema.description(self)
+        case .getMemories: AgentExtendedToolSchema.description(self)
+        case .saveMemory: AgentExtendedToolSchema.description(self)
+        case .deleteMemory: AgentExtendedToolSchema.description(self)
         case .getDailyEnergy:
             "当用户询问今日摄入、消耗、缺口、剩余额度，或要根据今日记录安排饮食时调用。读取调用当下进展页的单日日账，含分项、目标、缺项。报告原值并区分估算与记录；同一轮先记录或更正时，保存完成后再调用。"
         case .recordEnergyContext:
@@ -32,7 +35,7 @@ extension AgentToolName {
         case .proposeTrainingSchedule:
             "提交尚未保存的可组合训练计划草稿。每天 contents 可混排 exercise、course、plan。动作直接带逐组参数，不必先建课程；未知参数留空。用户没说开始日就省略。嵌套计划保留休息日，展开最多14天。"
         case .searchExercises:
-            "按名称、别名和相近写法召回动作候选。返回 exercise_id、规范名、target_kind、laterality、match_kind、主练肌群、别名、要点、已练次数 workout_count 和最近训练日。"
+            "按名称、别名和相近写法召回动作候选。教练记忆目录里有相关条目时，先用 get_memories 读取。返回 exercise_id、规范名、target_kind、laterality、match_kind、主练肌群、别名、要点、已练次数 workout_count 和最近训练日。"
                 + "候选只供参考：按器械、姿势、握法判断是否同一动作，候选数量不决定结果。具体变式与候选不同就直接新建；用户说得笼统、分不清指哪一个时才问。"
         case .createExercise:
             "确认是动作库里没有的新动作后批量创建，传完成方式、侧别和肌群受力块 ID。"
@@ -51,7 +54,7 @@ extension AgentToolName {
         case .getTrainingSummary:
             "按日期范围确定性统计周期训练天数、全量主/辅/缺标注肌群逻辑组数、近期训练日摘要与活跃计划顺序提示；默认统计截至当前业务日的近 28 天闭区间。不读取健康步数或心率。"
         case .createWorkout:
-            "一次创建一条或多条训练。必须显式给出 target_kind、laterality 和逐 effort evidence："
+            "一次创建一条或多条训练。教练记忆目录里有相关条目时，先用 get_memories 读取。必须显式给出 target_kind、laterality 和逐 effort evidence："
                 + "组内连续左右交替（如交替划船/弯举）用 alternating，先完一侧再换侧（如分腿蹲）用 both，"
                 + "二者均在同一 logical_set_index 下各写 left/right；双侧同时才用 none。"
                 + "「N×M组 + K」是 M+1 组，不能把末组并进第 M 组；「共 M 组，末组 K」仍是 M 组。本机不去重：当天已有相同记录且看不出是不是又一次时先问。"
@@ -63,7 +66,7 @@ extension AgentToolName {
             "按 Int64 record_id 读取一条饮食详情。"
         case .createMeal:
             "同一条消息里的食物默认写成一条记录的多个菜品，只有用户表达的是不同餐或不同时间才拆开。"
-                + "每次调用新增一条记录。命中常吃标品的菜品传 food_profile_id，没说用量按 1 份记录，不要追问。"
+                + "每次调用新增一条记录。教练记忆目录里有相关条目时，先用 get_memories 读取。命中常吃标品的菜品传 food_profile_id，没说用量按 1 份记录，不要追问。"
                 + "每个菜品必须给 calories，可以是 0，不能省略；宏量未知仍可省略。"
                 + "写入成功后，若本餐有未建档包装标品，同一轮对每一款分别调用 propose_food_profile，全部推荐完成前不要结束。"
                 + "纠正、补图或同一餐新视角必须先读取再用 update_meal，不要用本工具代替更新。"
@@ -143,6 +146,9 @@ extension AgentToolName {
     private var toolParameters: JSONSchema {
         switch self {
         case .mergeMeals: AgentExtendedToolSchema.parameters(self)
+        case .getMemories: AgentExtendedToolSchema.parameters(self)
+        case .saveMemory: AgentExtendedToolSchema.parameters(self)
+        case .deleteMemory: AgentExtendedToolSchema.parameters(self)
         case .getDailyEnergy: object([:])
         case .recordEnergyContext: AgentEnergyContextSchema.parameters
         case .askUserQuestions:
