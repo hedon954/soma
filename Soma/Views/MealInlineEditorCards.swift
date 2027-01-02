@@ -199,7 +199,7 @@ struct InlineMealCards: View {
             try? modelContext.save()
             return true
         } catch {
-            modelContext.rollback()
+            modelContext.rollback(refreshing: meal)
             return false
         }
     }

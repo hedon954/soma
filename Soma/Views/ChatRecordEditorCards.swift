@@ -508,7 +508,8 @@ private struct InlineWorkoutCard: View {
             for: workout,
             in: modelContext,
             persist: true,
-            allowCreate: true
+            allowCreate: true,
+            saveChanges: false
         )
         exercise = definition?.canonicalName ?? normalized
         if let definition {
@@ -541,7 +542,7 @@ private struct InlineWorkoutCard: View {
             try modelContext.save()
             return true
         } catch {
-            modelContext.rollback()
+            modelContext.rollback(refreshing: workout)
             return false
         }
     }
@@ -639,7 +640,7 @@ private struct InlineBodyCard: View {
             try modelContext.save()
             return true
         } catch {
-            modelContext.rollback()
+            modelContext.rollback(refreshing: entry)
             return false
         }
     }
@@ -727,7 +728,7 @@ private struct InlineGymCard: View {
             try modelContext.save()
             return true
         } catch {
-            modelContext.rollback()
+            modelContext.rollback(refreshing: gym)
             return false
         }
     }

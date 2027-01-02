@@ -55,7 +55,50 @@ final class ScriptedCoachUITests: XCTestCase {
         keep("search-sources")
     }
 
+    func testExerciseEditorSavesFromNavigationBarAndReturns() {
+        let app = launch(script: [])
+        openResource("动作库", in: app)
+        let (name, other) = ("杠铃深蹲", "高位下拉")
+        let link = app.buttons["exercise-link-\(name)"]
+        XCTAssertTrue(link.waitForExistence(timeout: 5))
+        link.tap()
+        app.buttons["编辑与管理"].tap()
+        app.buttons["编辑动作"].tap()
+        let field = app.textFields["动作名称"]
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        let save = app.buttons["exercise-editor-save"]
+        XCTAssertFalse(save.exists)
+
+        replace(field, from: name, to: other)
+        XCTAssertTrue(save.waitForExistence(timeout: 3))
+        save.tap()
+        XCTAssertTrue(app.alerts.firstMatch.waitForExistence(timeout: 5))
+        app.alerts.buttons.firstMatch.tap()
+        XCTAssertEqual(field.value as? String, other)
+
+        replace(field, from: other, to: "虚构改名动作")
+        keep("exercise-editor")
+        save.tap()
+        XCTAssertTrue(app.navigationBars["虚构改名动作"].waitForExistence(timeout: 5))
+    }
+
     // MARK: - Helpers
+
+    func openResource(_ title: String, in app: XCUIApplication) {
+        app.tabBars.buttons["进展"].tap()
+        let content = app.scrollViews["insights-content"]
+        XCTAssertTrue(content.waitForExistence(timeout: 15))
+        let link = app.buttons[title].firstMatch
+        for _ in 0 ..< 15 where !(link.exists && link.isHittable) {
+            content.swipeUp()
+        }
+        link.tap()
+    }
+
+    func replace(_ field: XCUIElement, from old: String, to new: String) {
+        field.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
+        field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: old.count + 2) + new)
+    }
 
     var appearance: String {
         ProcessInfo.processInfo.environment["SOMA_APPEARANCE"] ?? "light"

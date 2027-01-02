@@ -110,7 +110,10 @@ struct ConversationSessionDrawer: View {
             Text("标题最多 40 个字符。")
         }
         .alert("无法保存标题", isPresented: $showsRenameFailureAlert) {
-            Button("好", role: .cancel) {}
+            if renamingSessionID != nil {
+                Button("重新编辑") { showsRenameAlert = true }
+            }
+            Button("好", role: .cancel) { renamingSessionID = nil }
         } message: {
             Text("标题没有保存成功，请稍后重试。")
         }
@@ -206,17 +209,18 @@ struct ConversationSessionDrawer: View {
             renamingSessionID = nil
             return
         }
-        if !onRenameSession(session, renameDraft) {
+        if onRenameSession(session, renameDraft) {
+            self.renamingSessionID = nil
+        } else {
             showsRenameFailureAlert = true
         }
-        self.renamingSessionID = nil
     }
 
     private func restoreAutomaticTitle() {
         guard let session = renamingSession else { return }
+        renamingSessionID = nil
         if !onRestoreAutomaticTitle(session) {
             showsRenameFailureAlert = true
         }
-        renamingSessionID = nil
     }
 }

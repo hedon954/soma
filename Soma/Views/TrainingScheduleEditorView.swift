@@ -208,6 +208,13 @@ struct TrainingScheduleEditorView: View {
             value.updatedAt = .now
             try TrainingScheduleStore.save(value, in: modelContext)
             dismiss()
-        } catch { errorMessage = AppErrorMessage.message(for: error, operation: .save) }
+        } catch {
+            if let schedule {
+                modelContext.rollback(refreshing: schedule)
+            } else {
+                modelContext.rollback()
+            }
+            errorMessage = AppErrorMessage.message(for: error, operation: .save)
+        }
     }
 }

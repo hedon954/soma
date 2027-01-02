@@ -254,6 +254,7 @@ private struct TrainingProgramDetailView: View {
     @State private var showsStart = false
     @State private var showsOverviewEditor = false
     @State private var overviewDraft = ""
+    @State private var overviewError: String?
     @State private var startedSession: WorkoutSession?
     @State private var returnToTrainingHomeAfterWorkout = false
     @State private var errorMessage: String?
@@ -694,8 +695,10 @@ private struct TrainingProgramDetailView: View {
                         Button("保存") {
                             saveOverview()
                         }
+                        .disabled(overviewDraft.trimmingCharacters(in: .whitespacesAndNewlines) == program.overview)
                     }
                 }
+                .editorSaveFailureAlert($overviewError)
             }
         }
         .onChange(of: showsStart) {
@@ -826,7 +829,8 @@ private struct TrainingProgramDetailView: View {
             )
             showsOverviewEditor = false
         } catch {
-            errorMessage = AppErrorMessage.message(for: error, operation: .general)
+            modelContext.rollback(refreshing: program)
+            overviewError = AppErrorMessage.message(for: error, operation: .save)
         }
     }
 
@@ -1437,13 +1441,14 @@ struct PerformanceReviewView: View {
                     Section("一般训练建议") {
                         TextEditor(text: $feedback)
                             .frame(minHeight: 110)
-                        Button("保存编辑") {
-                            saveAnalysis()
+                    }
+                    Section {
+                        Button("取消编辑") {
+                            loadAnalysis()
                             isEditingAnalysis = false
                         }
                         Button("删除分析", role: .destructive) {
                             deleteAnalysis()
-                            isEditingAnalysis = false
                         }
                     }
                 } else {
@@ -1475,14 +1480,28 @@ struct PerformanceReviewView: View {
         }
         .navigationTitle(performance.exerciseName)
         .navigationBarTitleDisplayMode(.inline)
-        .onAppear(perform: loadAnalysis)
+        .toolbar {
+            if hasAnalysisChanges {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("保存", action: saveAnalysis)
+                }
+            }
+        }
+        .onAppear {
+            if !isEditingAnalysis {
+                loadAnalysis()
+            }
+        }
         .onChange(of: analysis?.id) {
+            isEditingAnalysis = false
             loadAnalysis()
         }
         .onChange(of: processor.isProcessing) {
             if !processor.isProcessing {
                 isAnalyzing = false
-                loadAnalysis()
+                if !isEditingAnalysis {
+                    loadAnalysis()
+                }
             }
         }
         .sheet(isPresented: $showsVideoPicker) {
@@ -1571,6 +1590,12 @@ struct PerformanceReviewView: View {
         feedback = analysis?.feedback ?? ""
     }
 
+    private var hasAnalysisChanges: Bool {
+        guard isEditingAnalysis, let analysis else { return false }
+        return [(evidence, analysis.evidence), (limitations, analysis.limitations), (feedback, analysis.feedback)]
+            .contains { $0.0.trimmingCharacters(in: .whitespacesAndNewlines) != $0.1 }
+    }
+
     private func saveAnalysis() {
         guard let analysis else { return }
         analysis.evidence = evidence.trimmingCharacters(
@@ -1584,10 +1609,11 @@ struct PerformanceReviewView: View {
         )
         do {
             try modelContext.save()
-        } catch {
-            modelContext.rollback()
             loadAnalysis()
-            errorMessage = AppErrorMessage.message(for: error, operation: .general)
+            isEditingAnalysis = false
+        } catch {
+            modelContext.rollback(refreshing: analysis)
+            errorMessage = AppErrorMessage.message(for: error, operation: .save)
         }
     }
 
@@ -1596,11 +1622,11 @@ struct PerformanceReviewView: View {
         modelContext.delete(analysis)
         do {
             try modelContext.save()
+            isEditingAnalysis = false
             loadAnalysis()
         } catch {
-            modelContext.rollback()
-            loadAnalysis()
-            errorMessage = AppErrorMessage.message(for: error, operation: .general)
+            modelContext.rollback(refreshing: analysis)
+            errorMessage = AppErrorMessage.message(for: error, operation: .delete)
         }
     }
 

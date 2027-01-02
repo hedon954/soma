@@ -60,6 +60,9 @@ enum ScriptedModelFixture {
                 agentStatus: .succeeded, turnID: turn
             ))
         }
+        for name in ["杠铃深蹲", "高位下拉"] {
+            _ = try? ExerciseLibraryStore.resolveOrCreateExact(canonicalName: name, in: context)
+        }
         try? context.save()
         return session
     }

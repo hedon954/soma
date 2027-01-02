@@ -178,6 +178,7 @@ struct TrainingProgramCreationView: View {
     @State private var errorMessage: String?
     @State private var editMode = EditMode.inactive
     @State private var detailsExpanded = false
+    @State private var didCreate = false
 
     private var activeDefinitions: [ExerciseDefinition] {
         definitions.filter { !$0.isArchived }
@@ -223,7 +224,7 @@ struct TrainingProgramCreationView: View {
             ToolbarItem(placement: .confirmationAction) {
                 Button("创建", action: save)
                     .disabled(
-                        name.trimmingCharacters(in: .whitespacesAndNewlines)
+                        didCreate || name.trimmingCharacters(in: .whitespacesAndNewlines)
                             .isEmpty || rows.isEmpty
                     )
             }
@@ -232,6 +233,7 @@ struct TrainingProgramCreationView: View {
     }
 
     private func save() {
+        guard !didCreate else { return }
         let normalizedName = name.trimmingCharacters(
             in: .whitespacesAndNewlines
         )
@@ -248,6 +250,7 @@ struct TrainingProgramCreationView: View {
                 ),
                 in: modelContext
             )
+            didCreate = true
             dismiss()
         } catch {
             errorMessage = AppErrorMessage.message(for: error, operation: .save)

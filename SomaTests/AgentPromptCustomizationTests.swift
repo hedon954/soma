@@ -99,11 +99,7 @@ final class AgentPromptCustomizationTests: XCTestCase {
             .text([#"{"coachingNotes":"缓慢完成","primaryMuscles":["胸肌"],"secondaryMuscles":[],"movementPatterns":["推"]}"#])
         ])
         let ai = AIService(defaults: defaults, apiKeyOverride: "fixture-key", agentStreamLoader: transport.load)
-        let spaces = DataSpaceController(defaults: defaults, isStoredInMemoryOnly: true)
-        let context = spaces.demoContainer.mainContext
-        let exercise = try ExerciseLibraryStore.resolveOrCreateExact(canonicalName: "测试俯卧撑", in: context)
-
-        let result = try await TrainingIntelligenceService.generateContent(for: exercise, ai: ai, in: context)
+        let result = try await TrainingIntelligenceService.generateContent(named: "测试俯卧撑", ai: ai)
 
         let request = try XCTUnwrap(transport.requests.first)
         let data = try JSONEncoder().encode(request)
