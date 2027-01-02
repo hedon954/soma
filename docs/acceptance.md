@@ -600,3 +600,4 @@ DailyActivityUITests 在 iPhone 17 Pro、iPhone 16e 和 iPad Pro 11-inch 各 2 �
 - #62 `merge_meals` 一次合并多条饮食，合计不变、失败全部回滚、重放不重复（`MealMergeTests`）。
 - #65 只有同名复用动作；搜索召回词序不同的候选；改绑保留原组次并返回实际动作名（`ExerciseReuseTests`）。
 - #59 餐次由模型必填，改时间不改餐次；补餐目标结构化传递；工具时间带本地偏移（`MealOccurrenceTimeTests`）。
+- #57 提示词要求建议须有依据并贴合习惯与时段，记录时默认只回执。
