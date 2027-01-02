@@ -589,3 +589,7 @@ DailyActivityUITests 在 iPhone 17 Pro、iPhone 16e 和 iPad Pro 11-inch 各 2 �
 - 减脂与增肌减脂共用可选目标缺口；0、小数与小数逗号可用。清空后保存恢复默认 400 kcal，并持久化为 nil；不影响其他目标。
 - 超过 800 kcal 提供非阻塞提醒，不代表医学安全阈值；不沿用本地草稿的任意 10000 kcal 上限，仍拒绝负数、非数字和非有限值。用户偏好不是测量事实，不改写实际消耗或健康历史。
 - 有界教练上下文与 ConversationRecorderShared 身体摘要复用同一目标判断、数值及“用户设置”说明。
+
+## 0.0.43（PRD 088）
+
+- #61 超长崩溃调用栈优先保留归因线程、含 App 帧的线程和镜像 UUID（`CrashCallStackTrimmerTests`）。原始崩溃仍待设备日志定位。
