@@ -605,3 +605,4 @@ DailyActivityUITests 在 iPhone 17 Pro、iPhone 16e 和 iPad Pro 11-inch 各 2 �
 - 纠正记忆：同主题冲突、更新追加依据、目录截断、幂等、备份往返与清除（`CoachMemoryTests`）。
 - #64 全天饮食卡按时间列出当天记录，历史卡在记录删除后仍可读（`MealCardSnapshotTests`）。
 - #67 训练日对照跳过减载日，候选排序、变更对账、过期结果丢弃、手动字段保留、补建与重试（`TrainingDayIndexTests`）。
+- #54 `list_training_days` 可一次返回多天组次，常规训练问题依据多个常规日回答（`TrainingDayIndexTests`）。

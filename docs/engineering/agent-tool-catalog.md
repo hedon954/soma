@@ -118,6 +118,7 @@ Prompt 不声明 Tool 名称或 Schema。判断发生在 ReAct Loop 开始时，
 - 训练、饮食、身体的 create/update 与 `update_gym` 接受可选 `attach_original_media`，仅用于从输入框续接时继承原请求附件。
 - `create_workout`、`update_workout` 的结果 `data` 返回落库后的 `exercise_id` 与 `exercise_name`。
 - 工具结果中的时间按 Job 时区输出为带偏移的 ISO 8601。
+- `list_training_days` 传 `include_sets` 时一次返回最多 8 天的压缩组次。
 
 ## 结果与错误
 

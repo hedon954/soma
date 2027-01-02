@@ -889,7 +889,7 @@ const definitions: DeviceToolDefinition[] = [
   { name: "save_memory", schemaVersion: 1, mutation: true, parameters: parameters({ memory_id: integerValue, topic: stringValue, when_to_use: stringValue, conclusion: stringValue, user_quote: stringValue, previous_understanding: stringValue, corrected_result: stringValue, record_type: { type: "string", enum: ["workout", "meal", "body", "exercise"] }, record_id: integerValue }, ["conclusion", "user_quote", "corrected_result"]) },
   { name: "delete_memory", schemaVersion: 1, mutation: true, parameters: parameters({ memory_id: integerValue }, ["memory_id"]) },
   { name: "show_daily_meals", schemaVersion: 1, mutation: false, parameters: parameters({ date: stringValue }) },
-  { name: "list_training_days", schemaVersion: 1, mutation: false, parameters: parameters({ day_type: stringValue, tag: stringValue, nature: { type: "string", enum: ["regular", "deload"] }, date_from: stringValue, date_to: stringValue, limit: integerValue, cursor: stringValue }) },
+  { name: "list_training_days", schemaVersion: 1, mutation: false, parameters: parameters({ day_type: stringValue, tag: stringValue, include_sets: booleanValue, nature: { type: "string", enum: ["regular", "deload"] }, date_from: stringValue, date_to: stringValue, limit: integerValue, cursor: stringValue }) },
   { name: "show_training_day", schemaVersion: 1, mutation: false, parameters: parameters({ day_type: stringValue, date: stringValue }) },
   { name: "save_training_arrangement", schemaVersion: 1, mutation: true, parameters: parameters({ arrangement_id: integerValue, content: stringValue, date_from: stringValue, date_to: stringValue, nature: { type: "string", enum: ["regular", "deload"] }, cancel: booleanValue }) },
 ];

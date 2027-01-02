@@ -96,7 +96,19 @@ extension ConversationRecorder {
                 && entry.day >= (arguments.dateFrom ?? "") && entry.day <= (arguments.dateTo ?? "9999")
                 && (arguments.tag.map { tag in entry.content.tags.contains { $0.value == tag || $0.key == tag } } ?? true)
         }
-        var result = pagedResult(matches.map { trainingDayJSON($0) }, noun: "训练日", arguments: arguments, limit: min(max(arguments.limit ?? 10, 1), 30))
+        let includesSets = arguments.includeSets == true
+        let limit = includesSets ? min(max(arguments.limit ?? 6, 1), 8) : min(max(arguments.limit ?? 10, 1), 30)
+        let offset = min(cursorOffset(arguments.cursor), matches.count)
+        let items = matches.enumerated().map { position, entry in
+            var item = trainingDayJSON(entry)
+            if includesSets, (offset ..< offset + limit).contains(position) {
+                item["exercises"] = .array(TrainingDayStore.workouts(on: entry.day, calendar: trainingCalendar, in: context).map {
+                    .string("\($0.exercise)：\(TrainingDayIndexGenerator.sets($0))")
+                })
+            }
+            return item
+        }
+        var result = pagedResult(items, noun: "训练日", arguments: arguments, limit: limit)
         if case var .object(data)? = result.data {
             data["available_types"] = .array(TrainingDayComparison.types(entries).map(AgentJSONValue.string))
             result.data = .object(data)

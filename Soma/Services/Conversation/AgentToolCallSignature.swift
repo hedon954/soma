@@ -68,6 +68,7 @@ private struct AgentToolSignatureArguments {
         values["arrangement_id"] = arguments.arrangementID
         values["content"] = arguments.content
         values["cancel"] = arguments.cancel
+        values["include_sets"] = arguments.includeSets
         // extended
         appendFields(arguments.fields)
         appendPayload(arguments.payload)

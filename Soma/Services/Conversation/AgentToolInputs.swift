@@ -371,6 +371,7 @@ struct AgentToolArguments: Codable, Equatable {
     var sourceImageIndex: Int?
     var sourceTurnID: String?
     var foodProfileID: Int64?
+    var includeSets: Bool? = nil
     var cancel: Bool? = nil
     var content: String? = nil
     var arrangementID: Int64? = nil
@@ -471,6 +472,7 @@ struct AgentToolArguments: Codable, Equatable {
         case arrangementID = "arrangement_id"
         case content
         case cancel
+        case includeSets = "include_sets"
         case sourceTurnID = "source_turn_id"
         case foodProfileID = "food_profile_id"
     }

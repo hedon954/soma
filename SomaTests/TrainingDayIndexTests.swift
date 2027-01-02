@@ -137,6 +137,8 @@ final class TrainingDayIndexTests: XCTestCase {
         XCTAssertEqual(card.skippedDeloadDates, [deload])
         XCTAssertEqual(card.exercises.count, 1)
         XCTAssertEqual(try store.run(.listTrainingDays, ["nature": "deload"]).data?["items"]?.arrayValue.count, 1)
+        let detailed = try store.run(.listTrainingDays, ["include_sets": true]).data?["items"]?.arrayValue ?? []
+        XCTAssertEqual(detailed.map { $0["exercises"]?.arrayValue.count }, [1, 1])
 
         let saved = try store.run(.saveTrainingArrangement, ["content": "减载周", "date_from": "2026-05-04", "date_to": "2026-05-10", "nature": "deload"])
         let id = try XCTUnwrap(saved.data?["arrangement_id"]?.intValue)
