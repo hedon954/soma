@@ -7,6 +7,10 @@
 - 部分替代：无
 - 修订自：无。更早原文在 `docs/archive/`，仅供考古，默认不要读取
 - 后续修订：
+  - [ADR 0178](0178-model-judged-meal-type.md)（第 10 条餐次推断）
+  - [ADR 0176](0176-model-judged-intent.md)（移除本地意图规则）
+  - [ADR 0175](0175-clarification-continuation.md)（受控提问的回答续接原请求）
+  - [ADR 0174](0174-expanded-sectioned-coach-context.md)（业务快照扩展为近 7 天并逐段去重）
   - [ADR 0170](0170-meal-known-calorie-subtotal-and-missing-items.md)（饮食每项大卡必填，热量差不因单项为空或为零而隐藏）
   - [ADR 0169](0169-body-weight-default-kg-and-large-change-confirm.md)（体重单位由提示词按斤或 kg 判断，大幅变动先确认再写入）
   - [ADR 0167](0167-record-write-claim-guard.md)（无成功写入时不展示已经记下）

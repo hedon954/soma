@@ -149,7 +149,7 @@ final class AgentReliabilityTests: XCTestCase {
         let turnID = UUID()
         let call = AgentToolCall(
             name: .createMeal,
-            arguments: AgentToolArguments(title: "鸡胸", calories: 300)
+            arguments: AgentToolArguments(mealType: "午餐", title: "鸡胸", calories: 300)
         )
         var attempts = 0
         let first = AgentMutationStore.execute(call, turnID: turnID, in: context) {
@@ -235,44 +235,6 @@ final class AgentReliabilityTests: XCTestCase {
             .success("反馈已发送。")
         }
         XCTAssertTrue(retry.ok)
-    }
-
-    @MainActor
-    func testBusinessKeyFlagsCrossTurnDuplicateWithoutMerging() throws {
-        let context = try makeContext()
-        let date = Date(timeIntervalSince1970: 1_785_386_220)
-        let first = ConversationRecorder.recordWorkout(
-            AgentToolArguments(
-                exerciseName: "深蹲",
-                sets: 4,
-                reps: 8,
-                weight: 60
-            ),
-            sourceText: "深蹲 4x8 60kg",
-            sourceDate: date,
-            sourceTurnID: UUID(),
-            mediaKind: .none,
-            mediaPath: nil,
-            in: context
-        )
-        let second = ConversationRecorder.recordWorkout(
-            AgentToolArguments(
-                exerciseName: "深蹲",
-                sets: 4,
-                reps: 8,
-                weight: 60
-            ),
-            sourceText: "深蹲 4x8 60kg",
-            sourceDate: date.addingTimeInterval(600),
-            sourceTurnID: UUID(),
-            mediaKind: .none,
-            mediaPath: nil,
-            in: context
-        )
-        XCTAssertTrue(first.ok)
-        XCTAssertTrue(second.ok)
-        XCTAssertTrue(second.observation.contains("疑似重复"))
-        XCTAssertEqual(try context.fetch(FetchDescriptor<WorkoutEntry>()).count, 1)
     }
 
     func testUnselectedShortcutRegistersFullCurrentProtocol() {

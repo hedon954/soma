@@ -12,10 +12,10 @@ struct CoachBubble: View, Equatable {
     var canRetry = false
     var showsUserQuestions = false
     var showsSuggestedReads = false
-    var latestUserEndedTraining = false
     var visibleFoodProfileDraftKeys: Set<String>?
     var onSuggestedRead: (DeviceCoachRead) async -> Bool = { _ in false }
     var onSuggestionsWillReveal: () -> Void = {}
+    var onToolCardExpand: () -> Void = {}
     var onQuestionAnswer: (String, String?, String?) throws -> Bool = { _, _, _ in false }
     var onComposeAnswer: (String) throws -> Bool = { _ in false }
     var onRetry: () -> Void = {}
@@ -31,7 +31,6 @@ struct CoachBubble: View, Equatable {
             && lhs.canRetry == rhs.canRetry
             && lhs.showsUserQuestions == rhs.showsUserQuestions
             && lhs.showsSuggestedReads == rhs.showsSuggestedReads
-            && lhs.latestUserEndedTraining == rhs.latestUserEndedTraining
             && lhs.visibleFoodProfileDraftKeys == rhs.visibleFoodProfileDraftKeys
             && (lhs.onDiscardPending == nil) == (rhs.onDiscardPending == nil)
     }
@@ -140,6 +139,9 @@ struct CoachBubble: View, Equatable {
                         onCompose: onComposeAnswer
                     )
                 }
+                ForEach(payload.toolCards) { card in
+                    CoachToolCardView(card: card, message: message, isEditable: isLatestAssistantMessage && !isLive, onExpand: onToolCardExpand)
+                }
                 if let draft = payload.scheduleDraft {
                     CoachScheduleDraftCard(payload: draft)
                 }
@@ -167,7 +169,6 @@ struct CoachBubble: View, Equatable {
                         CoachSuggestedReads(
                             recordedFood: types.contains(ConversationIntent.meal.rawValue),
                             recordedWorkout: types.contains(ConversationIntent.workout.rawValue),
-                            userEndedTraining: latestUserEndedTraining,
                             date: message.date,
                             submit: onSuggestedRead,
                             onWillReveal: onSuggestionsWillReveal

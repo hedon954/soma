@@ -213,6 +213,7 @@ struct AgentToolResultPresentation: Equatable {
     var disclosureLabel: String?
     var detailSystemImage = "checkmark.circle"
     var defaultsCollapsed = AgentProcessCardPolicy.defaultsCollapsed
+    var sources: [WebSearchResult] = []
 
     static func make(for item: AgentTurnItem) -> AgentToolResultPresentation? {
         guard
@@ -228,6 +229,10 @@ struct AgentToolResultPresentation: Equatable {
 
         if AgentToolPresentationFormatter.exerciseNames(in: observation) != nil {
             return exerciseLibraryPresentation(observation)
+        }
+
+        if let payload = WebSearchPayload.from(result) {
+            return AgentToolResultPresentation(summary: observation, details: [], disclosureLabel: "展开", sources: payload.results)
         }
 
         if context.name == .searchExercises {

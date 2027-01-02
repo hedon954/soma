@@ -202,3 +202,18 @@ final class MealEntry: BusinessIdentifiedModel {
         recommendedEatingOrder = ""
     }
 }
+
+extension MealEntry {
+    /// 旧记录只有整餐汇总时，把整餐视为一项菜品。
+    var itemsOrWholeMeal: [MealItem] {
+        let stored = items
+        guard stored.isEmpty else { return stored }
+        return [MealItem(name: title, calories: calories, protein: protein, carbs: carbs, fat: fat)]
+    }
+
+    static func derivedTitle(for items: [MealItem]) -> String {
+        let names = items.map(\.name)
+        guard names.count > 2 else { return names.joined(separator: "、") }
+        return names.prefix(2).joined(separator: "、") + " 等 \(names.count) 项"
+    }
+}

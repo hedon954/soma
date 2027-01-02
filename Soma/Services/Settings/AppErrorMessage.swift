@@ -43,11 +43,17 @@ enum AppErrorOperation {
     }
 }
 
+/// 文案由本机编写、可直接展示的领域错误。
+protocol PresentableDomainError: LocalizedError {}
+
 /// 用户呈现边界：保留可确认原因和恢复办法，不回显 SDK、服务商或持久化旧错误原文。
 enum AppErrorMessage {
     static func message(for error: Error, operation: AppErrorOperation = .general) -> String {
         if case let StreamingFailure.interrupted(underlying, _, _, _) = error {
             return message(for: underlying, operation: operation)
+        }
+        if let domain = error as? PresentableDomainError {
+            return domain.errorDescription ?? operation.fallback
         }
         if let content = error as? TrainingContentError {
             return content.errorDescription ?? operation.fallback

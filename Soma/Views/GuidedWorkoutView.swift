@@ -667,18 +667,14 @@ struct GuidedWorkoutView: View {
         }
     }
 
-    private func saveActualDraft() {
-        do {
-            try coordinator.updateCurrentEffortDraft(
-                actualReps: Int(actualReps),
-                actualDurationSeconds: Int(actualDuration),
-                actualWeightKG: Double(actualWeight),
-                in: modelContext
-            )
-            Task { await refreshSnapshot() }
-        } catch {
-            presentOperationError(error)
-        }
+    private func saveActualDraft() throws {
+        try coordinator.updateCurrentEffortDraft(
+            actualReps: Int(actualReps),
+            actualDurationSeconds: Int(actualDuration),
+            actualWeightKG: Double(actualWeight),
+            in: modelContext
+        )
+        Task { await refreshSnapshot() }
     }
 
     @MainActor

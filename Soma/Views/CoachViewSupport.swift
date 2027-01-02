@@ -3,6 +3,7 @@ import SwiftUI
 enum CoachSheet: Identifiable {
     case media
     case pendingQueue
+    case webSearch
 
     var id: String {
         switch self {
@@ -10,6 +11,8 @@ enum CoachSheet: Identifiable {
             "media"
         case .pendingQueue:
             "pending-queue"
+        case .webSearch:
+            "web-search"
         }
     }
 }
@@ -156,7 +159,15 @@ final class SessionComposerStore {
 @MainActor
 @Observable
 final class CoachComposerState {
-    var draft = ""
+    var draft = "" {
+        didSet {
+            if draft.isEmpty {
+                mealBackfill = nil
+            }
+        }
+    }
+
+    private(set) var mealBackfill: MealBackfillTarget?
     var attachments: [PendingAttachment] = []
     var useLocalForNextMessage = false
     var selectedShortcutID: String?
@@ -183,6 +194,7 @@ final class CoachComposerState {
         if !draft.hasPrefix(target.prompt) {
             draft = target.prompt + (draft.isEmpty ? "" : "\n" + draft)
         }
+        mealBackfill = target
         selectedExerciseSuggestion = nil
         selectedShortcutID = nil
         autofilledPrompt = nil

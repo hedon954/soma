@@ -183,13 +183,13 @@ struct FoodProfileDetailView: View {
         _canonicalName = State(initialValue: profile.canonicalName)
         _variantSpec = State(initialValue: profile.variantSpec ?? "")
         _aliasesText = State(initialValue: profile.aliases.joined(separator: "、"))
-        _referenceAmountText = State(initialValue: profile.referenceAmount.formatted(.number.precision(.fractionLength(0 ... 1))))
+        _referenceAmountText = State(initialValue: Self.text(profile.referenceAmount))
         _referenceUnit = State(initialValue: profile.referenceUnit)
-        _servingGramsText = State(initialValue: profile.servingGrams.map { $0.formatted(.number.precision(.fractionLength(0 ... 1))) } ?? "")
-        _caloriesText = State(initialValue: profile.caloriesPerReference.map { $0.formatted(.number.precision(.fractionLength(0 ... 1))) } ?? "")
-        _proteinText = State(initialValue: profile.proteinPerReference.map { $0.formatted(.number.precision(.fractionLength(0 ... 1))) } ?? "")
-        _carbsText = State(initialValue: profile.carbsPerReference.map { $0.formatted(.number.precision(.fractionLength(0 ... 1))) } ?? "")
-        _fatText = State(initialValue: profile.fatPerReference.map { $0.formatted(.number.precision(.fractionLength(0 ... 1))) } ?? "")
+        _servingGramsText = State(initialValue: Self.text(profile.servingGrams))
+        _caloriesText = State(initialValue: Self.text(profile.caloriesPerReference))
+        _proteinText = State(initialValue: Self.text(profile.proteinPerReference))
+        _carbsText = State(initialValue: Self.text(profile.carbsPerReference))
+        _fatText = State(initialValue: Self.text(profile.fatPerReference))
         _barcode = State(initialValue: profile.barcode ?? "")
         _notes = State(initialValue: profile.notes)
         _coverPath = State(initialValue: profile.coverImagePath)
@@ -200,13 +200,13 @@ struct FoodProfileDetailView: View {
         canonicalName != profile.canonicalName
             || variantSpec != (profile.variantSpec ?? "")
             || aliasesText != profile.aliases.joined(separator: "、")
-            || referenceAmountText != profile.referenceAmount.formatted(.number.precision(.fractionLength(0 ... 1)))
+            || referenceAmountText != Self.text(profile.referenceAmount)
             || referenceUnit != profile.referenceUnit
-            || servingGramsText != (profile.servingGrams.map { $0.formatted(.number.precision(.fractionLength(0 ... 1))) } ?? "")
-            || caloriesText != (profile.caloriesPerReference.map { $0.formatted(.number.precision(.fractionLength(0 ... 1))) } ?? "")
-            || proteinText != (profile.proteinPerReference.map { $0.formatted(.number.precision(.fractionLength(0 ... 1))) } ?? "")
-            || carbsText != (profile.carbsPerReference.map { $0.formatted(.number.precision(.fractionLength(0 ... 1))) } ?? "")
-            || fatText != (profile.fatPerReference.map { $0.formatted(.number.precision(.fractionLength(0 ... 1))) } ?? "")
+            || servingGramsText != (Self.text(profile.servingGrams))
+            || caloriesText != (Self.text(profile.caloriesPerReference))
+            || proteinText != (Self.text(profile.proteinPerReference))
+            || carbsText != (Self.text(profile.carbsPerReference))
+            || fatText != (Self.text(profile.fatPerReference))
             || barcode != (profile.barcode ?? "")
             || notes != profile.notes
             || coverPath != profile.coverImagePath
@@ -394,6 +394,25 @@ struct FoodProfileDetailView: View {
         coverPath = newCover
     }
 
+    /// 不加千分位，保证 `Double` 能读回。
+    private static func text(_ value: Double?) -> String {
+        value?.formatted(.number.precision(.fractionLength(0 ... 1)).grouping(.never).locale(Locale(identifier: "en_US_POSIX"))) ?? ""
+    }
+
+    private func syncDraft() {
+        canonicalName = profile.canonicalName
+        variantSpec = profile.variantSpec ?? ""
+        aliasesText = profile.aliases.joined(separator: "、")
+        referenceAmountText = Self.text(profile.referenceAmount)
+        servingGramsText = Self.text(profile.servingGrams)
+        caloriesText = Self.text(profile.caloriesPerReference)
+        proteinText = Self.text(profile.proteinPerReference)
+        carbsText = Self.text(profile.carbsPerReference)
+        fatText = Self.text(profile.fatPerReference)
+        barcode = profile.barcode ?? ""
+        notes = profile.notes
+    }
+
     private func save() {
         let trimmedName = canonicalName.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmedName.isEmpty else {
@@ -428,8 +447,10 @@ struct FoodProfileDetailView: View {
         profile.updatedAt = .now
         do {
             try modelContext.save()
+            syncDraft()
             onUpdated()
         } catch {
+            modelContext.rollback(refreshing: profile)
             errorMessage = AppErrorMessage.message(for: error, operation: .save)
         }
     }

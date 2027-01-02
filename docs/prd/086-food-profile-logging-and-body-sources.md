@@ -2,6 +2,7 @@
 
 - 状态：已实现；`make verify` 与 iPhone 17 Pro 模拟器浅深色回归通过，真机复验见验收
 - 日期：2026-12-17
+- 后续修订：[PRD 088](088-coach-record-integrity-and-review.md)（0.0.43，删除与改名不再看关键词、饮食合并一次完成、发送后的消息跟随）
 - 版本：0.0.41（构建 46），基线为 0.0.40（构建 45）
 - 修订自：[PRD 085](085-coach-history-and-async-assessment.md)（常吃标品阶段 B 的入账方式）、[PRD 000](000-origin-through-0.0.11.md)（Apple 健康身体记录的来源规则）
 - 下游落地：[ADR 0162](../adr/0162-food-profile-items-and-agent-write-guards.md)（标品确定性入账、合并删除授权与动作改名守卫）、[ADR 0163](../adr/0163-health-body-source-allowlist.md)（Apple 健康身体记录只采用 Keep 与 Apple 健康来源）、[ADR 0164](../adr/0164-long-press-save-images.md)（应用内图片长按保存）

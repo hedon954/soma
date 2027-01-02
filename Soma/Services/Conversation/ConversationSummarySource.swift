@@ -7,7 +7,7 @@ enum ConversationSummarySource {
 
     static func text(_ exchange: ConversationContextProjection.Exchange) -> String {
         """
-        turn_id=\(exchange.turnID.uuidString.lowercased()) sent_at=\(exchange.date.ISO8601Format())
+        turn_id=\(exchange.turnID.uuidString.lowercased()) sent_at=\(AgentTimestamp.string(exchange.date))
         \(exchange.trustedTime?.promptText ?? "历史时区与业务日期未知；不得用本轮日期替代。")
         user: \(exchange.userText)
         assistant: \(exchange.assistantText ?? "（无完成回复，不代表没有已成功的写入）")
@@ -58,7 +58,8 @@ enum ConversationSummarySource {
     static func deterministic(existing: String?, exchanges: [ConversationContextProjection.Exchange]) -> String {
         let additions = exchanges.map {
             let media = mediaLine($0)
-            return "- [\($0.turnID.uuidString.lowercased()) \($0.date.ISO8601Format())] 用户：\($0.userText.prefix(120))；回复：\(($0.assistantText ?? "无完成回复").prefix(160)) \(media)"
+            return "- [\($0.turnID.uuidString.lowercased()) \(AgentTimestamp.string($0.date))] 用户：\($0.userText.prefix(120))；"
+                + "回复：\(($0.assistantText ?? "无完成回复").prefix(160)) \(media)"
         }
         var lines: [String] = []
         var size = 100

@@ -163,6 +163,7 @@ private struct WorkoutRecordEditor: View {
     @Environment(\.modelContext) private var modelContext
     let workout: WorkoutEntry
 
+    @State private var saveError: String?
     @State private var date: Date
     @State private var exercise: String
     @State private var workoutDraft: WorkoutRecordDraft
@@ -489,6 +490,7 @@ private struct WorkoutRecordEditor: View {
                 }
             }
         }
+        .editorSaveFailureAlert($saveError)
         .onAppear {
             sanitizeMistakenDurationIfNeeded()
         }
@@ -580,7 +582,8 @@ private struct WorkoutRecordEditor: View {
             for: workout,
             in: modelContext,
             persist: true,
-            allowCreate: true
+            allowCreate: true,
+            saveChanges: false
         )
         exercise = definition?.canonicalName ?? normalizedExercise
         if let definition {
@@ -630,7 +633,8 @@ private struct WorkoutRecordEditor: View {
             }
             try modelContext.save()
         } catch {
-            modelContext.rollback()
+            modelContext.rollback(refreshing: workout)
+            saveError = AppErrorMessage.message(for: error, operation: .save)
         }
     }
 }
@@ -901,9 +905,6 @@ private struct MealRecordEditor: View {
         title = normalizedTitle
         notes = normalizedNotes
         meal.date = date
-        if meal.mealType != mealType {
-            meal.mealTypeConfirmed = true
-        }
         meal.mealType = mealType
         meal.title = normalizedTitle
         let normalizedItems = editedItems
@@ -946,9 +947,7 @@ private struct MealRecordEditor: View {
         }
         meal.notes = normalizedNotes
         do {
-            if meal.mealTypeConfirmed == true {
-                try MealCoverageStore.setSkipped(false, meal: mealType, day: date, in: modelContext, save: false)
-            }
+            try MealCoverageStore.setSkipped(false, meal: mealType, day: date, in: modelContext, save: false)
             if modelContext.hasChanges {
                 try RecordCorrectionReceipt.record(
                     "饮食记录 \(AgentFacingRecordID.correctionToken(meal.businessID)) 已更新，\(meal.mealType.rawValue) · \(meal.title)",
@@ -957,7 +956,7 @@ private struct MealRecordEditor: View {
             }
             try modelContext.save()
         } catch {
-            modelContext.rollback()
+            modelContext.rollback(refreshing: meal)
             saveError = AppErrorMessage.message(for: error, operation: .save)
         }
     }
@@ -967,6 +966,7 @@ private struct BodyRecordEditor: View {
     @Environment(\.modelContext) private var modelContext
     let measurement: BodyHistoryMeasurement
 
+    @State private var saveError: String?
     @State private var date: Date
     @State private var weight: String
     @State private var bodyFat: String
@@ -1118,6 +1118,7 @@ private struct BodyRecordEditor: View {
         .navigationTitle("身体记录")
         .navigationBarTitleDisplayMode(.inline)
         .accessibilityIdentifier(isReadOnly ? "body-record-detail-readonly" : "body-record-detail")
+        .editorSaveFailureAlert($saveError)
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {
                 if !isReadOnly, isDirty {
@@ -1153,7 +1154,12 @@ private struct BodyRecordEditor: View {
         primary.analysis = normalizedAnalysis
         primary.notes = normalizedNotes
         // 不改写已存腰围；用户路径不再输入该字段。
-        try? modelContext.save()
+        do {
+            try modelContext.save()
+        } catch {
+            modelContext.rollback(refreshing: primary)
+            saveError = AppErrorMessage.message(for: error, operation: .save)
+        }
     }
 }
 

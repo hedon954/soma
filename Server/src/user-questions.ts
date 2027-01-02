@@ -66,7 +66,7 @@ export function validateQuestionActions(
       if (question.selection !== undefined && option.action !== undefined) invalid();
       if (option.action === undefined) continue;
       const action = option.action;
-      if (["ask_user_questions", "load_skill", "read_session_media", "submit_feedback", "record_performance_analysis"].includes(action.tool_name)
+      if (["ask_user_questions", "load_skill", "read_session_media", "web_search", "submit_feedback", "record_performance_analysis", "create_exercise", "save_training_arrangement", "show_training_day", "list_training_days", "show_daily_meals", "delete_memory", "save_memory", "get_memories"].includes(action.tool_name)
         || Buffer.byteLength(action.arguments_json, "utf8") > 32_768) invalid();
       let parsed: unknown;
       try { parsed = JSON.parse(action.arguments_json); } catch { invalid(); }

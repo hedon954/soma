@@ -581,7 +581,8 @@ enum ExerciseLibraryStore {
     static func rename(
         _ exercise: ExerciseDefinition,
         to name: String,
-        in context: ModelContext
+        in context: ModelContext,
+        saveChanges: Bool = true
     ) throws {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
         let key = canonicalNameKey(trimmed)
@@ -609,7 +610,9 @@ enum ExerciseLibraryStore {
         for workout in workouts {
             workout.exercise = trimmed
         }
-        try context.save()
+        if saveChanges {
+            try context.save()
+        }
     }
 
     static func archive(
@@ -877,7 +880,8 @@ enum ExerciseLibraryStore {
         for workout: WorkoutEntry,
         in context: ModelContext,
         persist: Bool = true,
-        allowCreate: Bool = false
+        allowCreate: Bool = false,
+        saveChanges: Bool = true
     ) throws -> ExerciseDefinition? {
         if let related = workout.exerciseDefinition,
            related.id == workout.exerciseID,
@@ -895,7 +899,9 @@ enum ExerciseLibraryStore {
             if let linked = (try? context.fetch(linkedDescriptor))?.first {
                 if persist, workout.exerciseDefinition?.id != linked.id {
                     workout.exerciseDefinition = linked
-                    try? context.save()
+                    if saveChanges {
+                        try? context.save()
+                    }
                 }
                 return linked
             }
@@ -906,7 +912,7 @@ enum ExerciseLibraryStore {
 
         let definition: ExerciseDefinition?
         if allowCreate {
-            definition = try resolveOrCreateExact(canonicalName: name, in: context)
+            definition = try resolveOrCreateExact(canonicalName: name, saveChanges: saveChanges, in: context)
         } else {
             let key = canonicalNameKey(name)
             var nameDescriptor = FetchDescriptor<ExerciseDefinition>(
@@ -928,7 +934,9 @@ enum ExerciseLibraryStore {
             workout.exerciseDefinition = definition
             workout.exercise = definition.canonicalName
             ExerciseWorkoutIndex.record(workout, on: definition, in: context)
-            try? context.save()
+            if saveChanges {
+                try? context.save()
+            }
         }
         return definition
     }

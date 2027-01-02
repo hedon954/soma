@@ -9,6 +9,7 @@ struct ConversationProcessingContext {
     var equipment: [GymEquipment]
     var ai: AIService
     var modelContext: ModelContext
+    var mealBackfill: MealBackfillTarget?
 }
 
 enum ConversationMediaPreparationError: LocalizedError {
@@ -61,17 +62,13 @@ enum ConversationMediaMetrics {
 }
 
 extension ConversationProcessingContext {
-    func businessDate(for text: String, turnSentAt: Date) -> Date {
-        BusinessDateResolver.turnBusinessDate(
-            in: text,
-            sessionBusinessDate: session.effectiveBusinessDate,
-            turnSentAt: turnSentAt,
-            timeZone: session.businessTimeZone
-        )
+    /// ADR 0176：默认业务日固定为会话业务日，其他日期由模型填写 occurred_at。
+    var businessDate: Date {
+        BusinessDateResolver.startOfDay(session.effectiveBusinessDate, in: session.businessTimeZone)
     }
 
     @MainActor
-    func structuredContext(for businessDate: Date, selectedSkillID: String? = nil) -> String {
+    func structuredContext(for businessDate: Date, referenceTime: Date? = nil) -> String {
         AgentContextPackBuilder.build(
             gyms: gyms,
             equipment: equipment,
@@ -79,7 +76,7 @@ extension ConversationProcessingContext {
             sessionID: session.id,
             businessDate: businessDate,
             timeZone: session.businessTimeZone,
-            focus: AgentContextPackFocus(skillID: selectedSkillID)
+            referenceTime: referenceTime
         )
     }
 }

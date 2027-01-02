@@ -5,6 +5,7 @@
 - 覆盖版本：0.0.1–0.0.39
 - 修订自：无。更早原文在 `docs/archive/`，仅供考古，默认不要读取
 - 后续修订：
+  - [PRD 088](088-coach-record-integrity-and-review.md)（0.0.43，餐次改由教练判断、新增纠正记忆、澄清后续接原请求、动作识别、历史图片回补、教练上下文、历史抽屉、编辑保存与崩溃诊断）
   - [PRD 087](087-coach-reply-tables-composer-and-record-corrections.md)（受控 Markdown 可渲染已写出的表格、记录可审查纠正、回复必须依据真实写入、体重单位由提示词按斤或 kg 判断、饮食每项大卡必填且热量差不因单项为空或为零而隐藏）
   - [PRD 086](086-food-profile-logging-and-body-sources.md)（标品直接入账、Apple 健康身体记录只采用 Keep 与 Apple 健康、图片长按保存与会话回到底部）
   - [PRD 085](085-coach-history-and-async-assessment.md)（教练历史查询、边界收口、时间线没吃事件卡、独立异步动作评估、常吃标品与星期展示分层）

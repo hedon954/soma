@@ -19,7 +19,7 @@ for (const name of ["create_workout", "update_workout"]) {
         ...(calories === undefined ? {} : { calories }),
       };
       const args = name === "create_workout"
-        ? { workouts: [workout] }
+        ? { workouts: [workout], day_type: "有氧" }
         : { record_id: 9, ...workout };
       assert.doesNotThrow(() => validateDeviceTool({
         name,

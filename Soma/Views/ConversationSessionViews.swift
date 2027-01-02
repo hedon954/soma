@@ -5,6 +5,8 @@ struct ConversationSessionDrawer: View {
     @Environment(ConversationSessionHistory.self) private var history
 
     @Environment(\.modelContext) private var modelContext
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @State private var sizing = ConversationDrawerSizing()
     let currentSessionID: UUID?
     let isProcessing: Bool
     let onNewSession: () -> Void
@@ -23,6 +25,20 @@ struct ConversationSessionDrawer: View {
     @State private var showsRenameFailureAlert = false
 
     var body: some View {
+        let measured = sessions.isEmpty || history.errorMessage != nil
+            ? CGFloat.greatestFiniteMagnitude
+            : ConversationDrawerMeasurer(dynamicTypeSize).contentWidth(sessions: sessions, isProcessing: isProcessing)
+        ConversationDrawerLayout(contentWidth: sizing.width(including: measured)) {
+            content
+        }
+        .onChange(of: measured, initial: true) {
+            if measured < .greatestFiniteMagnitude {
+                sizing.include(measured)
+            }
+        }
+    }
+
+    private var content: some View {
         VStack(alignment: .leading, spacing: 16) {
             HStack {
                 Text("对话")
@@ -34,7 +50,7 @@ struct ConversationSessionDrawer: View {
                 }
                 .accessibilityLabel("新建对话")
             }
-            .padding(.horizontal, 18)
+            .padding(.horizontal, ConversationDrawerSizing.headerPadding)
             .padding(.top, 18)
 
             if let errorMessage = history.errorMessage {
@@ -57,9 +73,9 @@ struct ConversationSessionDrawer: View {
                         sessionListRow(session)
                             .listRowInsets(EdgeInsets(
                                 top: 3,
-                                leading: 10,
+                                leading: ConversationDrawerSizing.rowInset,
                                 bottom: 3,
-                                trailing: 10
+                                trailing: ConversationDrawerSizing.rowInset
                             ))
                             .listRowSeparator(.hidden)
                             .listRowBackground(Color.clear)
@@ -110,7 +126,10 @@ struct ConversationSessionDrawer: View {
             Text("标题最多 40 个字符。")
         }
         .alert("无法保存标题", isPresented: $showsRenameFailureAlert) {
-            Button("好", role: .cancel) {}
+            if renamingSessionID != nil {
+                Button("重新编辑") { showsRenameAlert = true }
+            }
+            Button("好", role: .cancel) { renamingSessionID = nil }
         } message: {
             Text("标题没有保存成功，请稍后重试。")
         }
@@ -171,23 +190,24 @@ struct ConversationSessionDrawer: View {
         _ session: ConversationSession
     ) -> some View {
         VStack(alignment: .leading, spacing: 5) {
-            HStack(spacing: 8) {
+            HStack(spacing: ConversationDrawerSizing.titleSpacing) {
                 Text(session.title)
                     .font(.subheadline.weight(.semibold))
                     .lineLimit(1)
-                Spacer()
+                Spacer(minLength: 0)
                 if session.id == currentSessionID {
                     Image(systemName: "checkmark.circle.fill")
                         .foregroundStyle(AppTheme.tint)
                         .accessibilityHidden(true)
                 }
             }
-            Text(session.updatedAt.formatted(date: .abbreviated, time: .shortened))
+            Text(ConversationDrawerMeasurer.timeText(session.updatedAt))
                 .font(.caption)
                 .foregroundStyle(.secondary)
+                .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, 12)
+        .padding(.horizontal, ConversationDrawerSizing.rowPadding)
         .padding(.vertical, 10)
         .contentShape(Rectangle())
     }
@@ -206,17 +226,18 @@ struct ConversationSessionDrawer: View {
             renamingSessionID = nil
             return
         }
-        if !onRenameSession(session, renameDraft) {
+        if onRenameSession(session, renameDraft) {
+            self.renamingSessionID = nil
+        } else {
             showsRenameFailureAlert = true
         }
-        self.renamingSessionID = nil
     }
 
     private func restoreAutomaticTitle() {
         guard let session = renamingSession else { return }
+        renamingSessionID = nil
         if !onRestoreAutomaticTitle(session) {
             showsRenameFailureAlert = true
         }
-        renamingSessionID = nil
     }
 }

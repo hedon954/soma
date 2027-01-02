@@ -118,13 +118,13 @@
 | 多模态提醒 | [ADR 0152](archive/0.0.37/adr/0152-coach-progress-reliability.md) 要求本机从模型目录确认完整视频能力，远程从部署能力协商确认。能力未知或明确不支持时保留原件，并指引用户更换模型。 |
 | 真正 ReAct | 可配置步数上限（默认 100）和文字/图片/视频独立运行超时（默认 3/5/10 分钟，各自可设 3–60 分钟）的流式“模型自然语言或原生 tool_calls—本地工具—role=tool”循环；两项在高级设置 `ReAct 循环` 同区呈现。规范化幂等签名与 pending/committed 账本去重，工具失败可回到下一轮修正；供应商可并行返回 tool_calls，本机仍顺序执行。Tool/Skill 以原生 `toolCallID` 作为 operation 身份，从 preparing、running、waitingForDevice 到 completed/failed/cancelled 只更新同一卡；本地、Server、重连与设备执行等价，参数校验失败也先出现准备态，生产环境不以 sleep 延长阶段。当前 34 个单一职责 Tool：未选快捷按钮注册全部，选中快捷按钮只注册该按钮工具白名单。已知 Tool 的无单位数字字符串和简单分数按注册 Schema 安全归一化；仍不合法的参数以 `invalid_tool_arguments` 和原 `tool_call_id` 返回模型自纠。未知名称解码失败。过长 Tool 结果可展开；原位审查卡与 Event Cards 同时保留。原始 JSON 只在开发者 Trace 中保留。 |
 | Agent 纠错与删除 | 数据查询返回稳定记录 ID；训练、饮食和身体支持显式 update 工具原位纠错并合并新媒体；delete 工具仅接受用户当前消息的明确意图，且不级联删除聊天和共享媒体。create 每次新增，不能用创建代替更新。 |
-| 跨消息去重 | 相同 Tool Call 由回执幂等；跨 Turn 训练/身体业务键返回疑似重复、不静默改写。纠正必须绑定查询得到的记录 ID。歧义时保持独立记录。 |
+| 跨消息去重 | 相同 Tool Call 由回执幂等；跨 Turn 是否重复由模型判断，每次创建独立。纠正必须绑定查询得到的记录 ID。 |
 | 可继续 Session | 教练页左上角时间按钮、左边界右滑与 VoiceOver 操作打开同一个历史会话抽屉；可新建或选择旧 Session 继续发送，跨天不自动抢走当前选择。 |
 | 输入区降噪 | 位置只在首次发送时确认一次，之后由设置修改；健身房少于两个时不显示场馆切换入口。 |
 | 逐组训练 | 每项训练以有序 `set_entries` 保存单组次数和外部重量，组数取数组长度，容量逐组按完整事实求和；旧标量记录确定性展开。 |
 | 视频输入证明 | 完整 MP4 及历史明确引用视频进入原始消息位置；压缩保留全时长，失败阻断。瞬态重试保持完整视频，模型拒绝时保留原件并提示更换，已输出不重发。 |
 | Session 上下文 | `AgentTurnContextEnvelope v3` 冻结原始 Turn 时间、Session businessDate、时区和 `defaultOccurredAt`，只向模型提供一个带 UTC offset、IANA 时区与自然语言时段的权威本地时间；UTC 机器字段不得先于它。重试保留原 Turn 时间，Loop 时间另行标识。其余身体、健身房、业务日、历史摘要与媒体选择继续遵守条件注入和有界窗口。 |
-| 双档模型 | 「LLM 配置」顶部是「标准模型 / 小模型」分段，两档共享同一套字段：平台、Base URL、API Key、模型同屏可见可改，标准档追加图片生成模型，小模型档追加启用开关，没有「高级」折叠层；两档保持独立配置且小模型可关闭；媒体、记录、纠错和安全敏感任务使用标准。 |
+| 双档模型 | 「LLM 配置」顶部是「标准模型 / 小模型」分段，两档共享同一套字段：平台、Base URL、API Key、模型同屏可见可改，标准档追加图片生成模型，小模型档追加启用开关，没有「高级」折叠层；两档保持独立配置且小模型可关闭；教练对话固定使用标准模型，小模型用于会话压缩和工具推荐。 |
 | AI 配置门禁 | 聊天不提供远程 Agent 开关或本地模式；标准档没有 API Key 时，发送仍然原子落盘 Turn 与 Job 并进入 `staged`，不产生 Trace 或业务记录；首次未配置时同时打开「LLM 配置」并显示配置提醒。保存配置不自动释放，用户从原消息或暂存管理明确重试后才执行。 |
 | 回复文字选择 | Agent Markdown 回复使用系统可选择文本，支持长按选择与复制，并保留段落、列表和链接语义。 |
 | 健身房媒体归档 | 本轮发图创建健身房会保存全部图片；下一轮要求创建或回答名称时，历史消息向模型提供 `recent_gym_turn` 语义引用，模型在 Tool Call 中选择后由 App 解析紧邻上一轮媒体位置，不暴露沙盒路径，也不读取更早或其他 Session 媒体。 |
@@ -252,7 +252,6 @@
 | 领域查询 | 训练、饮食、身体与计划分别使用 list/get Tool；上下文已预加载的当日事实不再重复查询，趋势仍由 `AgentUserDataAggregator` 本地确定性聚合后注入。 |
 | 跨轮事实 | 最近最多 100 个完整 Turn 或 200,000 历史文本保持原生帧；超出后 `ConversationCompactionMiddleware` 用已有摘要加实际移出的来回重写替代摘要，来源指纹变化即重建。小模型、标准模型和有界确定性摘要三级回退。供应商明确返回上下文或多媒体超限时，前一半历史轮次或历史附件自动减半并记住水位。教练页展示可展开的压缩结果，并可打开该次调用详情。模拟器单测与压缩卡片 UI 回归已通过；真机追问历史照片尚未复验，见 [BUG 0080](bugs/0080-image-context-lost-on-next-turn.md)。 |
 | 规范化幂等 | `AgentToolCallSignature` 归一 trim/同义字段/数值/nil；`set_entries` 保序；失败 receipt 可重试（`AgentReliabilityTests`）。 |
-| 业务级疑似重复 | 同日同动作同组指纹命中返回既有 ID +「疑似重复」，不静默合并（`AgentBusinessKeyDeduper`）。 |
 | 同气泡续跑 | Job 持久化 `lastCompletedStep`/`loopCheckpoint`；有检查点时复用 `responseMessageID` 且不递增 `attemptNumber`；`DataIntegrityRepair` 不把可恢复中断标为 failed。 |
 | 工具曝光与并行 | `AgentToolExposurePolicy`：未选快捷按钮注册当前协议全部 Tool；选中按钮使用该按钮 `toolNames` 与协议的交集，恢复时沿用 checkpoint 的 `exposedToolNames`。`parallelToolCalls=true` 且本机顺序执行。 |
 | 延迟辅助 | 流式滚动约 10Hz 非动画节流，后续步骤保留已提供图片。瞬态重试保留完整媒体，视频能力拒绝由用户更换支持完整视频的模型。Trace 可观测首增量、投影与缓存 token。 |
@@ -589,3 +588,25 @@ DailyActivityUITests 在 iPhone 17 Pro、iPhone 16e 和 iPad Pro 11-inch 各 2 �
 - 减脂与增肌减脂共用可选目标缺口；0、小数与小数逗号可用。清空后保存恢复默认 400 kcal，并持久化为 nil；不影响其他目标。
 - 超过 800 kcal 提供非阻塞提醒，不代表医学安全阈值；不沿用本地草稿的任意 10000 kcal 上限，仍拒绝负数、非数字和非有限值。用户偏好不是测量事实，不改写实际消耗或健康历史。
 - 有界教练上下文与 ConversationRecorderShared 身体摘要复用同一目标判断、数值及“用户设置”说明。
+
+## 0.0.43（PRD 088）
+
+- #61 超长崩溃调用栈优先保留归因线程、含 App 帧的线程和镜像 UUID（`CrashCallStackTrimmerTests`）。原始崩溃仍待设备日志定位。
+- #63 发送后等待首字时新消息可见；距底计算扣除安全区，越界时拉回（`CoachMessageAutoScrollGateTests`、`ScriptedCoachUITests`）。
+- #58 系统提示、训练 Skill 与 `set_entries` 说明写明组数取紧挨「组」字的数字，并附「3×5组」「3组×5次」对照示例；deepseek-flash 复验通过。
+- 教练上下文覆盖近 7 天与更早相近时段饮食，分段去重，排除导入记录（`AgentContextSectionsTests`）。
+- #60 澄清回答继承原业务日、工具范围和附件，多轮追问保持同一根；输入框续接需显式声明才带原附件（`AgentTurnContinuationTests`）。
+- 移除本地意图规则：删除、改名、体重、日期、跨 Turn 重复由模型判断；健康导入身体记录只读；手动选择的会话跨日失效（`AgentWriteGuardTests`、`ConversationSessionLifecycleTests`）。
+- #62 `merge_meals` 一次合并多条饮食，合计不变、失败全部回滚、重放不重复（`MealMergeTests`）。
+- #65 只有同名复用动作；搜索召回词序不同的候选；改绑保留原组次并返回实际动作名（`ExerciseReuseTests`）。
+- #59 餐次由模型必填，改时间不改餐次；补餐目标结构化传递；工具时间带本地偏移（`MealOccurrenceTimeTests`）。
+- #57 提示词要求建议须有依据并贴合习惯与时段，记录时默认只回执。
+- #56 训练回执按落库数据输出逐组间歇并合并连续相同的组（`WorkoutReceiptFormatterTests`）。
+- 纠正记忆：同主题冲突、更新追加依据、目录截断、幂等、备份往返与清除（`CoachMemoryTests`）。
+- #64 全天饮食卡按时间列出当天记录，历史卡在记录删除后仍可读（`MealCardSnapshotTests`）。
+- #67 训练日对照跳过减载日，候选排序、变更对账、过期结果丢弃、手动字段保留、补建与重试（`TrainingDayIndexTests`）。
+- #54 `list_training_days` 可一次返回多天组次，常规训练问题依据多个常规日回答（`TrainingDayIndexTests`）。
+- #66 授权前不外发，关闭后不暴露且拒绝执行，快捷入口可用；禁用参数、响应解析和错误映射有测试覆盖（`WebSearchTests`）。
+- #68 「编辑动作」有改动才在导航栏显示保存，名称与其他字段一次提交，失败全部回滚并保留草稿（`ExerciseContentDraftTests`）；其余入口的排查结果见技术方案第 16.3 节。
+- #55 历史抽屉宽度随已加载内容变化，不超过原上限，同一次打开只增不减（`ConversationDrawerSizingTests`）。
+- #67 今天对照的类型按「定下的优先于预测的」解析，过期或已练过的选择失效，选择不改写索引，未知时由用户选择（`TrainingDayChoiceTests`）。

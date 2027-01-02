@@ -282,7 +282,12 @@ final class ConversationSessionController {
     private var emptyToday: Date?
     private(set) var activeSessionID: UUID?
     private(set) var dataSpace: DataSpace?
-    private(set) var hasManualSessionOverride = false
+    private var manualOverrideDate: Date?
+
+    var hasManualSessionOverride: Bool {
+        manualOverrideDate != nil
+    }
+
     private(set) var activeSessionReference: ConversationSession?
 
     init(defaults: UserDefaults = .standard) {
@@ -303,7 +308,7 @@ final class ConversationSessionController {
         {
             return activeSessionReference
         }
-        hasManualSessionOverride = false
+        manualOverrideDate = nil
 
         var latestMessageDescriptor = FetchDescriptor<CoachMessage>(
             predicate: #Predicate {
@@ -388,13 +393,13 @@ final class ConversationSessionController {
         )
         query.fetchLimit = 1
         if let existing = try context.fetch(query).first {
-            select(existing, dataSpace: dataSpace)
+            select(existing, dataSpace: dataSpace, now: now)
         } else {
             activeSessionID = nil
             activeSessionReference = nil
             self.dataSpace = dataSpace
             emptyToday = start
-            hasManualSessionOverride = true
+            manualOverrideDate = now
             defaults.removeObject(forKey: Self.activeSessionDefaultsKey(for: dataSpace))
         }
     }
@@ -438,8 +443,10 @@ final class ConversationSessionController {
             activate(session, dataSpace: dataSpace)
             return session
         }
+        // 手动选择只在当天有效，跨日后重新回到今天。
         if self.dataSpace == dataSpace,
-           hasManualSessionOverride,
+           let manualOverrideDate,
+           calendar.isDate(manualOverrideDate, inSameDayAs: now),
            let activeSession = activeSession(in: context)
         {
             return activeSession
@@ -455,6 +462,7 @@ final class ConversationSessionController {
     @discardableResult
     func createSession(
         dataSpace: DataSpace,
+        now: Date = .now,
         in context: ModelContext
     ) -> ConversationSession {
         if self.dataSpace == dataSpace,
@@ -476,20 +484,22 @@ final class ConversationSessionController {
         context.insert(session)
         try? context.save()
         activate(session, dataSpace: dataSpace)
-        hasManualSessionOverride = true
+        manualOverrideDate = now
         return session
     }
 
     func select(
         _ session: ConversationSession,
-        dataSpace: DataSpace
+        dataSpace: DataSpace,
+        now: Date = .now
     ) {
         activate(session, dataSpace: dataSpace)
-        hasManualSessionOverride = true
+        manualOverrideDate = now
     }
 
     func activateFallbackAfterDeletion(
         dataSpace: DataSpace,
+        now: Date = .now,
         in context: ModelContext
     ) {
         activeSessionID = nil
@@ -504,10 +514,10 @@ final class ConversationSessionController {
         let remaining = (try? context.fetch(descriptor)) ?? []
         if let newest = remaining.first {
             activate(newest, dataSpace: dataSpace)
-            hasManualSessionOverride = true
+            manualOverrideDate = now
             return
         }
-        _ = createSession(dataSpace: dataSpace, in: context)
+        _ = createSession(dataSpace: dataSpace, now: now, in: context)
     }
 
     private func activate(

@@ -104,7 +104,7 @@ extension ConversationRecorder {
             )
             return [
                 "session_id": businessIDValue(session.businessID),
-                "date": .string(session.startedAt.ISO8601Format()),
+                "date": .string(AgentTimestamp.string(session.startedAt)),
                 "status": .string(session.status.rawValue),
                 "summary": .string(summary.text),
                 "details": .string(details)

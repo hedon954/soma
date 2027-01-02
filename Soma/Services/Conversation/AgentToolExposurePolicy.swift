@@ -4,6 +4,7 @@ import Foundation
 /// 快捷按钮上的 `toolNames`。
 enum AgentToolGroup: String, CaseIterable, Sendable {
     case core
+    case memory
     case exercises
     case workouts
     case meals
@@ -16,7 +17,9 @@ enum AgentToolGroup: String, CaseIterable, Sendable {
     var tools: [AgentToolName] {
         switch self {
         case .core:
-            [.loadSkill, .readSessionMedia, .askUserQuestions]
+            [.loadSkill, .readSessionMedia, .askUserQuestions, .webSearch]
+        case .memory:
+            [.getMemories, .saveMemory, .deleteMemory]
         case .exercises:
             [
                 .searchExercises,
@@ -26,9 +29,10 @@ enum AgentToolGroup: String, CaseIterable, Sendable {
                 .mergeExercises
             ]
         case .workouts:
-            [.listWorkouts, .getWorkout, .getTrainingSummary, .createWorkout, .updateWorkout, .deleteWorkout]
+            [.listWorkouts, .getWorkout, .getTrainingSummary, .listTrainingDays, .showTrainingDay, .createWorkout, .updateWorkout, .deleteWorkout, .saveTrainingArrangement]
         case .meals:
-            [.listMeals, .getMeal, .createMeal, .updateMeal, .deleteMeal, .getDailyEnergy, .searchFoodProfiles, .proposeFoodProfile, .updateFoodProfile]
+            [.listMeals, .showDailyMeals, .getMeal, .createMeal, .updateMeal, .deleteMeal, .mergeMeals, .getDailyEnergy,
+             .searchFoodProfiles, .proposeFoodProfile, .updateFoodProfile]
         case .body:
             [
                 .listBodyEntries,
@@ -61,6 +65,7 @@ enum AgentToolGroup: String, CaseIterable, Sendable {
     var title: String {
         switch self {
         case .core: "基础"
+        case .memory: "教练记忆"
         case .exercises: "动作库"
         case .workouts: "训练记录"
         case .meals: "饮食记录"
@@ -94,10 +99,28 @@ enum AgentToolExposurePolicy {
         guard let selectedShortcut else { return orderedTools }
         let selected = Set(selectedShortcut.toolNames)
         guard !selected.isEmpty else { return orderedTools }
-        return orderedTools.filter {
-            selected.contains($0.rawValue) || $0 == .askUserQuestions || $0 == .readSessionMedia
+        var allowed = alwaysExposed.union(selected.compactMap(AgentToolName.init(rawValue:)))
+        for (tool, requirements) in derivedTools where requirements.isSubset(of: allowed) {
+            allowed.insert(tool)
         }
+        return orderedTools.filter(allowed.contains)
     }
+
+    /// ADR 0182：用户关闭联网搜索后不再暴露。
+    static func applyingConsent(_ tools: [AgentToolName], defaults: UserDefaults) -> [AgentToolName] {
+        WebSearchService.consent(in: defaults) == .disabled ? tools.filter { $0 != .webSearch } : tools
+    }
+
+    static let alwaysExposed: Set<AgentToolName> = [.askUserQuestions, .readSessionMedia, .getMemories, .saveMemory, .deleteMemory, .webSearch]
+
+    /// 已保存的白名单是显式列表；新增工具在暴露时按依赖推导，不改写用户配置。
+    private static let derivedTools: [(AgentToolName, Set<AgentToolName>)] = [
+        (.saveTrainingArrangement, [.createWorkout]),
+        (.showTrainingDay, [.listWorkouts]),
+        (.listTrainingDays, [.listWorkouts]),
+        (.mergeMeals, [.updateMeal, .deleteMeal]),
+        (.showDailyMeals, [.listMeals])
+    ]
 
     static func tools(names: [String]) -> [AgentToolName] {
         guard !names.isEmpty else { return orderedTools }

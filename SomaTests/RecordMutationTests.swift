@@ -101,49 +101,6 @@ final class RecordMutationTests: XCTestCase {
     }
 
     @MainActor
-    func testDeleteRecordRequiresCurrentExplicitUserIntent() throws {
-        let context = try makeContext()
-        let meal = MealEntry(
-            mealType: .lunch,
-            title: "测试午餐",
-            calories: 500,
-            protein: 30,
-            carbs: 55,
-            fat: 15
-        )
-        context.insert(meal)
-        try BusinessIDAllocator.assign(meal, namespace: "meal", in: context)
-        try context.save()
-        let call = try AgentToolCall(
-            name: .deleteMeal,
-            arguments: AgentToolArguments(
-                recordID: XCTUnwrap(meal.businessID),
-                recordType: "meal"
-            )
-        )
-
-        let rejected = ConversationRecorder.executeAgentTool(
-            call,
-            sourceText: "这条午餐好像不对",
-            mediaKind: .none,
-            mediaPath: nil,
-            in: context
-        )
-        XCTAssertFalse(rejected.ok)
-        XCTAssertEqual(try context.fetch(FetchDescriptor<MealEntry>()).count, 1)
-
-        let deleted = ConversationRecorder.executeAgentTool(
-            call,
-            sourceText: "删除这条午餐记录",
-            mediaKind: .none,
-            mediaPath: nil,
-            in: context
-        )
-        XCTAssertTrue(deleted.ok)
-        XCTAssertTrue(try context.fetch(FetchDescriptor<MealEntry>()).isEmpty)
-    }
-
-    @MainActor
     func testMutationReceiptMakesSameTurnToolRetryIdempotent() throws {
         let context = try makeContext()
         let turnID = UUID()
@@ -526,63 +483,6 @@ final class RecordMutationTests: XCTestCase {
             GymLocationResolver.resolve(text: "练完了", snapshot: inaccurate, gyms: [nearby, far]),
             GymContextResolution(gymID: far.id, source: .current)
         )
-    }
-
-    @MainActor
-    func testSameDayMealsRemainIndependentWhileWorkoutAndBodyDeduplicate() throws {
-        // ADR 0059：新餐不再按同日标题/热量猜测；其他既有业务键规则保持兼容。
-        let context = try makeContext()
-        let sessionID = UUID()
-        let date = Date(timeIntervalSince1970: 1_785_386_220)
-
-        for offset in [0.0, 300.0] {
-            let meal = ConversationRecorder.executeAgentTool(
-                mealCall(title: "鸡肉荞麦面"),
-                sourceText: "吃了一份鸡肉荞麦面",
-                sourceDate: date.addingTimeInterval(offset),
-                sourceSessionID: sessionID,
-                sourceTurnID: UUID(),
-                mediaKind: .none,
-                mediaPath: nil,
-                in: context
-            )
-            let workout = ConversationRecorder.recordWorkout(
-                AgentToolArguments(
-                    exercise: "俯卧撑",
-                    sets: 4,
-                    reps: 12
-                ),
-                sourceText: "做了俯卧撑 4 组 12 次",
-                sourceDate: date.addingTimeInterval(offset),
-                sourceSessionID: sessionID,
-                sourceTurnID: UUID(),
-                mediaKind: .none,
-                mediaPath: nil,
-                in: context
-            )
-            let body = ConversationRecorder.executeAgentTool(
-                AgentToolCall(
-                    name: .createBodyEntry,
-                    arguments: AgentToolArguments(weight: 70.2)
-                ),
-                sourceText: "体重 70.2kg",
-                sourceDate: date.addingTimeInterval(offset),
-                sourceSessionID: sessionID,
-                sourceTurnID: UUID(),
-                mediaKind: .none,
-                mediaPath: nil,
-                in: context
-            )
-            if offset > 0 {
-                XCTAssertFalse(meal.observation.contains("疑似重复"))
-                XCTAssertTrue(workout.observation.contains("疑似重复"))
-                XCTAssertTrue(body.observation.contains("疑似重复"))
-            }
-        }
-
-        XCTAssertEqual(try context.fetch(FetchDescriptor<MealEntry>()).count, 2)
-        XCTAssertEqual(try context.fetch(FetchDescriptor<WorkoutEntry>()).count, 1)
-        XCTAssertEqual(try context.fetch(FetchDescriptor<BodyEntry>()).count, 1)
     }
 
     @MainActor

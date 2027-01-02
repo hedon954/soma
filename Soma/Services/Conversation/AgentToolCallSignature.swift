@@ -47,6 +47,29 @@ private struct AgentToolSignatureArguments {
             values["questions"] = object
         }
         appendScalarArguments(arguments)
+        if arguments.attachOriginalMedia == true {
+            values["attach_original_media"] = true
+        }
+        values["target_record_id"] = arguments.targetRecordID
+        values["source_record_ids"] = arguments.sourceRecordIDs?.sorted()
+        values["memory_id"] = arguments.memoryID
+        values["memory_ids"] = arguments.memoryIDs
+        values["include_evidence"] = arguments.includeEvidence
+        values["topic"] = arguments.topic
+        values["when_to_use"] = arguments.whenToUse
+        values["conclusion"] = arguments.conclusion
+        values["user_quote"] = arguments.userQuote
+        values["previous_understanding"] = arguments.previousUnderstanding
+        values["corrected_result"] = arguments.correctedResult
+        values["date"] = arguments.date
+        values["day_type"] = arguments.dayType
+        values["tag"] = arguments.tag
+        values["nature"] = arguments.nature
+        values["arrangement_id"] = arguments.arrangementID
+        values["content"] = arguments.content
+        values["cancel"] = arguments.cancel
+        values["include_sets"] = arguments.includeSets
+        // extended
         appendFields(arguments.fields)
         appendPayload(arguments.payload)
         appendSetEntries(arguments.setEntries)

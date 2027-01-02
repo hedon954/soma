@@ -3,51 +3,11 @@ import SwiftData
 
 @MainActor
 extension ConversationRecorder {
-    /// 餐次按这条记录真正发生的时刻推断。补记昨天午餐时不能用现在的钟点，
-    /// 否则夜里补记会被标成夜宵。
-    static func inferredMealType(at date: Date) -> MealType {
-        switch Calendar.current.component(.hour, from: date) {
-        case 5 ..< 11: .breakfast
-        case 11 ..< 14: .lunch
-        case 14 ..< 17: .afternoonSnack
-        case 17 ..< 22: .dinner
-        default: .snack
-        }
-    }
-
-    /// 餐次只有在用户原话明确出现（含常见中文口语）时才覆盖确定性的时间判断。
-    /// 多次纠正时采用最后一次出现的餐次（位置相同时优先更长的词条）。
-    static func explicitMealType(in sourceText: String) -> MealType? {
-        let aliases: [(String, MealType)] = [
-            (MealType.breakfast.rawValue, .breakfast),
-            ("早饭", .breakfast),
-            ("早点", .breakfast),
-            (MealType.lunch.rawValue, .lunch),
-            ("午饭", .lunch),
-            ("中饭", .lunch),
-            ("晌午饭", .lunch),
-            (MealType.afternoonSnack.rawValue, .afternoonSnack),
-            ("下午茶", .afternoonSnack),
-            ("点心", .afternoonSnack),
-            (MealType.dinner.rawValue, .dinner),
-            ("晚饭", .dinner),
-            ("夜饭", .dinner),
-            (MealType.snack.rawValue, .snack),
-            ("夜宵", .snack),
-            ("宵夜", .snack),
-            ("零食", .snack)
-        ]
-        return aliases.compactMap { keyword, type -> (MealType, String.Index, Int)? in
-            guard let range = sourceText.range(of: keyword, options: .backwards) else {
-                return nil
-            }
-            return (type, range.lowerBound, keyword.count)
-        }.max { lhs, rhs in
-            if lhs.1 != rhs.1 {
-                return lhs.1 < rhs.1
-            }
-            return lhs.2 < rhs.2
-        }?.0
+    static var invalidMealType: AgentToolResult {
+        .failure(
+            "meal_type 必填，由你判断后填写早餐、午餐、下午点心、晚餐或加餐之一。",
+            code: "invalid_argument", field: "meal_type", expected: MealType.allCases.map(\.rawValue).joined(separator: "|")
+        )
     }
 
     static func recordID(
@@ -77,13 +37,6 @@ extension ConversationRecorder {
         }
         guard allowCreate, let rawName else {
             throw ExerciseLibraryError.emptyName
-        }
-        let matches = ExerciseNameMatcher.matches(query: rawName, in: context)
-        if matches.count == 1 {
-            return matches[0].exercise
-        }
-        if matches.count > 1 {
-            throw ExerciseLibraryError.ambiguousReference
         }
         return try ExerciseLibraryStore.resolveOrCreateExact(
             canonicalName: rawName,
@@ -276,29 +229,16 @@ extension ConversationRecorder {
         return values.first
     }
 
-    static func workoutSetSummary(
-        _ entries: [WorkoutSetEvidence]
-    ) -> String {
-        entries.enumerated().map { index, entry in
-            switch (entry.externalWeightKG, entry.reps, entry.durationSeconds) {
-            case let (.some(weight), .some(reps), _):
-                "\(formatWeight(weight) ?? "\(weight)kg") × \(reps)次"
-            case let (.some(weight), _, .some(seconds)):
-                "\(formatWeight(weight) ?? "\(weight)kg") × \(seconds)秒"
-            case let (.some(weight), .none, .none):
-                "第\(index + 1)组 \(formatWeight(weight) ?? "\(weight)kg")"
-            case let (.none, .some(reps), _):
-                "第\(index + 1)组 \(reps)次"
-            case let (.none, _, .some(seconds)):
-                "第\(index + 1)组 \(seconds)秒"
-            case (.none, .none, .none):
-                "第\(index + 1)组"
-            }
-        }.joined(separator: "，")
-    }
-
     static func workoutSummary(_ workout: WorkoutEntry) -> String {
         var parts = [workout.exercise]
+        let entries = workout.setEntries
+        if WorkoutReceiptFormatter.hasVariedRest(entries) {
+            parts.append(WorkoutReceiptFormatter.text(entries))
+            if let calories = workout.estimatedCalories {
+                parts.append("约 \(calories)kcal")
+            }
+            return parts.joined(separator: "，")
+        }
         if let setEvidenceSummary = workout.setEvidenceSummary {
             parts.append(setEvidenceSummary)
         } else if let sets = workout.sets, let reps = workout.reps {
@@ -314,7 +254,7 @@ extension ConversationRecorder {
         if let weight = formatWeight(workout.weight) {
             parts.append(weight)
         }
-        if let rest = workout.restSeconds {
+        if let rest = WorkoutReceiptFormatter.runs(entries).compactMap(\.rest).first ?? workout.restSeconds {
             parts.append("间歇 \(rest) 秒")
         }
         if let calories = workout.estimatedCalories {

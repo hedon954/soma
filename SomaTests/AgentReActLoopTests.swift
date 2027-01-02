@@ -15,7 +15,7 @@ final class AgentReActLoopTests: XCTestCase {
         try context.save()
         let transport = MockAgentStreamTransport(responses: [
             .toolCall(name: "get_daily_energy", argumentsFragments: ["{}"]),
-            .toolCall(name: "create_meal", argumentsFragments: [#"{"title":"虚构新增午餐"}"#]),
+            .toolCall(name: "create_meal", argumentsFragments: [#"{"meal_type":"午餐","title":"虚构新增午餐"}"#]),
             .toolCall(name: "get_daily_energy", argumentsFragments: ["{}"]),
             .text(["日账已读取。"])
         ])
@@ -105,8 +105,8 @@ final class AgentReActLoopTests: XCTestCase {
     func testPartialRecordSaveRetriesOnlyTheFailedCreation() async throws {
         let initialTransport = MockAgentStreamTransport(responses: [
             .toolCalls([
-                ("create_meal", #"{"title":"虚构早餐"}"#),
-                ("create_meal", #"{"title":"虚构午餐"}"#)
+                ("create_meal", #"{"meal_type":"午餐","title":"虚构早餐"}"#),
+                ("create_meal", #"{"meal_type":"午餐","title":"虚构午餐"}"#)
             ])
         ])
         let firstService = AIService(apiKeyOverride: "test-key", agentStreamLoader: initialTransport.load)

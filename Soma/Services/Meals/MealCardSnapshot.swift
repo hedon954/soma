@@ -13,6 +13,7 @@ struct MealCardSnapshot: Codable, Equatable, Sendable {
     var glycemicSpeedRaw: String?
     var glycemicAssessment: String
     var recommendedEatingOrder: String
+    var occurredAt: Date?
 
     var mealType: MealType {
         MealType(rawValue: mealTypeRaw) ?? .lunch
@@ -30,6 +31,7 @@ struct MealCardSnapshot: Codable, Equatable, Sendable {
         glycemicSpeedRaw = meal.glycemicSpeedRaw
         glycemicAssessment = meal.glycemicAssessment
         recommendedEatingOrder = meal.recommendedEatingOrder
+        occurredAt = meal.date
     }
 }
 

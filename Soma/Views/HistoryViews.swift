@@ -12,6 +12,7 @@ struct WorkoutHistoryView: View {
     @State private var availableDates: Set<Date> = []
     @State private var shareModel: WorkoutSharePosterModel?
     @State private var shareErrorMessage: String?
+    @State private var trainingDays = TrainingDayHistoryModel()
 
     private var dayGroups: [WorkoutHistoryDayGroup] {
         WorkoutHistoryQuery.groupedByDay(loaded)
@@ -31,6 +32,7 @@ struct WorkoutHistoryView: View {
 
     var body: some View {
         List {
+            TrainingDayHistoryHeader(model: trainingDays)
             if loaded.isEmpty, !isLoading {
                 ContentUnavailableView(
                     filter == .all ? "暂无训练记录" : "没有符合筛选的记录",
@@ -59,6 +61,7 @@ struct WorkoutHistoryView: View {
                         .historyDayCardRow(edge: isExpanded ? .top : .single)
 
                         if isExpanded {
+                            TrainingDayHistoryTags(day: TrainingDayKey.key(group.day), model: trainingDays)
                             ForEach(
                                 Array(group.workouts.enumerated()),
                                 id: \.element.id
@@ -124,6 +127,11 @@ struct WorkoutHistoryView: View {
         .onChange(of: filter) { _, _ in
             reload()
         }
+        .trainingDayHistoryChrome(trainingDays, onFilterChange: reload) {
+            if trainingDays.selectedType != nil {
+                refreshLoadedWorkouts()
+            }
+        }
         .onReceive(NotificationCenter.default.publisher(for: ModelContext.didSave)) { notification in
             guard ModelContextSaveImpact.affectsInsights(notification, in: modelContext) else { return }
             refreshLoadedWorkouts()
@@ -164,6 +172,10 @@ struct WorkoutHistoryView: View {
     }
 
     private func refreshLoadedWorkouts() {
+        if trainingDays.selectedType != nil {
+            (loaded, hasMore) = trainingDays.page(filter: filter, reset: false, keeping: true, in: modelContext)
+            return
+        }
         let count = max(loaded.count, WorkoutHistoryQuery.pageSize)
         var query = WorkoutHistoryQuery.fetchDescriptor(filter: filter, offset: 0)
         query.fetchLimit = count + 1
@@ -178,6 +190,12 @@ struct WorkoutHistoryView: View {
         isLoading = true
         defer { isLoading = false }
 
+        if trainingDays.selectedType != nil {
+            let page = trainingDays.page(filter: filter, reset: loaded.isEmpty, in: modelContext)
+            loaded.append(contentsOf: page.workouts)
+            hasMore = page.hasMore
+            return
+        }
         let descriptor = WorkoutHistoryQuery.fetchDescriptor(
             filter: filter,
             offset: loaded.count

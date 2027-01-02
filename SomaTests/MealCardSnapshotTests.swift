@@ -22,6 +22,7 @@ final class MealCardSnapshotTests: XCTestCase {
             AgentToolCall(
                 name: .createMeal,
                 arguments: AgentToolArguments(
+                    mealType: "早餐",
                     title: "早餐",
                     items: [
                         AgentMealItemInput(
@@ -103,6 +104,34 @@ final class MealCardSnapshotTests: XCTestCase {
 
         XCTAssertEqual(message.mealCardSnapshot(for: 7)?.items.first?.portionDescription, "一片")
         XCTAssertEqual(message.mealCardSnapshot(for: 7)?.items.first?.calories, 80)
+    }
+
+    @MainActor
+    func testDailyCardKeepsHistoryAfterRecordsAreDeleted() async throws {
+        let harness = try ConversationHarness([ConversationHarness.tool("show_daily_meals", ["date": "2026-05-06"]), .text(["在这里"])])
+        let noon = try XCTUnwrap(ConversationRecorder.parsedOccurredAt("2026-05-06T12:00:00+08:00"))
+        let zone = try XCTUnwrap(TimeZone(identifier: "Asia/Shanghai"))
+        harness.session.setBusinessDate(noon, timeZone: zone)
+        for (index, offset) in [3600.0, -3600, 86400].enumerated() {
+            let meal = MealEntry(date: noon.addingTimeInterval(offset), mealType: .lunch, title: "餐\(index)", calories: index == 0 ? 300 : nil)
+            meal.businessID = Int64(index + 1)
+            harness.context.insert(meal)
+        }
+        try harness.context.save()
+        try await harness.send("看看那天吃了什么")
+
+        for meal in try harness.store.all(MealEntry.self) {
+            harness.context.delete(meal)
+        }
+        try harness.context.save()
+        let reply = try XCTUnwrap(harness.store.all(CoachMessage.self).first(where: \.isFromCoach))
+        guard case let .dailyMeals(payload)? = CoachToolCard.cards(in: reply.agentTurnItems).first else { return XCTFail("缺少卡片") }
+        XCTAssertEqual(payload.recordIDs, [2, 1])
+        XCTAssertEqual(payload.totalCalories, 300)
+        XCTAssertFalse(payload.caloriesComplete)
+        let rows = payload.rows(from: reply.mealCardSnapshots)
+        XCTAssertEqual(rows.map(\.title), ["餐1", "餐0"])
+        XCTAssertEqual(rows.first?.occurredAt, noon.addingTimeInterval(-3600))
     }
 
     @MainActor

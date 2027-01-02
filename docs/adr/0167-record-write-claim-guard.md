@@ -1,11 +1,11 @@
 # ADR 0167 · 本机核对本轮写入后再展示保存声称
 
-- 状态：已采纳
+- 状态：已替代
 - 日期：2026-12-22
 - 版本：0.0.42
 - 维护者：Soma maintainers
 - 修订自：[ADR 0000](0000-origin-through-0.0.11.md)（最终回复原样展示；写入成功以 Tool 结果为准）
-- 后续替代：暂无
+- 后续替代：[ADR 0176](0176-model-judged-intent.md)（取消保存声称守卫）
 - 上游依据：[PRD 087](../prd/087-coach-reply-tables-composer-and-record-corrections.md)
 - 下游落地：[BUG 0086](../bugs/0086-coach-claims-save-without-write.md)
 

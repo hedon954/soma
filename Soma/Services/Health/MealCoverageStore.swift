@@ -87,7 +87,7 @@ enum MealCoverageStore {
     }
 }
 
-struct MealBackfillTarget: Identifiable, Equatable, Sendable {
+struct MealBackfillTarget: Identifiable, Codable, Equatable, Sendable {
     let day: Date
     let meal: MealType
 
@@ -103,14 +103,7 @@ struct MealBackfillTarget: Identifiable, Equatable, Sendable {
         return "帮我记录\(year)年\(month)月\(day)日的\(meal.rawValue)："
     }
 
-    static func parse(prompt text: String, reference: Date, calendar: Calendar = .current) -> Self? {
-        guard let match = text.firstMatch(of: #/^帮我记录(\d{4})年(\d{1,2})月(\d{1,2})日的(早餐|午餐|晚餐)[：:]/#),
-              let year = Int(match.1), let month = Int(match.2), let day = Int(match.3),
-              let meal = MealType(rawValue: String(match.4)),
-              let date = calendar.date(from: DateComponents(year: year, month: month, day: day)),
-              calendar.dateComponents([.year, .month, .day], from: date) == DateComponents(year: year, month: month, day: day),
-              date <= reference
-        else { return nil }
-        return Self(day: calendar.startOfDay(for: date), meal: meal)
+    func contextText(timeZone: TimeZone) -> String {
+        "[补餐目标] 用户从补餐提醒选择了补记 \(AgentTimestamp.day(day, in: timeZone)) 的\(meal.rawValue)。默认记录时间已落在这一天，meal_type 填「\(meal.rawValue)」。"
     }
 }

@@ -34,6 +34,18 @@ final class CoachMessageAutoScrollGateTests: XCTestCase {
         XCTAssertTrue(CoachTailScrollPolicy.shouldScroll(contentFitsViewport: false))
     }
 
+    func testDistanceToBottomExcludesSafeAreaInsets() {
+        XCTAssertEqual(CoachTailScrollPolicy.distanceToBottom(offset: 2525, topInset: 116, viewport: 558, content: 3199), 0)
+        XCTAssertEqual(CoachTailScrollPolicy.distanceToBottom(offset: 1430, topInset: 116, viewport: 558, content: 2294), 190)
+    }
+
+    func testOverscrollDetectionIgnoresShortContentAtTop() {
+        XCTAssertTrue(CoachTailScrollPolicy.isOverscrolled(distanceToBottom: -600, viewport: 558, content: 2000))
+        XCTAssertFalse(CoachTailScrollPolicy.isOverscrolled(distanceToBottom: 0, viewport: 558, content: 2000))
+        XCTAssertFalse(CoachTailScrollPolicy.isOverscrolled(distanceToBottom: -358, viewport: 558, content: 200))
+        XCTAssertTrue(CoachTailScrollPolicy.isOverscrolled(distanceToBottom: -700, viewport: 558, content: 200))
+    }
+
     func testLiveTailFollowStopsAfterUserInteractionUntilExplicitlyResumed() {
         var state = CoachTailFollowState()
 

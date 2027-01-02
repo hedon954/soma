@@ -2,161 +2,56 @@
 import SwiftData
 import XCTest
 
+@MainActor
 final class ExerciseReuseTests: XCTestCase {
-    private var container: ModelContainer?
-
-    @MainActor
-    func testSearchFindsExistingInclineWalkForNearbyQueries() throws {
-        let context = try makeContext()
-        let walk = try makeDurationExercise(named: "爬坡走", in: context)
-
-        for query in ["爬坡走", "爬坡走 20 分钟", "跑步机爬坡走", "跑步机爬坡走 20 分钟"] {
-            let result = search(query, targetKind: .duration, in: context)
-            XCTAssertTrue(result.ok, query)
-            XCTAssertEqual(firstExerciseID(result), walk.businessID, query)
-        }
+    private func create(_ name: String, in store: ToolHarness) throws -> AgentJSONValue {
+        let result = try store.run(.createExercise, ["exercises": [[
+            "exercise_name": name, "target_kind": "repetitions", "laterality": "none",
+            "primary_muscle_ids": ["chest"], "secondary_muscle_ids": [String]()
+        ]]])
+        return try XCTUnwrap(result.data?["items"]?.arrayValue.first)
     }
 
-    @MainActor
-    func testCreateExerciseReusesUniqueExistingInclineWalk() throws {
-        let context = try makeContext()
-        let walk = try makeDurationExercise(named: "爬坡走", in: context)
+    func testOnlyTheSameNameReusesAnExercise() throws {
+        let store = try ToolHarness()
+        let base = try store.exercise("俯卧撑")
+        let variant = try create("哑铃钻石俯卧撑", in: store)
+        XCTAssertEqual(variant["created"]?.boolValue, true)
+        XCTAssertNotEqual(variant["exercise_id"]?.intValue, base.businessID)
+        XCTAssertEqual(try create("上斜俯卧撑", in: store)["created"]?.boolValue, true)
 
-        let result = ConversationRecorder.executeAgentTool(
-            AgentToolCall(
-                name: .createExercise,
-                arguments: AgentToolArguments(
-                    targetKind: .duration,
-                    laterality: ExerciseLaterality.none,
-                    exercises: [
-                        AgentExerciseCreateInput(
-                            exerciseName: "跑步机爬坡走",
-                            targetKind: .duration,
-                            laterality: ExerciseLaterality.none,
-                            primaryMuscleIDs: [.quadriceps],
-                            secondaryMuscleIDs: [.gluteal]
-                        )
-                    ]
-                )
-            ),
-            sourceText: "跑步机爬坡走 20 分钟",
-            mediaKind: .none,
-            mediaPath: nil,
-            in: context
-        )
-
-        XCTAssertTrue(result.ok)
-        XCTAssertEqual(firstExerciseID(result), walk.businessID)
-        XCTAssertEqual(try context.fetch(FetchDescriptor<ExerciseDefinition>()).count, 1)
-        XCTAssertEqual(walk.canonicalName, "爬坡走")
+        let same = try create(" 俯卧撑 ", in: store)
+        XCTAssertEqual(same["created"]?.boolValue, false)
+        XCTAssertEqual(same["exercise_id"]?.intValue, base.businessID)
+        XCTAssertEqual(try store.all(ExerciseDefinition.self).count, 3)
     }
 
-    @MainActor
-    func testCreateExerciseAsksWhenTwoInclineCandidatesExist() throws {
-        let context = try makeContext()
-        _ = try makeDurationExercise(named: "户外爬坡走", in: context)
-        _ = try makeDurationExercise(named: "跑步机爬坡走", in: context)
+    func testSearchRecallsReorderedNamesAndPrefersTrainedOnes() throws {
+        let store = try ToolHarness()
+        let row = try store.exercise("俯身哑铃划船")
+        try store.logWorkout(row)
+        let found = try XCTUnwrap(store.run(.searchExercises, ["query": "哑铃俯身划船"]).data?["items"]?.arrayValue.first)
+        XCTAssertEqual(found["exercise_id"]?.intValue, row.businessID)
+        XCTAssertEqual(found["workout_count"]?.intValue, 1)
+        XCTAssertNotNil(found["last_trained_on"]?.stringValue)
 
-        let result = ConversationRecorder.executeAgentTool(
-            AgentToolCall(
-                name: .createExercise,
-                arguments: AgentToolArguments(
-                    exercises: [
-                        AgentExerciseCreateInput(
-                            exerciseName: "爬坡走",
-                            targetKind: .duration,
-                            laterality: ExerciseLaterality.none,
-                            primaryMuscleIDs: [.quadriceps],
-                            secondaryMuscleIDs: []
-                        )
-                    ]
-                )
-            ),
-            sourceText: "爬坡走 20 分钟",
-            mediaKind: .none,
-            mediaPath: nil,
-            in: context
-        )
-
-        XCTAssertFalse(result.ok)
-        XCTAssertEqual(result.code, "ambiguous_exercise")
-        XCTAssertEqual(try context.fetch(FetchDescriptor<ExerciseDefinition>()).count, 2)
+        _ = try store.exercise("A 虚构推举")
+        let trained = try store.exercise("B 虚构推举")
+        try store.logWorkout(trained)
+        XCTAssertEqual(ExerciseNameMatcher.matches(query: "虚构推举", in: store.context).first?.exercise.id, trained.id)
     }
 
-    @MainActor
-    func testCreateExerciseStillCreatesWhenLibraryHasNoMatch() throws {
-        let context = try makeContext()
-        let result = ConversationRecorder.executeAgentTool(
-            AgentToolCall(
-                name: .createExercise,
-                arguments: AgentToolArguments(
-                    exercises: [
-                        AgentExerciseCreateInput(
-                            exerciseName: "壶铃摇摆",
-                            targetKind: .repetitions,
-                            laterality: ExerciseLaterality.none,
-                            primaryMuscleIDs: [.gluteal],
-                            secondaryMuscleIDs: [.hamstring]
-                        )
-                    ]
-                )
-            ),
-            sourceText: "壶铃摇摆 10 次",
-            mediaKind: .none,
-            mediaPath: nil,
-            in: context
-        )
-
-        XCTAssertTrue(result.ok)
-        XCTAssertEqual(try context.fetch(FetchDescriptor<ExerciseDefinition>()).count, 1)
-        XCTAssertEqual(
-            try context.fetch(FetchDescriptor<ExerciseDefinition>()).first?.canonicalName,
-            "壶铃摇摆"
-        )
-    }
-
-    @MainActor
-    private func makeContext() throws -> ModelContext {
-        let container = try ModelContainer(
-            for: Schema(SomaDataSchema.models),
-            configurations: [ModelConfiguration(isStoredInMemoryOnly: true)]
-        )
-        self.container = container
-        return container.mainContext
-    }
-
-    @MainActor
-    private func makeDurationExercise(named name: String, in context: ModelContext) throws -> ExerciseDefinition {
-        let exercise = try ExerciseLibraryStore.resolveOrCreateExact(canonicalName: name, in: context)
-        exercise.targetKind = .duration
-        try context.save()
-        return exercise
-    }
-
-    @MainActor
-    private func search(
-        _ query: String,
-        targetKind: WorkoutTargetKind?,
-        in context: ModelContext
-    ) -> AgentToolResult {
-        ConversationRecorder.executeAgentTool(
-            AgentToolCall(
-                name: .searchExercises,
-                arguments: AgentToolArguments(query: query, targetKind: targetKind)
-            ),
-            sourceText: query,
-            mediaKind: .none,
-            mediaPath: nil,
-            in: context
-        )
-    }
-
-    private func firstExerciseID(_ result: AgentToolResult) -> Int64? {
-        guard case let .object(payload) = result.data,
-              case let .array(items) = payload["items"],
-              case let .object(first) = items.first,
-              case let .number(value) = first["exercise_id"]
-        else { return nil }
-        return Int64(value)
+    func testRebindingKeepsSetsAndReportsSavedName() throws {
+        let store = try ToolHarness()
+        let workout = try store.logWorkout(store.exercise("虚构动作甲"))
+        let target = try store.exercise("虚构动作乙")
+        let before = workout.setEntries
+        let result = try store.run(.updateWorkout, [
+            "record_id": XCTUnwrap(workout.businessID), "exercise_id": XCTUnwrap(target.businessID),
+            "target_kind": "repetitions", "laterality": "none"
+        ])
+        XCTAssertEqual(result.data?["exercise_name"]?.stringValue, "虚构动作乙")
+        XCTAssertEqual(result.data?["exercise_id"]?.intValue, target.businessID)
+        XCTAssertEqual(workout.setEntries, before)
     }
 }

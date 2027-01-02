@@ -336,7 +336,8 @@ struct GuidedSetActualEditor: View {
     let targetText: String
     let targetKind: WorkoutTargetKind
     let side: WorkoutEffortSide
-    var onSave: () -> Void = {}
+    var onSave: () throws -> Void = {}
+    @State private var saveError: String?
 
     var body: some View {
         NavigationStack {
@@ -361,11 +362,16 @@ struct GuidedSetActualEditor: View {
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("完成") {
-                        onSave()
-                        dismiss()
+                        do {
+                            try onSave()
+                            dismiss()
+                        } catch {
+                            saveError = AppErrorMessage.message(for: error, operation: .save)
+                        }
                     }
                 }
             }
+            .editorSaveFailureAlert($saveError)
         }
         .presentationDetents([.medium])
     }

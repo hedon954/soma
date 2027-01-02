@@ -11,62 +11,73 @@ extension AgentToolName {
             name: rawValue,
             strict: true,
             description: toolDescription,
-            parameters: self == .createExercise && schemaVersion == 4 ? exerciseCreateParameters(includesMuscles: false) : toolParameters
+            parameters: self == .createExercise && schemaVersion == 4 ? exerciseCreateParameters(includesMuscles: false) : advertisedParameters
         ))
     }
 
     private var toolDescription: String {
         switch self {
+        case .mergeMeals: AgentExtendedToolSchema.description(self)
+        case .getMemories: AgentExtendedToolSchema.description(self)
+        case .saveMemory: AgentExtendedToolSchema.description(self)
+        case .deleteMemory: AgentExtendedToolSchema.description(self)
+        case .showDailyMeals: AgentExtendedToolSchema.description(self)
+        case .listTrainingDays: AgentExtendedToolSchema.description(self)
+        case .showTrainingDay: AgentExtendedToolSchema.description(self)
+        case .saveTrainingArrangement: AgentExtendedToolSchema.description(self)
+        case .webSearch: AgentExtendedToolSchema.description(self)
         case .getDailyEnergy:
             "当用户询问今日摄入、消耗、缺口、剩余额度，或要根据今日记录安排饮食时调用。读取调用当下进展页的单日日账，含分项、目标、缺项。报告原值并区分估算与记录；同一轮先记录或更正时，保存完成后再调用。"
         case .recordEnergyContext:
             "只记录用户明确提供的工作坐/站/走、工时、通勤家务及逐日饮食/训练/携带完整性。不要让用户挑系数，不推测完整性；省略未知项。日期范围最多31日且必须获用户明确确认，生活事实只从范围起日生效，完整性适用于明确范围。可更正同日已有事实；计算留在本机。"
         case .askUserQuestions:
             "需要用户补充事实、选择或确认时提出问题，成功后结束本轮等待回答。每个选项以用户口吻发送；"
-                + "能用已开放工具及确定参数完成的选项绑定 action，否则省略 action 交给下一轮 Agent。"
+                + "默认省略 action：用户回答后会带着原始请求、附件和日期交回给你，由你把原请求做完。"
+                + "只有这一次写入调用就能办完整个请求、之后没有任何步骤时才绑定 action。绑定后不会再回到你这里，所以不要绑定搜索或查询工具，确认动作、餐次这类中间选择一律省略 action。"
                 + "选项不完整时允许自定义输入。排训练计划时每题必须设置 selection 为 single 或 multiple，"
                 + "allows_custom_input 为 true，并且不要绑定 action。"
                 + "不要与依赖回答的写入操作同批调用；不要为已授权且事实明确的操作重复确认。"
         case .proposeTrainingSchedule:
             "提交尚未保存的可组合训练计划草稿。每天 contents 可混排 exercise、course、plan。动作直接带逐组参数，不必先建课程；未知参数留空。用户没说开始日就省略。嵌套计划保留休息日，展开最多14天。"
         case .searchExercises:
-            "按名称或内置别名搜索未归档动作。查询可含时长等口语，本机会匹配已有规范名。"
-                + "返回 exercise_id、规范名、target_kind、laterality 和 match_kind。"
-                + "记录训练或课程前使用；唯一命中时复用该 ID，存在歧义时先问用户。"
+            "按名称、别名和相近写法召回动作候选。教练记忆目录里有相关条目时，先用 get_memories 读取。返回 exercise_id、规范名、target_kind、laterality、match_kind、主练肌群、别名、要点、已练次数 workout_count 和最近训练日。"
+                + "候选只供参考：按器械、姿势、握法判断是否同一动作，候选数量不决定结果。具体变式与候选不同就直接新建；用户说得笼统、分不清指哪一个时才问。"
         case .createExercise:
-            "仅在动作库没有语义等价项时批量创建标准动作，传完成方式、侧别和肌群受力块 ID。"
-                + "若已有动作可唯一确定，返回原 exercise_id，不新建。多个合理候选时先向用户确认。"
+            "确认是动作库里没有的新动作后批量创建，传完成方式、侧别和肌群受力块 ID。"
+                + "只有完全同名才返回已有动作（created=false），本机不会合并近义名称，创建前先查常练动作和搜索候选。用户只是描述了已有动作本来的器械或姿势时复用该动作，不要拼出近义新名字。"
         case .updateExercise:
-            "按 Int64 exercise_id 修正动作库里的动作名称、完成方式或侧别；只提交有明确用户或本次训练证据的字段。用户纠正某条训练做的是另一个动作时不要改名，改用 update_workout 的 exercise_id；已有训练记录的动作只有用户明确要求修改动作库或改名时才能改名。"
+            "按 Int64 exercise_id 修正动作库里的动作名称、完成方式或侧别；只提交有明确用户或本次训练证据的字段。改名会影响该动作的全部历史记录（数量见 search_exercises 的 workout_count），"
+                + "只在用户要修改动作库本身时使用。用户纠正某条训练做的是另一个动作时，改用 update_workout 的 exercise_id。"
         case .archiveExercise:
             "按 Int64 exercise_id 归档动作；已有训练和课程关系保留。"
         case .mergeExercises:
             "把重复动作合并到目标动作，并重绑已有训练与课程关系。"
         case .listWorkouts:
-            "按可选日期范围、动作或肌群分页读取训练摘要，返回 exercise_id、肌群与课程信息；支持 cursor 翻页。已预加载的当日记录无需重复读取。"
+            "按可选日期范围、动作或肌群分页读取训练摘要，返回 exercise_id、肌群与课程信息；支持 cursor 翻页。上下文已注入的近 7 天记录无需重复读取。"
         case .getWorkout:
             "按 Int64 record_id 读取一条训练详情。"
         case .getTrainingSummary:
             "按日期范围确定性统计周期训练天数、全量主/辅/缺标注肌群逻辑组数、近期训练日摘要与活跃计划顺序提示；默认统计截至当前业务日的近 28 天闭区间。不读取健康步数或心率。"
         case .createWorkout:
-            "一次创建一条或多条训练。必须显式给出 target_kind、laterality 和逐 effort evidence："
+            "一次创建一条或多条训练。教练记忆目录里有相关条目时，先用 get_memories 读取。必须显式给出 target_kind、laterality 和逐 effort evidence："
                 + "组内连续左右交替（如交替划船/弯举）用 alternating，先完一侧再换侧（如分腿蹲）用 both，"
                 + "二者均在同一 logical_set_index 下各写 left/right；双侧同时才用 none。"
-                + "「N×M组 + K」是 M+1 组，不能把末组并进第 M 组；「共 M 组，末组 K」仍是 M 组。"
+                + "上下文有「训练日索引」时，判断当天属于哪一类：能判断就在顶层填 day_type（与 workouts 并列），判断不了或是新的一类就省略。"
+                + "「N×M组 + K」是 M+1 组，不能把末组并进第 M 组；「共 M 组，末组 K」仍是 M 组。本机不去重：当天已有相同记录且看不出是不是又一次时先问。"
         case .deleteWorkout:
-            "删除指定 Int64 训练记录；仅在当前用户消息明确授权删除时使用。"
+            "删除指定 Int64 训练记录。本机不检查用户措辞，删除后无法恢复。仅在用户确实要删除这条记录时使用；对象不明确先问，意图和对象都明确时直接删除。"
         case .listMeals:
-            "按可选日期范围、餐次或关键词分页读取饮食摘要，支持 cursor 翻页与 include_items 直接返回菜品明细；已预加载的当日记录无需重复读取。"
+            "按可选日期范围、餐次或关键词分页读取饮食摘要，支持 cursor 翻页与 include_items 直接返回菜品明细；只看概况时上下文已注入的近 7 天记录无需重复读取。"
         case .getMeal:
             "按 Int64 record_id 读取一条饮食详情。"
         case .createMeal:
-            "创建一餐新记录；同一轮可多次调用，每次都新增。同一条消息里一起提到的食物写成一条记录的多个菜品，"
-                + "只有用户明确说了不同餐次或时间才拆开。命中常吃标品的菜品传 food_profile_id，没说用量按 1 份记录，不要追问。"
+            "同一条消息里的食物默认写成一条记录的多个菜品，只有用户表达的是不同餐或不同时间才拆开。"
+                + "每次调用新增一条记录。教练记忆目录里有相关条目时，先用 get_memories 读取。命中常吃标品的菜品传 food_profile_id，没说用量按 1 份记录，不要追问。"
                 + "每个菜品必须给 calories，可以是 0，不能省略；宏量未知仍可省略。"
                 + "写入成功后，若本餐有未建档包装标品，同一轮对每一款分别调用 propose_food_profile，全部推荐完成前不要结束。"
                 + "纠正、补图或同一餐新视角必须先读取再用 update_meal，不要用本工具代替更新。"
         case .deleteMeal:
-            "删除指定 Int64 饮食记录；仅在当前用户消息明确要求删除或合并时使用。合并时删除已并入保留记录的其余记录，不再追问。"
+            "删除指定 Int64 饮食记录。本机不检查用户措辞，删除后无法恢复。仅在用户确实要删除这条记录时使用；对象不明确先问，意图和对象都明确时直接删除。合并多条饮食用 merge_meals，不要用本工具。"
         case .searchFoodProfiles:
             "按商品名、规格、别名或条码搜索本地常吃标品档案；支持简称、空格分词和带用量的写法（如「金典牛奶」「牛奶 450mL」）。返回 food_profile_id、基准量、单位与营养基准；记录饮食时在菜品里传 food_profile_id 由本机按用量缩放。"
         case .proposeFoodProfile:
@@ -85,9 +96,9 @@ extension AgentToolName {
         case .getBodyEntry:
             "按 Int64 record_id 读取一条身体记录详情。"
         case .createBodyEntry:
-            "创建一条新的体重或体态记录；同一轮可多次写入，每次都新增。不得从外观猜数值。补充已有记录的多角度照片必须先读取再用 update_body。"
+            "创建一条新的体重或体态记录；同一轮可多次写入，每次都新增。本机不去重：当天已有相同记录且看不出是不是又一次时先问。不得从外观猜数值。补充已有记录的多角度照片必须先读取再用 update_body。"
         case .deleteBodyEntry:
-            "删除指定 Int64 身体记录；仅在当前用户消息明确授权删除时使用。"
+            "删除指定 Int64 身体记录。本机不检查用户措辞，删除后无法恢复。仅在用户确实要删除这条记录时使用；对象不明确先问，意图和对象都明确时直接删除。"
         case .listPrograms:
             "读取可执行训练课程摘要和可组合训练计划的 schedule_id。"
         case .getProgram:
@@ -107,12 +118,13 @@ extension AgentToolName {
         case .readSessionMedia:
             "按 turn_id 重新读取当前会话历史消息中的原始图片（用于查看已被压缩进摘要、超出首轮额度或本轮未附带的历史照片）。仅读取当前会话内已保存图片，原图会在下一步推理中提供。"
         case .updateWorkout:
-            "按 record_id 更新一条训练并复述明确 target_kind/laterality；左右 evidence 与侧别冲突会返回字段错误。"
+            "按 record_id 更新一条训练。纠正动作时传新的 exercise_id 改绑，target_kind、laterality 按原记录填写，省略 set_entries 即保留原组次，用户没提组次、重量或侧别时直接改绑，不要追问。"
+                + "结果返回实际保存的 exercise_name。左右 evidence 与侧别冲突会返回字段错误。"
         case .updateMeal:
             "按 list_meals 或 get_meal 返回的 Int64 record_id 更新一条饮食记录，并把本次新媒体合并到原记录。"
                 + "用户纠正食材、餐名或营养估算时优先使用；改用常吃标品数据时在菜品里传 food_profile_id。"
                 + "纠正包装营养表后，若该标品尚未建档，同一轮再用 propose_food_profile 给出确认卡。"
-                + "用户要求把多条饮食合并成一条时，保留最早的一条写入全部菜品，再用 delete_meal 删除其余记录，不要新建第三条。"
+                + "把多条饮食合并成一条时用 merge_meals。"
         case .updateBody:
             "按 list_body_entries 或 get_body_entry 返回的 Int64 record_id 更新一条身体记录，并把本次新媒体合并到原记录。不得补写没有证据的指标。"
         case .updateGym:
@@ -122,7 +134,7 @@ extension AgentToolName {
             图片，必须传 media_source=recent_gym_turn；不得引用更早或无关媒体。
             """
         case .switchGym:
-            "把一个已经存在或明确命名的健身房设为当前健身房。"
+            "把一个已有健身房设为当前健身房。gym_name 照抄上下文中的完整名称。"
         case .recordPerformanceAnalysis:
             "把用户主动请求的视频复盘保存到指定 Performance。只记录画面可见证据、明确局限和一般训练建议；不得诊断伤病或修改训练事实。"
         case .submitFeedback:
@@ -130,8 +142,27 @@ extension AgentToolName {
         }
     }
 
+    private var advertisedParameters: JSONSchema {
+        let base = toolParameters
+        guard AgentTurnContinuation.mediaTools.contains(self), var properties = base.properties else { return base }
+        properties["attach_original_media"] = boolean("仅当上下文的澄清续接提示可用、且你确认在继续原请求时传 true，把原请求的附件存到这条记录；其他情况省略")
+        if self == .createWorkout {
+            properties["day_type"] = string("结合上下文「训练日索引」里各类型的常做动作和肌群，判断这天整体在练哪一类，能判断就照抄已有类型名，放在顶层与 workouts 并列。以实际练的动作为准，不要照搬预计；换了没做过的动作也按练的内容归类。判断不了、属于新的一类或没有索引时省略")
+        }
+        return object(properties, required: base.required ?? [])
+    }
+
     private var toolParameters: JSONSchema {
         switch self {
+        case .mergeMeals: AgentExtendedToolSchema.parameters(self)
+        case .getMemories: AgentExtendedToolSchema.parameters(self)
+        case .saveMemory: AgentExtendedToolSchema.parameters(self)
+        case .deleteMemory: AgentExtendedToolSchema.parameters(self)
+        case .showDailyMeals: AgentExtendedToolSchema.parameters(self)
+        case .listTrainingDays: AgentExtendedToolSchema.parameters(self)
+        case .showTrainingDay: AgentExtendedToolSchema.parameters(self)
+        case .saveTrainingArrangement: AgentExtendedToolSchema.parameters(self)
+        case .webSearch: AgentExtendedToolSchema.parameters(self)
         case .getDailyEnergy: object([:])
         case .recordEnergyContext: AgentEnergyContextSchema.parameters
         case .askUserQuestions:
@@ -305,8 +336,8 @@ extension AgentToolName {
             ], required: ["workouts"])
         case .createMeal:
             object([
-                "occurred_at": string("可选 ISO-8601 发生时间；省略时使用当前 Job 冻结的默认记录时间"),
-                "meal_type": string("仅在用户明确说出餐次时填写：早餐、午餐、下午点心、晚餐或加餐"),
+                "occurred_at": string("带时区 ISO-8601 发生时间。事情发生在默认记录时间以外的日期或时刻时必填，只知道日期时沿用默认钟点；否则省略"),
+                "meal_type": string("必填，由你判断。优先看用户原话或补餐目标，其次看该用户以往相近钟点吃类似东西记成哪餐、当天已记餐次和食物本身，最后参考钟点；拿不准先问", values: MealType.allCases.map(\.rawValue)),
                 "title": string("食物或餐食名称"),
                 "calories": integer("估算千卡"),
                 "protein": number("蛋白质克数"),
@@ -320,11 +351,12 @@ extension AgentToolName {
                 "recommended_eating_order": string("基于实际可见菜品给出简短食用顺序，用箭头连接；证据不足时省略"),
                 "items": mealItemArray(),
                 "note": string("估算依据、不确定性或用户原始补充")
-            ], required: ["title"])
+            ], required: ["title", "meal_type"])
         case .createBodyEntry:
             object([
-                "occurred_at": string("可选 ISO-8601 发生时间；省略时使用当前 Job 冻结的默认记录时间"),
-                "weight": number("体重 kg。用户没写单位时按斤或 kg 结合最近体重和对话判断后换成 kg，禁止理解成磅；明确写出的单位换算一次"),
+                "occurred_at": string("带时区 ISO-8601 发生时间。事情发生在默认记录时间以外的日期或时刻时必填，只知道日期时沿用默认钟点；否则省略"),
+                "weight": number("体重 kg。用户没写单位时按斤或 kg 结合最近体重和对话判断后换成 kg，禁止理解成磅；明确写出的单位换算一次。结合近期体重和间隔判断，差距不合常理时，写入前先用 ask_user_questions 列出近期值、候选值和单位请用户确认。"
+                    + "疑似少打一位或小数点错位（如近期 70kg 却报「7.2」）也必须先问，不能自行改正后直接写入。"),
                 "body_fat": number("明确读到或用户提供的体脂率"),
                 "posture_note": string("中性、非诊断的可见体态观察"),
                 "safety_note": string("局限性与安全提醒")
@@ -333,7 +365,7 @@ extension AgentToolName {
             object([
                 "record_id": integer("训练记录 Int64 ID"),
                 "occurred_at": string("仅在用户明确纠正时间时提供的 ISO-8601 发生时间"),
-                "exercise_id": integer("修正后动作 Int64 ID"),
+                "exercise_id": integer("改绑到的动作 Int64 ID；不改动作时省略"),
                 "target_kind": string(
                     "本次记录的明确完成方式",
                     values: WorkoutTargetKind.allCases.map(\.rawValue)
@@ -357,7 +389,7 @@ extension AgentToolName {
             object([
                 "record_id": integer("饮食记录 Int64 ID"),
                 "occurred_at": string("仅在用户明确纠正时间时提供的 ISO-8601 发生时间"),
-                "meal_type": string("早餐、午餐、下午点心、晚餐或加餐"),
+                "meal_type": string("修正后的餐次；省略则保持不变，改时间不会自动改餐次", values: MealType.allCases.map(\.rawValue)),
                 "title": string("修正后的食物或餐食名称"),
                 "calories": integer("修正后的估算千卡"),
                 "protein": number("修正后的蛋白质克数"),
@@ -376,14 +408,15 @@ extension AgentToolName {
             object([
                 "record_id": integer("身体记录 Int64 ID"),
                 "occurred_at": string("仅在用户明确纠正时间时提供的 ISO-8601 发生时间"),
-                "weight": number("体重 kg。用户没写单位时按斤或 kg 结合最近体重和对话判断后换成 kg，禁止理解成磅；明确写出的单位换算一次"),
+                "weight": number("体重 kg。用户没写单位时按斤或 kg 结合最近体重和对话判断后换成 kg，禁止理解成磅；明确写出的单位换算一次。结合近期体重和间隔判断，差距不合常理时，写入前先用 ask_user_questions 列出近期值、候选值和单位请用户确认。"
+                    + "疑似少打一位或小数点错位（如近期 70kg 却报「7.2」）也必须先问，不能自行改正后直接写入。"),
                 "body_fat": number("明确读到或用户提供的体脂率"),
                 "posture_note": string("中性、非诊断的可见体态观察"),
                 "safety_note": string("局限性与安全提醒")
             ], required: ["record_id"])
         case .updateGym:
             object([
-                "gym_name": string("场馆名称；省略则使用当前健身房"),
+                "gym_name": string("场馆名称。只有同名才更新已有场馆，否则新建；指已有场馆时照抄上下文中的名称。省略则使用当前健身房"),
                 "summary": string("与训练有关的环境总结"),
                 "media_source": string(
                     "可选的照片来源声明；明确继续紧邻上一轮图片时选 recent_gym_turn",
@@ -469,7 +502,7 @@ extension AgentToolName {
                     )
                 ].merging(includesMuscles ? muscleIDFields : [:]) { existing, _ in existing },
                 required: ["exercise_name", "target_kind", "laterality"] + (includesMuscles ? muscleIDFields.keys.sorted() : [])),
-                description: "一次创建 1 到 20 个动作；已存在名称返回原 exercise_id 并以明确证据更新完成方式与侧别"
+                description: "一次创建 1 到 20 个动作；完全同名时返回原 exercise_id"
             )
         ], required: ["exercises"])
     }
@@ -542,7 +575,7 @@ extension AgentToolName {
     private func workoutSetEntries(_ description: String) -> JSONSchema {
         array(
             object([
-                "logical_set_index": integer("从 1 开始的逻辑组序号；左右两侧使用相同序号"),
+                "logical_set_index": integer("从 1 开始的逻辑组序号；左右两侧使用相同序号。「A×B组」共 B 组"),
                 "side": string(
                     "none=双侧同时或不区分，left/right=对应单侧 effort",
                     values: WorkoutEffortSide.allCases.map(\.rawValue)
@@ -551,7 +584,7 @@ extension AgentToolName {
                     "repetitions 只填 reps；duration 只填 duration_seconds",
                     values: WorkoutTargetKind.allCases.map(\.rawValue)
                 ),
-                "reps": integer("该组明确完成的次数"),
+                "reps": integer("该组明确完成的次数。「A×B组」中每组次数是 A"),
                 "duration_seconds": integer("按时长动作该组明确完成的秒数；与 reps 二选一"),
                 "external_weight_kg": number("必须填写；自重或无外负荷填 0，禁止省略"),
                 "rest_seconds": integer(
@@ -574,9 +607,11 @@ extension AgentToolName {
                     "none=双侧同时；alternating=左右交替；both=左右各做；left/right=仅单侧",
                     values: ExerciseLaterality.allCases.map(\.rawValue)
                 ),
-                "occurred_at": string("可选带时区 ISO-8601 发生时间；省略时使用 Job 冻结的默认记录时间"),
+                "occurred_at": string("带时区 ISO-8601 发生时间。事情发生在默认记录时间以外的日期或时刻时必填，只知道日期时沿用默认钟点；否则省略"),
                 "set_entries": workoutSetEntries(
-                    "按实际顺序保存每组事实；外部重量与非最后逻辑组间歇必须填写，未说明时填 0。「N×M组 + K」必须写成 M 组 N 次再加 1 组 K 次"
+                    "按实际顺序保存每组事实；外部重量与非最后逻辑组间歇必须填写，未说明时填 0。组数永远取紧挨着「组」字的那个数字，另一个数字是每组次数，乘号写成 ×、x 或 * 都一样。「A×B组」是 B 组、每组 A 次，"
+                        + "例如「3×5组」是 5 组各 3 次，「6x2组」是 2 组各 6 次；「A组×B次」是 A 组、每组 B 次，例如「3组×5次」是 3 组各 5 次。写入前核对 set_entries 的组数等于「组」字前的数字。"
+                        + "「N×M组 + K」必须写成 M 组 N 次再加 1 组 K 次"
                 ),
                 "rest_seconds": integer("组间休息秒数；用户未说明时填 0"),
                 "duration_minutes": integer("用户明确提供的训练时长分钟数"),
@@ -586,7 +621,7 @@ extension AgentToolName {
                 "intensity": string("有证据的负荷判断"),
                 "feedback": string("有证据的动作反馈")
             ], required: ["exercise_id", "target_kind", "laterality", "set_entries"]),
-            description: "一次课的多条训练记录，每条绑定已有动作 ID；不要指定 record_id。最多 20 条。"
+            description: "一次课的多条训练记录，每条绑定已有动作 ID；同一动作连续的各组即使重量或间歇不同也写在同一条里；不要指定 record_id。最多 20 条。"
         )
     }
 

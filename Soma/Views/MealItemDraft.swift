@@ -80,17 +80,7 @@ struct MealItemDraft: Identifiable, Equatable {
     }
 
     static func drafts(for meal: MealEntry) -> [MealItemDraft] {
-        guard !meal.items.isEmpty else {
-            // 旧记录只有整餐汇总时，把它转成一行菜品，用户可以继续拆解。
-            return [MealItemDraft(
-                name: meal.title,
-                calories: meal.calories.map(String.init) ?? "",
-                protein: meal.protein.map { $0.formatted() } ?? "",
-                carbs: meal.carbs.map { $0.formatted() } ?? "",
-                fat: meal.fat.map { $0.formatted() } ?? ""
-            )]
-        }
-        return meal.items.map(MealItemDraft.init(item:))
+        meal.itemsOrWholeMeal.map(MealItemDraft.init(item:))
     }
 
     static func drafts(for snapshot: MealCardSnapshot) -> [MealItemDraft] {
@@ -107,11 +97,7 @@ struct MealItemDraft: Identifiable, Equatable {
     }
 
     static func title(for items: [MealItem]) -> String {
-        let names = items.map(\.name)
-        guard names.count > 2 else {
-            return names.joined(separator: "、")
-        }
-        return names.prefix(2).joined(separator: "、") + " 等 \(names.count) 项"
+        MealEntry.derivedTitle(for: items)
     }
 
     static func summary(for items: [MealItem]) -> String {

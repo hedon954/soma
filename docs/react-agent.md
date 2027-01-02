@@ -1,5 +1,11 @@
 # Soma ReAct Agent 运行时与上下文管理
 
+- 后续修订：[ADR 0182](adr/0182-coach-web-search.md)（联网搜索）
+- 后续修订：[ADR 0181](adr/0181-training-day-index.md)（训练日索引）
+- 后续修订：[ADR 0179](adr/0179-coach-correction-memory.md)（教练记忆）
+- 后续修订：[ADR 0176](adr/0176-model-judged-intent.md)（移除跨 Turn 去重与关键词回补）
+- 后续修订：[ADR 0175](adr/0175-clarification-continuation.md)（澄清续接）
+- 后续修订：[ADR 0174](adr/0174-expanded-sectioned-coach-context.md)（业务快照分段去重）
 - 后续修订：[ADR 0000](adr/0000-origin-through-0.0.11.md)（100 轮 / 200k 上下文窗口、追加式 Prefix Cache 去重、超限自动减半恢复，以及压缩窗口内历史画面留在原消息上）
 - 后续修订：[ADR 0152](archive/0.0.37/adr/0152-coach-progress-reliability.md)（完整视频门槛与本机部分保存检查点恢复）
 - 后续修订：[ADR 0000](adr/0000-origin-through-0.0.11.md)（完整视频输入、受控提问与确定性按钮承接）
@@ -163,6 +169,7 @@ flowchart LR
    - 若某轮因卡片编辑、媒体裁减或旧数据缺失导致指纹/媒体列表变化，才退回到基于摘要文案重建历史帧。
 2. **追加式样板去重（`AgentPromptPrefixDeduplicator`）**
    - 本机与远程执行共用同一确定性去重器，覆盖 `## 用户教练人格`、`[执行前本机业务快照 observed_at=...][/本机业务快照]` 内的业务快照正文，以及 `## 本轮 Skill`。
+   - 业务快照按 `【快照·段名】` 分段，逐段比较；未变的段写「（沿用前文）」，消失的段写「（已清空）」。
    - 常规连续追问的当轮未命中样板大幅缩减，同时保持 `[system, Turn 1 .. Turn N-1]` 前缀 100% 逐字节稳定。
 3. **历史媒体留在原消息，不抖动前缀（[ADR 0000](adr/0000-origin-through-0.0.11.md)）**
    - 压缩窗口内的历史图片与视频默认持续附着在原 `canonicalTurn` 上，**无论本轮是否自带新附件**，也不再做固定 12 张前置截断，消除「发图 → 追问 → 再发图」引起的前缀缓存抖动。
@@ -300,7 +307,7 @@ flowchart TD
 ### 4.3 数据真实性、校验与安全不变量
 
 - **参数自修复而非崩溃**：已知工具遇到参数类型错误时，无单位数字字符串可按注册 Schema 安全归一化；仍不合法时必须先形成原生 `assistant / tool` 配对，返回带稳定 `code / field / expected / retryable` 的 `invalid_tool_arguments` 让模型在下一步修正。
-- **幂等与防重复**：同一 Turn 内的相同成功写入由包含最终 `occurred_at` 与业务 ID 的 `AgentMutationReceipt`（`pending → committed`）保证只执行一次；失败回执不阻挡同键重试；跨 Turn 命中业务键返回疑似重复而不静默合并；已成功写入的数据不因后续最终回复失败而回滚。
+- **幂等与防重复**：同一 Turn 内的相同成功写入由包含最终 `occurred_at` 与业务 ID 的 `AgentMutationReceipt`（`pending → committed`）保证只执行一次；失败回执不阻挡同键重试；跨 Turn 是否重复由模型判断；已成功写入的数据不因后续最终回复失败而回滚。
 - **受控提问（`ask_user_questions`）**：调用成功后立即结束本轮推理，在教练页渲染固定问题、选项与自定义输入。普通单选选项可绑定完整确定性工具参数，点击后通过本机确定性 Job 直接落盘；带 `selection` 的多题卡片改为逐题点选后一次发送。同会话发送新消息后旧问题自动收起失效。
 - **可信时间冻结**：Session 保存 `businessDate` 与 IANA 时区；Job 创建时冻结原始发送时间、`TrustedTurnContext` 与 `defaultOccurredAt`。业务创建/更新省略 `occurred_at` 时复用该稳定默认值，保证排队、跨午夜和人工重试仍记录真实原始时间。
 - **缺省即为空**：用户未提供的重量、间歇、时长、评分等字段一律保存为 `nil`，不用常见值补齐；删除工具仅支持明确指定单条 `record_id`；不提供账户、云同步或任意代码执行工具。
@@ -366,3 +373,14 @@ flowchart LR
 | 持久 Job、Event 与远程 Backend | `Soma/Models/AgentJob.swift`、`AgentTrace.swift`、`AgentTurnItem.swift`、`CoachMessage.swift`、`Soma/Services/Conversation/ConversationProcessingService.swift`、`RemoteAgentClient.swift`、`Server/` |
 | 教练页与 Trace 详情 UI | `Soma/Views/CoachView.swift`、`AgentTurnTranscript.swift`、`AgentCompactionCardView.swift`、`AgentTraceSpanDetailView.swift`、`AgentTraceStyle.swift` |
 | 诊断日志与崩溃复盘 | `Soma/Services/Settings/DiagnosticsLogStore.swift`、`CrashDiagnosticsCoordinator.swift` |
+
+---
+
+## 七、0.0.43 运行时补充
+
+- `AgentTurnContinuation` 随 Job 快照保存澄清链，作为单轮上下文注入；明确续接继承业务日、工具范围和原附件（ADR 0175）。
+- 本机不再用关键词或阈值判断意图；默认业务日为会话业务日，教练对话固定使用标准模型，窗口外图片由 `read_session_media` 按需读取（ADR 0176）。
+- 教练记忆目录作为独立上下文段注入，`CoachMemoryStore` 负责校验与持久化（ADR 0179）。
+- `TrainingDayIndexScheduler` 独立于 `AgentJob` 在后台生成训练日索引（ADR 0181）。
+- `web_search` 在 `executeAgentTool` 中异步执行；未授权时以提问结果结束本轮，授权选择由本机写入后续接（ADR 0182）。
+- 今天对照的训练类型由 `TrainingDayComparison.resolve` 解析，教练经 `save_training_arrangement` 与 `create_workout` 的 `day_type` 写入（ADR 0181）。

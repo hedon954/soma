@@ -602,6 +602,7 @@ const definitions: DeviceToolDefinition[] = [
     mutation: true,
     parameters: parameters(
       {
+        day_type: stringValue,
         workouts: {
           type: "array",
           minItems: 1,
@@ -875,7 +876,37 @@ const definitions: DeviceToolDefinition[] = [
     mutation: true,
     parameters: parameters({}),
   },
+  {
+    name: "merge_meals", schemaVersion: 1, mutation: true,
+    parameters: parameters({
+      target_record_id: integerValue,
+      source_record_ids: { type: "array", items: integerValue, minItems: 1, maxItems: 10 },
+      title: stringValue,
+      meal_type: { type: "string", enum: ["早餐", "午餐", "下午点心", "晚餐", "加餐"] },
+      occurred_at: stringValue,
+    }, ["target_record_id", "source_record_ids"]),
+  },
+  { name: "get_memories", schemaVersion: 1, mutation: false, parameters: parameters({ memory_ids: { type: "array", items: integerValue, maxItems: 5 }, query: stringValue, include_evidence: booleanValue, cursor: stringValue }) },
+  { name: "save_memory", schemaVersion: 1, mutation: true, parameters: parameters({ memory_id: integerValue, topic: stringValue, when_to_use: stringValue, conclusion: stringValue, user_quote: stringValue, previous_understanding: stringValue, corrected_result: stringValue, record_type: { type: "string", enum: ["workout", "meal", "body", "exercise"] }, record_id: integerValue }, ["conclusion", "user_quote", "corrected_result"]) },
+  { name: "delete_memory", schemaVersion: 1, mutation: true, parameters: parameters({ memory_id: integerValue }, ["memory_id"]) },
+  { name: "show_daily_meals", schemaVersion: 1, mutation: false, parameters: parameters({ date: stringValue }) },
+  { name: "list_training_days", schemaVersion: 1, mutation: false, parameters: parameters({ day_type: stringValue, tag: stringValue, include_sets: booleanValue, nature: { type: "string", enum: ["regular", "deload"] }, date_from: stringValue, date_to: stringValue, limit: integerValue, cursor: stringValue }) },
+  { name: "show_training_day", schemaVersion: 1, mutation: false, parameters: parameters({ day_type: stringValue, date: stringValue }) },
+  { name: "save_training_arrangement", schemaVersion: 1, mutation: true, parameters: parameters({ arrangement_id: integerValue, day_type: stringValue, content: stringValue, date_from: stringValue, date_to: stringValue, nature: { type: "string", enum: ["regular", "deload"] }, cancel: booleanValue }) },
+  { name: "web_search", schemaVersion: 1, mutation: false, appDirectOnly: true, parameters: parameters({ query: stringValue }, ["query"]) },
 ];
+
+const mediaTools = new Set([
+  "create_workout", "update_workout", "create_meal", "update_meal", "create_body_entry", "update_body", "update_gym",
+]);
+for (const definition of definitions) {
+  if (mediaTools.has(definition.name)) {
+    definition.parameters = {
+      ...definition.parameters,
+      properties: { ...definition.parameters.properties, attach_original_media: booleanValue },
+    };
+  }
+}
 
 const remoteDefinitions = definitions.filter((definition) => !definition.appDirectOnly);
 

@@ -5,6 +5,7 @@
 - 版本：0.0.42
 - 维护者：Soma maintainers
 - 修订自：[ADR 0000](0000-origin-through-0.0.11.md)（身体记录由固定 Tool 写入；缺失保持未知）
+- 后续修订：[ADR 0176](0176-model-judged-intent.md)（第 4–6 项体重阈值）
 - 后续替代：暂无
 - 上游依据：[PRD 087](../prd/087-coach-reply-tables-composer-and-record-corrections.md)
 - 下游落地：[BUG 0090](../bugs/0090-weight-without-unit-assumed-pounds.md)、[BUG 0091](../bugs/0091-weight-overwrite-before-anomaly-confirm.md)、[Agent Tool 目录](../engineering/agent-tool-catalog.md)

@@ -79,6 +79,7 @@ struct CoachSessionPage: View {
 
 struct CoachSessionView: View {
     @Environment(\.modelContext) var modelContext
+    @Environment(ConversationSessionHistory.self) private var sessionHistory
     @Environment(AIService.self) var ai
     @Environment(DataSpaceController.self) var dataSpace
     @Environment(ConversationProcessingService.self) var processor
@@ -99,6 +100,7 @@ struct CoachSessionView: View {
     /// 打字与听写因此只重渲染 `CoachComposer` 子树。
     let composer: CoachComposerState
     @State var sheet: CoachSheet?
+    @State var webSearchConsentReply: CoachMessage?
     @State private var showsGyms = false
     @State var scrollRequest = UUID()
     @State private var sessionDrawerPresented = false
@@ -337,9 +339,6 @@ struct CoachSessionView: View {
                     onRestoreAutomaticTitle: restoreAutomaticTitle,
                     onDeleteSession: deleteSession
                 )
-                .containerRelativeFrame(.horizontal) { width, _ in
-                    min(340, width * 0.84)
-                }
                 .transition(.move(edge: .leading))
             }
         }
@@ -399,8 +398,10 @@ struct CoachSessionView: View {
         .navigationDestination(isPresented: $showsGyms) {
             GymLibraryView()
         }
-        .sheet(item: $sheet) { destination in
+        .sheet(item: $sheet, onDismiss: finishWebSearchSetup) { destination in
             switch destination {
+            case .webSearch:
+                NavigationStack { WebSearchSettingsView(isConsentFlow: true) }
             case .media:
                 MediaSourceDialog(
                     allowsVideo: true,
@@ -516,12 +517,11 @@ struct CoachSessionView: View {
                         _ = visibility.autoScrollGate.shouldScroll(to: messageID)
                         return
                     }
-                    visibility.tailMessageID = projection.latestAssistantMessageID
-                        ?? messageID
+                    visibility.tailMessageID = messageID
                     guard visibility.autoScrollGate.shouldScroll(to: messageID), visibility.tailScroll.followState.isFollowing else { return }
-                    visibility.tailScroll.enqueueMessage(
-                        projection.latestAssistantMessageID ?? messageID
-                    )
+                    visibility.tailScroll.enqueueMessage(messageID)
+                    // 高度回调可能早于这里，或因旧消息移出窗口而没有增长，布局后直接定位一次。
+                    requestTailScroll(proxy, targetMessageID: messageID, waitsForLayout: true)
                 }
                 .onChange(of: messageListPosition) {
                     pinOpenedSessionIfNeeded(
@@ -550,8 +550,7 @@ struct CoachSessionView: View {
                     if visibility.tailScroll.followState.isFollowing {
                         requestTailScroll(
                             proxy,
-                            targetMessageID: projection.latestAssistantMessageID
-                                ?? projection.messages.last?.id,
+                            targetMessageID: projection.tailMessageID,
                             waitsForLayout: true,
                             animated: true
                         )
@@ -561,8 +560,7 @@ struct CoachSessionView: View {
                     visibility.tailScroll.followState.resumeExplicitly()
                     requestTailScroll(
                         proxy,
-                        targetMessageID: projection.latestAssistantMessageID
-                            ?? projection.messages.last?.id,
+                        targetMessageID: projection.tailMessageID,
                         waitsForLayout: true
                     )
                 }
@@ -579,8 +577,7 @@ struct CoachSessionView: View {
                     }
                     requestTailScroll(
                         proxy,
-                        targetMessageID: projection.latestAssistantMessageID
-                            ?? projection.messages.last?.id,
+                        targetMessageID: projection.tailMessageID,
                         waitsForLayout: true
                     )
                 }
@@ -588,8 +585,7 @@ struct CoachSessionView: View {
                     CoachPerformanceScrollModifier(
                         proxy: proxy,
                         firstMessageID: projection.messages.first?.id,
-                        lastMessageID: projection.latestAssistantMessageID
-                            ?? projection.messages.last?.id
+                        lastMessageID: projection.tailMessageID
                     )
                 )
         }
@@ -627,6 +623,7 @@ struct CoachSessionView: View {
             CoachMessageViewportHeightReporter()
         }
         .onPreferenceChange(CoachMessageContentHeightPreferenceKey.self) { height in
+            let previousHeight = visibility.tailScroll.contentHeight
             let didGrow = visibility.tailScroll.recordContentHeight(height)
             updateLegacyMessageMeasurement()
             if !didFinishInitialScroll {
@@ -636,7 +633,12 @@ struct CoachSessionView: View {
                 )
                 return
             }
-            guard didGrow else { return }
+            guard didGrow else {
+                if height < previousHeight - 0.5, let pendingMessageID = visibility.tailScroll.consumePendingMessageID() {
+                    requestTailScroll(proxy, targetMessageID: pendingMessageID, waitsForLayout: true)
+                }
+                return
+            }
             if let pendingMessageID = visibility.tailScroll.consumePendingMessageID() {
                 requestTailScroll(
                     proxy,
@@ -648,14 +650,20 @@ struct CoachSessionView: View {
             {
                 scheduleLiveScroll(
                     proxy,
-                    targetMessageID: projection.latestAssistantMessageID
-                        ?? projection.messages.last?.id
+                    targetMessageID: projection.tailMessageID
                 )
             }
         }
         .onPreferenceChange(CoachMessageViewportHeightPreferenceKey.self) { height in
+            let previousHeight = visibility.tailScroll.viewportHeight
             visibility.tailScroll.recordViewportHeight(height)
             updateLegacyMessageMeasurement()
+            // 键盘升降改变可视高度后，跟随中的列表重新贴底。
+            if didFinishInitialScroll, previousHeight > 0, height > 0, abs(height - previousHeight) > 1,
+               visibility.tailScroll.followState.isFollowing
+            {
+                requestTailScroll(proxy, targetMessageID: projection.tailMessageID, waitsForLayout: true)
+            }
         }
         .modifier(CoachMessageTopPagingModifier())
         .modifier(CoachMessageScrollTrackingModifier { position in
@@ -670,6 +678,12 @@ struct CoachSessionView: View {
                 projection: projection,
                 manual: false
             )
+        } onOverscroll: {
+            guard didFinishInitialScroll, let target = projection.tailMessageID else { return }
+            Task { @MainActor in
+                await Task.yield()
+                proxy.scrollTo(target, anchor: .bottom)
+            }
         } onUserInteraction: {
             beginMessageHistoryInteraction()
         })
@@ -789,7 +803,8 @@ struct CoachSessionView: View {
             onManageGyms: { showsGyms = true },
             onManagePending: { sheet = .pendingQueue },
             onSend: send,
-            onInterrupt: interruptCurrentProcessing
+            onInterrupt: interruptCurrentProcessing,
+            showsTrainingComparison: conversationSessions.activeSessionReference.map { Calendar.current.isDateInToday($0.effectiveBusinessDate) } ?? true
         )
         .frame(maxWidth: AppTheme.readableContentMaxWidth)
         .frame(maxWidth: .infinity)
@@ -913,6 +928,7 @@ extension CoachSessionView {
 
     private func openSessionDrawer() {
         composer.stopVoice()
+        sessionHistory.loadIfNeeded(in: modelContext)
         withAnimation(.snappy(duration: 0.24)) {
             sessionDrawerPresented = true
         }
@@ -1091,20 +1107,12 @@ extension CoachSessionView {
         if !remoteExecutionEnabled || composer.useLocalForNextMessage,
            composer.attachments.contains(where: { $0.kind == .video })
         {
-            let route = ai.route(text: composer.trimmedDraft, hasMedia: true, hasVideo: true)
+            let route = ai.route()
             let capability = ai.modelMultimodalAssessment(provider: route.provider, baseURL: route.baseURL, model: route.model)
             if capability.support == .unsupported || capability.directVideoSupport == false {
                 showsVideoUnsupported = true
                 return
             }
-        }
-        if composer.speechInput?.isListening != true, composer.attachments.isEmpty,
-           let read = DeviceCoachRead.matching(composer.trimmedDraft)
-        {
-            if submitDeviceRead(read, text: composer.trimmedDraft) {
-                composer.clearAfterSubmission()
-            }
-            return
         }
         guard locationPreference != .unasked else {
             composer.stopVoice()

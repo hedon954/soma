@@ -96,11 +96,7 @@ extension ConversationProcessingService {
         guard attachments.contains(where: { $0.kind == .video }) else {
             return nil
         }
-        let route = context.ai.route(
-            text: userMessage.text,
-            hasMedia: !attachments.isEmpty,
-            hasVideo: true
-        )
+        let route = context.ai.route()
         let assessment = context.ai.modelMultimodalAssessment(
             provider: route.provider,
             baseURL: route.baseURL,

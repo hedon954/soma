@@ -117,7 +117,7 @@ final class AgentTrainingSummaryTests: XCTestCase {
         )
         context.insert(def)
 
-        let pastWorkout = WorkoutEntry(date: historicalDay, exercise: "平板卧推", exerciseID: def.id)
+        let pastWorkout = WorkoutEntry(date: historicalDay.addingTimeInterval(-86400), exercise: "平板卧推", exerciseID: def.id)
         pastWorkout.exerciseDefinition = def
         pastWorkout.setEntries = [WorkoutSetEvidence(logicalSetIndex: 1, side: WorkoutEffortSide.none, targetKind: .repetitions, reps: 8, externalWeightKG: 60)]
         context.insert(pastWorkout)

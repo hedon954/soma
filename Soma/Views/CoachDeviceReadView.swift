@@ -54,7 +54,6 @@ struct CoachDeviceReadView: View {
 struct CoachSuggestedReads: View {
     let recordedFood: Bool
     let recordedWorkout: Bool
-    let userEndedTraining: Bool
     let date: Date
     let submit: (DeviceCoachRead) async -> Bool
     let onWillReveal: () -> Void
@@ -106,9 +105,6 @@ struct CoachSuggestedReads: View {
 
     private func offersTrainingSummary(in container: ModelContainer) async -> Bool {
         guard recordedWorkout else { return false }
-        if userEndedTraining {
-            return await (try? DeviceCoachRead.trainingSummary.load(day: date, container: container))?.isAvailable == true
-        }
         let date = date
         let work = Task.detached(priority: .utility) {
             try await TrainingCompletionEvidenceLoader(modelContainer: container).hasUsualCompletedSession(on: date)

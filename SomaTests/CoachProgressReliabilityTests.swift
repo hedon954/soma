@@ -4,15 +4,6 @@ import UIKit
 import XCTest
 
 final class CoachProgressReliabilityTests: XCTestCase {
-    func testDailyEnergyUsesLocalReadForStandaloneWordingVariants() {
-        for question in [DeviceCoachRead.dailyEnergy.prompt, "我今天还有多少的卡路里额度？", "今天还剩多少大卡呢？", "我今天摄入和消耗了多少热量"] {
-            XCTAssertEqual(DeviceCoachRead.matching(question), .dailyEnergy)
-        }
-        for request in ["记一下我吃了米饭，再看看今天还剩多少热量", "今天还剩多少热量？顺便帮我记一杯牛奶", "昨天还剩多少热量"] {
-            XCTAssertNil(DeviceCoachRead.matching(request))
-        }
-    }
-
     func testCompletionSuggestionRequiresUsualExercisesAndActualSets() {
         let squat = UUID()
         let press = UUID()
@@ -23,16 +14,6 @@ final class CoachProgressReliabilityTests: XCTestCase {
         XCTAssertFalse(TrainingCompletionEvidence.matchesUsualSession(today: usual, history: Array(history.prefix(2))))
         XCTAssertFalse(TrainingCompletionEvidence.matchesUsualSession(today: [squat: 2, press: 2], history: history))
         XCTAssertFalse(TrainingCompletionEvidence.matchesUsualSession(today: [squat: 3, unrelated: 2], history: history))
-    }
-
-    func testBackfillBindsTheSelectedDateAndMealBeforeLaterWords() throws {
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = try XCTUnwrap(TimeZone(identifier: "Asia/Shanghai"))
-        let now = try XCTUnwrap(calendar.date(from: DateComponents(year: 2026, month: 11, day: 19, hour: 12)))
-        let target = try XCTUnwrap(MealBackfillTarget.parse(prompt: "帮我记录2026年11月17日的早餐：和午餐吃的一样", reference: now, calendar: calendar))
-        XCTAssertEqual(target.meal, .breakfast)
-        XCTAssertEqual(calendar.component(.day, from: target.day), 17)
-        XCTAssertNil(MealBackfillTarget.parse(prompt: "帮我记录2026年11月31日的早餐：", reference: now, calendar: calendar))
     }
 
     func testOnlyMissingMainMealsBecomeDueAtEightAndOnPriorDays() throws {
@@ -151,22 +132,6 @@ final class CoachProgressReliabilityTests: XCTestCase {
         XCTAssertFalse(evidence.contains("50 kcal"), evidence)
         XCTAssertFalse(evidence.contains("3.7 g"), evidence)
         XCTAssertTrue(evidence.contains("部分数值无法对应列标题，请核对原图。"), evidence)
-    }
-
-    func testAnExplicitPhotoReferenceCanSelectAnArchivedTurn() {
-        let older = ConversationContextProjection.Exchange(
-            turnID: UUID(), userText: "样例包装", mediaAttachments: [.init(kind: .image, path: "fixture.jpg")]
-        )
-        let recent = ConversationContextProjection.Exchange(turnID: UUID(), userText: "继续", mediaAttachments: [])
-        XCTAssertEqual(HistoricalMediaSelectionPolicy.selectedTurnIDs(
-            currentText: "前面发的第二张图", hasCurrentMedia: false, exchanges: [recent], archived: [older]
-        ), [older.turnID])
-        XCTAssertEqual(HistoricalMediaSelectionPolicy.selectedTurnIDs(
-            currentText: "把这张和刚才的照片对比一下", hasCurrentMedia: true, exchanges: [recent], archived: [older]
-        ), [older.turnID])
-        XCTAssertTrue(HistoricalMediaSelectionPolicy.selectedTurnIDs(
-            currentText: "解释这个动作", hasCurrentMedia: false, exchanges: [recent], archived: [older]
-        ).isEmpty)
     }
 
     func testRevisionRetainsOnlyTheSameVisibleRangeAndTimeZone() {

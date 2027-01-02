@@ -371,6 +371,7 @@ private struct GymProfileEditor: View {
     @State private var locationUpdatedAt: Date?
     @State private var matchRadiusMeters: Double
     @State private var locationMessage: String?
+    @State private var saveError: String?
 
     init(gym: GymProfile) {
         self.gym = gym
@@ -461,13 +462,24 @@ private struct GymProfileEditor: View {
                         gym.locationAccuracy = locationAccuracy
                         gym.locationUpdatedAt = locationUpdatedAt
                         gym.matchRadiusMeters = matchRadiusMeters
-                        try? modelContext.save()
-                        dismiss()
+                        do {
+                            try modelContext.save()
+                            dismiss()
+                        } catch {
+                            modelContext.rollback(refreshing: gym)
+                            saveError = AppErrorMessage.message(for: error, operation: .save)
+                        }
                     }
-                    .disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    .disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !hasChanges)
                 }
             }
+            .editorSaveFailureAlert($saveError)
         }
+    }
+
+    private var hasChanges: Bool {
+        name != gym.name || notes != gym.notes || latitude != gym.latitude || longitude != gym.longitude
+            || locationUpdatedAt != gym.locationUpdatedAt || matchRadiusMeters != gym.matchRadiusMeters
     }
 
     private func captureLocation() {
@@ -493,6 +505,7 @@ private struct GymEquipmentEditor: View {
     @State private var name: String
     @State private var category: String
     @State private var capabilities: String
+    @State private var saveError: String?
 
     init(item: GymEquipment) {
         self.item = item
@@ -524,15 +537,22 @@ private struct GymEquipmentEditor: View {
                         item.name = name.trimmingCharacters(in: .whitespacesAndNewlines)
                         item.category = category.trimmingCharacters(in: .whitespacesAndNewlines)
                         item.capabilities = capabilities.trimmingCharacters(in: .whitespacesAndNewlines)
-                        try? modelContext.save()
-                        dismiss()
+                        do {
+                            try modelContext.save()
+                            dismiss()
+                        } catch {
+                            modelContext.rollback(refreshing: item)
+                            saveError = AppErrorMessage.message(for: error, operation: .save)
+                        }
                     }
                     .disabled(
                         name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                             || category.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                            || (name == item.name && category == item.category && capabilities == item.capabilities)
                     )
                 }
             }
+            .editorSaveFailureAlert($saveError)
         }
     }
 }

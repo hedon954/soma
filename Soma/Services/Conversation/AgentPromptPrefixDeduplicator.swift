@@ -40,6 +40,7 @@ enum AgentPromptPrefixDeduplicator {
         var lastPersona: String?
         var lastSkills: String?
         var lastSnapshotBody: String?
+        var knownSections: [String: String] = [:]
 
         for (index, exchange) in history.enumerated() {
             let mediaIDs = AgentModelInputBuilder.historicalMediaIDs(for: exchange, at: index)
@@ -68,6 +69,7 @@ enum AgentPromptPrefixDeduplicator {
                let snapshot = extractBusinessSnapshot(from: emittedContext)
             {
                 lastSnapshotBody = snapshot.body
+                AgentContextSections.absorb(snapshot.body, into: &knownSections)
             }
         }
 
@@ -77,18 +79,26 @@ enum AgentPromptPrefixDeduplicator {
         let resolvedSkills = (!skills.isEmpty && lastSkills == skills)
             ? skillsPlaceholder
             : skills
-        let resolvedContext: String = if let currentSnapshot = extractBusinessSnapshot(from: context),
-                                         lastSnapshotBody == currentSnapshot.body
-        {
-            [
-                currentSnapshot.prefix,
-                snapshotPlaceholder,
-                currentSnapshot.suffix
-            ]
-            .filter { !$0.isEmpty }
-            .joined(separator: "\n")
+        let resolvedContext: String
+        if let currentSnapshot = extractBusinessSnapshot(from: context) {
+            let replacement: String?
+            if let sections = AgentContextSections.parse(currentSnapshot.body) {
+                if let delta = AgentContextSections.delta(sections, known: knownSections) {
+                    let header = context.range(of: snapshotStartPrefix).flatMap { start in
+                        context[start.lowerBound...].firstIndex(of: "\n").map { String(context[start.lowerBound ..< $0]) }
+                    } ?? snapshotStartPrefix + "]"
+                    replacement = delta == currentSnapshot.body ? nil : "\(header)\n\(delta)\n\(snapshotEndMarker)"
+                } else {
+                    replacement = snapshotPlaceholder
+                }
+            } else {
+                replacement = lastSnapshotBody == currentSnapshot.body ? snapshotPlaceholder : nil
+            }
+            resolvedContext = replacement.map {
+                [currentSnapshot.prefix, $0, currentSnapshot.suffix].filter { !$0.isEmpty }.joined(separator: "\n")
+            } ?? context
         } else {
-            context
+            resolvedContext = context
         }
 
         return Result(

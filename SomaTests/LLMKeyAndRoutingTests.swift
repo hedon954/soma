@@ -23,12 +23,7 @@ final class LLMKeyAndRoutingTests: XCTestCase {
             model: "gpt-4.1-mini"
         )
         XCTAssertTrue(configuredService.hasRequiredAPIKey)
-        XCTAssertNoThrow(try configuredService.resolvedRoute(
-            requested: nil,
-            text: "你好",
-            hasMedia: false,
-            hasVideo: false
-        ))
+        XCTAssertNoThrow(try configuredService.resolvedRoute(requested: nil))
     }
 
     // ADR 0045：缺少 API Key 不再拒绝发送，而是把回合暂存到 LLM 恢复。
@@ -80,7 +75,7 @@ final class LLMKeyAndRoutingTests: XCTestCase {
     }
 
     @MainActor
-    func testModelRouterUsesOptionalSmallProfileOnlyForSimpleText() throws {
+    func testCoachRoutingAlwaysUsesStandardProfile() throws {
         let suiteName = "SomaTests.\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
         defer { defaults.removePersistentDomain(forName: suiteName) }
@@ -99,26 +94,7 @@ final class LLMKeyAndRoutingTests: XCTestCase {
         )
         service.setTierEnabled(true, tier: .small)
 
-        let simple = service.route(
-            text: "你好",
-            hasMedia: false,
-            hasVideo: false
-        )
-        let complex = service.route(
-            text: "帮我记录今天的训练",
-            hasMedia: false,
-            hasVideo: false
-        )
-        let visual = service.route(
-            text: "看看动作",
-            hasMedia: true,
-            hasVideo: true
-        )
-
-        XCTAssertEqual(simple.tier, .small)
-        XCTAssertEqual(simple.provider, .other)
-        XCTAssertEqual(complex.tier, .standard)
-        XCTAssertEqual(visual.tier, .standard)
+        XCTAssertEqual(service.route().tier, .standard)
     }
 
     @MainActor

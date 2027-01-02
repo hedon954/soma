@@ -74,6 +74,13 @@ extension CoachSessionView {
                   sessionID: sessionID, dataSpace: dataSpace.activeSpace, ai: ai, in: modelContext
               )
         else { return false }
+        if optionID == WebSearchConsentPrompt.configure,
+           try ConversationQuestionAnswers.activeRequest(from: message, sessionID: sessionID, in: modelContext).isWebSearchConsent == true
+        {
+            webSearchConsentReply = message
+            sheet = .webSearch
+            return true
+        }
         visibility.tailScroll.followState.resumeExplicitly()
         let accepted = try processor.submitQuestionAnswer(
             from: message, questionID: questionID, optionID: optionID, customText: text,
@@ -85,7 +92,24 @@ extension CoachSessionView {
         return accepted
     }
 
-    func submitComposedAnswer(_ text: String) throws -> Bool {
+    /// 配置页关闭后按实际授权状态续接原请求。
+    func finishWebSearchSetup() {
+        guard let message = webSearchConsentReply else { return }
+        webSearchConsentReply = nil
+        guard let sessionID = message.sessionID,
+              let context = ConversationProcessingContextFactory.make(sessionID: sessionID, dataSpace: dataSpace.activeSpace, ai: ai, in: modelContext)
+        else { return }
+        visibility.tailScroll.followState.resumeExplicitly()
+        let accepted = try? processor.submitQuestionAnswer(
+            from: message, questionID: WebSearchConsentPrompt.questionID, optionID: WebSearchConsentPrompt.configure,
+            context: context, locationService: locationContext, includeLocation: locationPreference == .enabled
+        )
+        if accepted == true {
+            scrollRequest = UUID()
+        }
+    }
+
+    func submitComposedAnswer(_ text: String, from message: CoachMessage) throws -> Bool {
         guard !composer.isPersistingSubmission,
               let sessionID = conversationSessions.activeSessionID,
               let context = ConversationProcessingContextFactory.make(
@@ -93,14 +117,12 @@ extension CoachSessionView {
               )
         else { return false }
         visibility.tailScroll.followState.resumeExplicitly()
-        let accepted = processor.submitPersisted(
-            text: text,
-            attachments: [],
+        let accepted = try processor.submitComposedAnswer(
+            text,
+            from: message,
             context: context,
-            includeLocation: locationPreference == .enabled,
             locationService: locationContext,
-            selectedShortcutID: nil,
-            forceLocal: false
+            includeLocation: locationPreference == .enabled
         )
         if accepted {
             scrollRequest = UUID()
@@ -225,15 +247,18 @@ extension CoachSessionView {
             return
         }
         composer.isPersistingSubmission = true
+        var submission = processingContext
+        submission.mealBackfill = composer.mealBackfill
         Task { @MainActor in
             let accepted = await processor.submitAsync(
                 text: text,
                 attachments: pending,
-                context: processingContext,
+                context: submission,
                 includeLocation: locationPreference == .enabled,
                 locationService: locationContext,
                 selectedShortcutID: composer.selectedShortcutID,
-                forceLocal: composer.useLocalForNextMessage
+                forceLocal: composer.useLocalForNextMessage,
+                continuesPendingQuestion: true
             )
             composer.isPersistingSubmission = false
             if accepted {
@@ -479,6 +504,7 @@ extension CoachSessionView {
                 detail: "phase=tail"
             )
             if waitsForLayout {
+                await Task.yield()
                 await Task.yield()
             }
             guard !Task.isCancelled, coordinator.owns(generation) else {

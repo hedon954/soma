@@ -396,11 +396,11 @@ extension AIService {
             } else if call.name == .proposeTrainingSchedule {
                 result = try await execute(call)
                 wasDeduplicated = false
-            } else if call.name == .getDailyEnergy {
+            } else if call.name == .getDailyEnergy || call.name == .webSearch {
                 if state.exposedToolNames.contains(call.name.rawValue) {
                     result = try await execute(call)
                 } else {
-                    result = .failure("本轮未开放日账读取。", code: "tool_unavailable", retryable: false)
+                    result = .failure(call.name == .webSearch ? "本轮未开放联网搜索，请用已有知识继续。" : "本轮未开放日账读取。", code: "tool_unavailable", retryable: false)
                 }
                 wasDeduplicated = false
             } else if call.name == .readSessionMedia {
@@ -551,7 +551,7 @@ extension AIService {
                     if result.ok {
                         state.executedMutations.insert(call.signature)
                     }
-                } else if call.name != .loadSkill, call.name != .readSessionMedia {
+                } else if ![.loadSkill, .readSessionMedia, .webSearch].contains(call.name) {
                     state.executedReads[call.signature] = result
                 }
                 state.messages.append(ChatCompletionParameters.Message(

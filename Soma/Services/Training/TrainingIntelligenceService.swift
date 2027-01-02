@@ -102,12 +102,9 @@ enum TrainingIntelligenceService {
         return snapshot
     }
 
-    static func generateContent(
-        for exercise: ExerciseDefinition,
-        ai: AIService,
-        in context: ModelContext
-    ) async throws -> ExerciseContent {
-        let prompt = SomaPrompt.text("exercise_content_user_prompt", ["exercise_name": exercise.canonicalName])
+    /// 只返回草稿内容，由编辑页保存时写库。
+    static func generateContent(named name: String, ai: AIService) async throws -> ExerciseContent {
+        let prompt = SomaPrompt.text("exercise_content_user_prompt", ["exercise_name": name])
         let answer = try await ai.completeTextPrompt(
             system: SomaPrompt.text("exercise_content_system_prompt"),
             user: prompt,
@@ -119,15 +116,12 @@ enum TrainingIntelligenceService {
             GeneratedExerciseContent.self,
             from: answer
         )
-        let content = ExerciseContent(
+        return ExerciseContent(
             coachingNotes: generated.coachingNotes,
             primaryMuscles: generated.primaryMuscles,
             secondaryMuscles: generated.secondaryMuscles,
             movementPatterns: generated.movementPatterns
         )
-        exercise.apply(content)
-        try context.save()
-        return content
     }
 
     static func performanceFingerprint(

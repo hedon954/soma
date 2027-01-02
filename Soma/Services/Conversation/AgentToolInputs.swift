@@ -371,6 +371,26 @@ struct AgentToolArguments: Codable, Equatable {
     var sourceImageIndex: Int?
     var sourceTurnID: String?
     var foodProfileID: Int64?
+    var includeSets: Bool? = nil
+    var cancel: Bool? = nil
+    var content: String? = nil
+    var arrangementID: Int64? = nil
+    var nature: String? = nil
+    var tag: String? = nil
+    var dayType: String? = nil
+    var date: String? = nil
+    var correctedResult: String? = nil
+    var previousUnderstanding: String? = nil
+    var userQuote: String? = nil
+    var conclusion: String? = nil
+    var whenToUse: String? = nil
+    var topic: String? = nil
+    var includeEvidence: Bool? = nil
+    var memoryIDs: [Int64]? = nil
+    var memoryID: Int64? = nil
+    var sourceRecordIDs: [Int64]? = nil
+    var targetRecordID: Int64? = nil
+    var attachOriginalMedia: Bool? = nil
 
     enum CodingKeys: String, CodingKey {
         case caloriesScope = "calories_scope"
@@ -433,6 +453,26 @@ struct AgentToolArguments: Codable, Equatable {
         case kilojoules
         case barcode
         case sourceImageIndex = "source_image_index"
+        case attachOriginalMedia = "attach_original_media"
+        case targetRecordID = "target_record_id"
+        case sourceRecordIDs = "source_record_ids"
+        case memoryID = "memory_id"
+        case memoryIDs = "memory_ids"
+        case includeEvidence = "include_evidence"
+        case topic
+        case whenToUse = "when_to_use"
+        case conclusion
+        case userQuote = "user_quote"
+        case previousUnderstanding = "previous_understanding"
+        case correctedResult = "corrected_result"
+        case date
+        case dayType = "day_type"
+        case tag
+        case nature
+        case arrangementID = "arrangement_id"
+        case content
+        case cancel
+        case includeSets = "include_sets"
         case sourceTurnID = "source_turn_id"
         case foodProfileID = "food_profile_id"
     }

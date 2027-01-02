@@ -1,5 +1,13 @@
 # Agent Tool 目录
 
+- 后续修订：[ADR 0182](../adr/0182-coach-web-search.md)（新增 `web_search`）
+- 后续修订：[ADR 0181](../adr/0181-training-day-index.md)（新增训练日工具）
+- 后续修订：[ADR 0180](../adr/0180-model-triggered-record-cards.md)（新增 show_daily_meals）
+- 后续修订：[ADR 0179](../adr/0179-coach-correction-memory.md)（新增记忆工具）
+- 后续修订：[ADR 0178](../adr/0178-model-judged-meal-type.md)（meal_type 必填与本地时间输出）
+- 后续修订：[ADR 0177](../adr/0177-model-judged-exercise-identity.md)（create_exercise 只认同名）
+- 后续修订：[ADR 0176](../adr/0176-model-judged-intent.md)（移除本地意图检查）
+- 后续修订：[ADR 0175](../adr/0175-clarification-continuation.md)（澄清续接与 attach_original_media）
 - 后续修订：[ADR 0171](../adr/0171-reuse-unique-existing-exercise.md)（`create_exercise` 遇到唯一已有候选时复用原 ID，多候选返回 `ambiguous_exercise`）
 - 后续修订：[ADR 0170](../adr/0170-meal-known-calorie-subtotal-and-missing-items.md)（饮食菜品必须带 calories，0 有效）
 - 后续修订：[ADR 0169](../adr/0169-body-weight-default-kg-and-large-change-confirm.md)（体重 `weight` 仍为 kg；未写单位由提示词按斤或 kg 判断；大幅变动先确认）
@@ -31,7 +39,7 @@
 每次请求把当轮允许的集合放进 API `tools` 参数；System
 Prompt 不声明 Tool 名称或 Schema。判断发生在 ReAct Loop 开始时，整轮固定。
 
-- 未选快捷按钮时注册当前执行方式可用的全部 Tool，含 `load_skill`、`read_session_media`（本机直连）与 `ask_user_questions`。Skill 目录完整可见。`get_daily_energy` 与 `read_session_media` 仅由 App 直连的模型调用。
+- 未选快捷按钮时注册当前执行方式可用的全部 Tool，含 `load_skill`、`read_session_media`（本机直连）与 `ask_user_questions`。Skill 目录完整可见。`get_daily_energy`、`read_session_media` 与 `web_search` 仅由 App 直连的模型调用。
 - 选中快捷按钮：只暴露该按钮 `toolNames` 与当前协议的交集；按钮绑定 Skill 时首轮直载完整
   Markdown 与专属上下文。ADR 0082 之后曝光边界由按钮持有，Skill 不再声明工具。
 - `.workflow` 独立动作评估子会话（ADR 0158）仅暴露只读查询白名单（动作库元数据、`list_workouts(exercise_id:)` 等），不暴露任何写训练、写饮食或写身体记录的工具，从协议层避免与主 `.chat` 轨道并发写入冲突。
@@ -58,18 +66,23 @@ Prompt 不声明 Tool 名称或 Schema。判断发生在 ReAct Loop 开始时，
 | gym | `update_gym`、`switch_gym` | 健身房与器械维护、当前场馆切换 |
 | review | `record_performance_analysis` | 保存绑定 Performance 的视频复盘 |
 | feedback | `submit_feedback` | 仅在当前 Turn 明确授权时提交产品反馈 |
+| meals | `merge_meals` | 把 1–10 条饮食一次并入目标记录并删除来源；白名单同时含 `update_meal`、`delete_meal` 时自动附带 |
+| memory | `get_memories`、`save_memory`、`delete_memory` | 读取、保存和删除纠正记忆；教练对话中始终暴露，不能绑定到提问选项 |
+| meals | `show_daily_meals` | 展示某天的全天饮食卡，结果 `daily_meals_card`；白名单含 `list_meals` 时自动附带 |
+| workouts | `list_training_days`、`show_training_day`、`save_training_arrangement` | 查询训练日索引、展示对照卡（`training_day_card`）、维护训练安排与某天的类型；白名单含 `list_workouts` 时附带前两个，含 `create_workout` 时附带第三个 |
+| core | `web_search` | 本机直连的联网搜索；未关闭时始终暴露，未授权时返回本机生成的授权询问 |
 
 ## 输入契约
 
 - `ask_user_questions` Schema v1 接收 1–3 个问题，每题最多 6 个选项。可选 `selection` 为 `single` 或 `multiple`；设置后 `allows_custom_input` 必须为 true，选项不能绑定 action，点按只改变选中（多选组装回答仅在属于训练计划提问时附加 `关于这份训练计划：` 前缀，非训练计划问答不附加该前缀）。`text` 是用户口吻的完整句子；
   可选 `action` 绑定当前已开放工具及完整 `arguments_json`，`allows_custom_input` 控制自由输入。
-  提问不执行绑定操作；用户点击后重新校验并执行，不需要模型续跑。递归提问、Skill 加载、反馈外发和媒体复盘不能绑定。
+  提问不执行绑定操作；用户点击后重新校验并执行，不需要模型续跑。默认不绑定，回答交回模型继续原请求。递归提问、Skill 加载、反馈外发、媒体复盘和 `create_exercise` 不能绑定。
 - 业务 `record_id`、`exercise_id`、`program_id`、`schedule_id`、计划动作 ID 均为正 `Int64`；UUID 只留给
   Session、Turn、Job、Trace、Event、媒体、外部来源和旧备份映射。
 - 训练记录 Tool 使用 Schema v4，`create_exercise` 使用 v5。`search_exercises` 返回动作 ID、规范名、`target_kind`、`laterality` 与
-  `match_kind`（`canonical`、`alias`、`related`）。`has_more` 标明结果是否被截断，`catalog_names`
+  `match_kind`（`canonical`、`alias`、`related`、`similar`），以及肌群、别名、要点、`workout_count`、`last_trained_on`。`has_more` 标明结果是否被截断，`catalog_names`
   是命中内置目录但尚未入库的规范名。动作
-  不存在时先搜索，确认无语义等价项后一次 `create_exercise(exercises)`。唯一已有候选时返回原 `exercise_id`；多个合理候选返回 `ambiguous_exercise`。每项显式提供名称、目标
+  不存在时先搜索，确认无语义等价项后一次 `create_exercise(exercises)`。只有完全同名返回原 `exercise_id`，结果带 `created`。每项显式提供名称、目标
   类型、侧别、`primary_muscle_ids` 和 `secondary_muscle_ids`，再一次 `create_workout(workouts)`。两组 ID 来自受力块枚举，主要至少一项，两组内外均不重复。旧工具版本仍支持恢复。新建训练记录不要传 `record_id`。
 - 计划的每个动作也必须绑定动作库 `exercise_id`。用户要求把当日原始训练总结为计划时，
   `create_program` 同时传唯一、同日的 `source_workout_record_ids`；设备组装一次完成 Session，原始
@@ -77,9 +90,9 @@ Prompt 不声明 Tool 名称或 Schema。判断发生在 ReAct Loop 开始时，
 - 训练、饮食、身体 create/update 都支持可选 `occurred_at`。它是带时区 ISO-8601 时间；
 - 饮食 create/update 不接受总糖；`glycemic_speed` 只接受 `slow|moderate|fast`，并必须与非空
   `glycemic_assessment` 成对出现。该评估描述餐食组成，不代表个体血糖峰值或诊断；修改菜品会
-  清除旧评估。餐次只有用户原文明确说出时才覆盖，否则设备按 `occurred_at` 本地时钟推断。
+  清除旧评估。`create_meal` 的 `meal_type` 必填，由模型判断；`update_meal` 省略时保持不变。
   省略时使用 Job 从原始用户 Turn 冻结的 `defaultOccurredAt`，重试、排队和跨午夜不会漂移。
-  `defaultOccurredAt` 保留发送时刻的钟点，不是业务日零点；用户没有明确说时间就应省略。
+  `defaultOccurredAt` 保留发送时刻的钟点，固定落在会话业务日。事情发生在其他日期或时刻时由模型填写，否则省略。
 - 饮食 create/update 的菜品可带 `food_profile_id`，以及可选 `amount` 与 `unit`（`g`、`mL`、`serving`
   或份、杯、瓶、盒、袋、包、罐、个、支）。设备取档案规范名，按 `FoodProfileNutritionScaler` 计算营养并
   覆盖该项模型数值；省略用量按 1 份。档案无单份克重时按份返回 `amount_required`，单位不可换算返回
@@ -101,10 +114,15 @@ Prompt 不声明 Tool 名称或 Schema。判断发生在 ReAct Loop 开始时，
   设备仍执行本地未知字段、类型、ID、关系和授权校验。
 - integer/number 的说明明确要求 JSON 数字。设备只按当轮 Schema 把无单位非负十进制字符串或简单
   分数字符串转换为数字；integer 换算后仍须为整数，带单位或含混文本不转换。
-- 删除、外发与高影响操作继续要求当前用户消息明确授权。当前消息明确要求合并多条记录（「合并」「并成一条」「merge」）
-  视为对被合并记录的删除授权；饮食合并保留最早一条写入全部菜品，再删除其余记录。
-- `update_exercise` 改名受守卫：动作已有训练记录且当前消息没有提到动作库、改名或重命名时返回
-  `rename_requires_library_intent`，模型应改用 `update_workout` 的 `exercise_id` 改绑记录。
+- 删除、外发与高影响操作要求当前用户授权，是否授权由模型判断，本机不检查措辞。删除回执带上被删内容；Apple 健康导入的身体记录返回 `read_only_record`。
+- `update_exercise` 改名影响全部历史；`search_exercises` 返回 `workout_count`。`update_gym`、`switch_gym` 只按同名匹配。
+
+- 训练、饮食、身体的 create/update 与 `update_gym` 接受可选 `attach_original_media`，仅用于从输入框续接时继承原请求附件。
+- `create_workout`、`update_workout` 的结果 `data` 返回落库后的 `exercise_id` 与 `exercise_name`。
+- 工具结果中的时间按 Job 时区输出为带偏移的 ISO 8601。
+- `list_training_days` 传 `include_sets` 时一次返回最多 8 天的压缩组次。
+- `web_search` 只接收 100 字以内的 `query`，每轮最多 3 次。成功返回 `web_search_results`（`title`、`url`、`summary`、`site`、`date`），无结果返回 `web_search_empty`，失败返回不可重试的 `search_*` 错误。
+- `save_training_arrangement` 带 `day_type` 时定下 `date_from` 当天（省略为下一次）的类型，同一时段覆盖，只影响对照、不改写索引；取消可只给 `date_from`。`create_workout` 可选顶层 `day_type` 记录教练判断的当天类型，无效值忽略。`show_training_day` 无参数且当天类型未知时返回 `day_type_required`。
 
 ## 结果与错误
 

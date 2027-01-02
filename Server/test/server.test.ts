@@ -839,7 +839,7 @@ test("worker returns invalid tool arguments to the model for correction", async 
 });
 
 test("the direct daily energy and session media tools are unavailable through the remote worker", () => {
-  for (const name of ["get_daily_energy", "read_session_media"]) {
+  for (const name of ["get_daily_energy", "read_session_media", "web_search"]) {
     assert.equal(deviceToolRegistry.has(name), false);
     assert.throws(() => validateDeviceTool({
       name,

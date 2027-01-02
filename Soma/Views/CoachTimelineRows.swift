@@ -66,7 +66,6 @@ extension CoachSessionView {
                 && message.turnID == projection.latestUserTurnID
                 && message.id == projection.latestAssistantMessageID
                 && conversationSessions.activeSessionReference.map { Calendar.current.isDateInToday($0.effectiveBusinessDate) } == true,
-            latestUserEndedTraining: userConfirmedTrainingEnd(projection, for: message),
             visibleFoodProfileDraftKeys: projection.visibleFoodProfileDraftKeysByMessageID[message.id] ?? [],
             onSuggestedRead: { read in await submitSuggestedRead(read, from: message) },
             onSuggestionsWillReveal: {
@@ -74,6 +73,10 @@ extension CoachSessionView {
                       messageListPosition.isNearBottom || !hasUserInteractedWithMessageList
                 else { return }
                 scrollRequest = UUID()
+            },
+            onToolCardExpand: {
+                stopFollowingLiveMessage()
+                withAnimation(.easeOut(duration: 0.25)) { proxy.scrollTo(message.id, anchor: .bottom) }
             },
             onQuestionAnswer: { questionID, optionID, text in
                 try submitQuestionAnswer(
@@ -84,7 +87,7 @@ extension CoachSessionView {
                 )
             },
             onComposeAnswer: { text in
-                try submitComposedAnswer(text)
+                try submitComposedAnswer(text, from: message)
             },
             onRetry: { retry(message) },
             onDiscardPending: message.turnID.map(
@@ -112,12 +115,5 @@ extension CoachSessionView {
                 projection: projection
             )
         }
-    }
-
-    private func userConfirmedTrainingEnd(_ projection: CoachMessageRenderProjection, for reply: CoachMessage) -> Bool {
-        guard reply.id == projection.latestAssistantMessageID,
-              let user = projection.messages.last(where: { !$0.isFromCoach && $0.turnID == reply.turnID })
-        else { return false }
-        return ["今天练完了", "这次训练结束了", "今天的训练结束了", "训练已完成"].contains { user.text.hasPrefix($0) }
     }
 }

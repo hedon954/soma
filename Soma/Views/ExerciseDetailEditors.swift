@@ -4,78 +4,75 @@ import SwiftUI
 /// PRD 020：动作内容编辑子页，只承接名称、肌群和 AI 说明；管理操作保持按需。
 struct ExerciseContentEditorView: View {
     @Environment(\.modelContext) private var modelContext
+    @Environment(\.dismiss) private var dismiss
     @Environment(AIService.self) private var ai
 
     let exercise: ExerciseDefinition
 
-    @State private var name: String
-    @State private var coachingNotes: String
-    @State private var primaryMuscles: String
-    @State private var secondaryMuscles: String
-    @State private var movementPatterns: String
-    @State private var laterality: ExerciseLaterality
-    @State private var targetKind: WorkoutTargetKind
+    @State private var original: ExerciseContentDraft
+    @State private var draft: ExerciseContentDraft
     @State private var errorMessage: String?
-    @State private var isGeneratingContent = false
+    @State private var generation: Task<Void, Never>?
 
     init(exercise: ExerciseDefinition) {
         self.exercise = exercise
-        _name = State(initialValue: exercise.canonicalName)
-        _coachingNotes = State(initialValue: exercise.coachingNotes)
-        _primaryMuscles = State(initialValue: exercise.primaryMuscles.joined(
-            separator: "、"
-        ))
-        _secondaryMuscles = State(initialValue: exercise.secondaryMuscles.joined(
-            separator: "、"
-        ))
-        _movementPatterns = State(initialValue: exercise.movementPatterns.joined(
-            separator: "、"
-        ))
-        _laterality = State(initialValue: exercise.laterality)
-        _targetKind = State(initialValue: exercise.targetKind)
+        let draft = ExerciseContentDraft(exercise)
+        _original = State(initialValue: draft)
+        _draft = State(initialValue: draft)
     }
 
     var body: some View {
         Form {
             Section("标准动作") {
-                TextField("动作名称", text: $name)
+                TextField("动作名称", text: $draft.name)
                 TextField(
                     "辅助教练信息",
-                    text: $coachingNotes,
+                    text: $draft.coachingNotes,
                     axis: .vertical
                 )
                 .lineLimit(3 ... 8)
-                TextField("主要肌群，用顿号分隔", text: $primaryMuscles)
-                TextField("辅助肌群，用顿号分隔", text: $secondaryMuscles)
-                TextField("动作模式，用顿号分隔", text: $movementPatterns)
-                Picker("完成方式", selection: $targetKind) {
+                .accessibilityIdentifier("exercise-editor-notes")
+                TextField("主要肌群，用顿号分隔", text: $draft.primaryMuscles)
+                TextField("辅助肌群，用顿号分隔", text: $draft.secondaryMuscles)
+                TextField("动作模式，用顿号分隔", text: $draft.movementPatterns)
+                Picker("完成方式", selection: $draft.targetKind) {
                     ForEach(WorkoutTargetKind.allCases, id: \.self) { value in
                         Text(value.displayName).tag(value)
                     }
                 }
                 .pickerStyle(.segmented)
-                Picker("左右方式", selection: $laterality) {
+                Picker("左右方式", selection: $draft.laterality) {
                     ForEach(ExerciseLaterality.allCases, id: \.self) { value in
                         Text(value.displayName).tag(value)
                     }
                 }
                 .pickerStyle(.menu)
-                Button("保存修改", action: save)
-                    .disabled(exercise.isArchived)
                 Button {
                     generateContent()
                 } label: {
-                    if isGeneratingContent {
-                        ProgressView()
+                    if generation != nil {
+                        HStack {
+                            ProgressView()
+                            Text("正在生成")
+                        }
                     } else {
                         Label("AI 生成动作说明", systemImage: "sparkles")
                     }
                 }
-                .disabled(isGeneratingContent || exercise.isArchived)
+                .disabled(generation != nil || exercise.isArchived)
             }
         }
         .navigationTitle("编辑动作")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            if draft.differs(from: original), !exercise.isArchived {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("保存", action: save)
+                        .accessibilityIdentifier("exercise-editor-save")
+                }
+            }
+        }
+        .onDisappear(perform: cancelGeneration)
         .alert(
             "无法完成操作",
             isPresented: Binding(
@@ -94,37 +91,15 @@ struct ExerciseContentEditorView: View {
     }
 
     private func save() {
+        guard draft.differs(from: original) else { return }
+        cancelGeneration()
         do {
-            if name.trimmingCharacters(in: .whitespacesAndNewlines)
-                != exercise.canonicalName
-            {
-                try ExerciseLibraryStore.rename(
-                    exercise,
-                    to: name,
-                    in: modelContext
-                )
-            }
-            exercise.apply(ExerciseContent(
-                coachingNotes: coachingNotes.trimmingCharacters(
-                    in: .whitespacesAndNewlines
-                ),
-                primaryMuscles: split(primaryMuscles),
-                secondaryMuscles: split(secondaryMuscles),
-                movementPatterns: split(movementPatterns)
-            ))
-            exercise.laterality = laterality
-            exercise.targetKind = targetKind
-            try modelContext.save()
+            try draft.save(to: exercise, in: modelContext)
+            original = draft
+            dismiss()
         } catch {
             errorMessage = AppErrorMessage.message(for: error, operation: .save)
         }
-    }
-
-    private func split(_ value: String) -> [String] {
-        value
-            .components(separatedBy: CharacterSet(charactersIn: "、,，\n"))
-            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
-            .filter { !$0.isEmpty }
     }
 
     private func generateContent() {
@@ -132,24 +107,23 @@ struct ExerciseContentEditorView: View {
             errorMessage = "请先在设置的「LLM 配置」中完成配置。打开动作详情本身不会自动消耗模型请求。"
             return
         }
-        isGeneratingContent = true
-        Task {
-            defer { isGeneratingContent = false }
+        let name = draft.trimmedName.isEmpty ? exercise.canonicalName : draft.trimmedName
+        generation = Task {
             do {
-                let content = try await TrainingIntelligenceService
-                    .generateContent(
-                        for: exercise,
-                        ai: ai,
-                        in: modelContext
-                    )
-                coachingNotes = content.coachingNotes
-                primaryMuscles = content.primaryMuscles.joined(separator: "、")
-                secondaryMuscles = content.secondaryMuscles.joined(separator: "、")
-                movementPatterns = content.movementPatterns.joined(separator: "、")
+                let content = try await TrainingIntelligenceService.generateContent(named: name, ai: ai)
+                guard !Task.isCancelled else { return }
+                draft.fill(content)
             } catch {
-                errorMessage = AppErrorMessage.message(for: error, operation: .save)
+                guard !Task.isCancelled else { return }
+                errorMessage = AppErrorMessage.message(for: error, operation: .model)
             }
+            generation = nil
         }
+    }
+
+    private func cancelGeneration() {
+        generation?.cancel()
+        generation = nil
     }
 }
 
@@ -434,10 +408,7 @@ struct ExerciseMediaEditorView: View {
                             .font(.caption2)
                             .foregroundStyle(.secondary)
                         Button(role: .destructive) {
-                            var values = exercise.guidanceVideos
-                            values.removeAll { $0.id == source.id }
-                            exercise.guidanceVideos = values
-                            try? modelContext.save()
+                            removeGuidanceLink(source)
                         } label: {
                             Image(systemName: "trash")
                         }
@@ -631,7 +602,8 @@ struct ExerciseMediaEditorView: View {
             errorMessage = "请输入有效的 HTTP 或 HTTPS 链接。"
             return
         }
-        var values = exercise.guidanceVideos
+        let originalValues = exercise.guidanceVideos
+        var values = originalValues
         values.append(ExerciseVideoSource(
             title: guidanceTitle.trimmingCharacters(
                 in: .whitespacesAndNewlines
@@ -639,14 +611,27 @@ struct ExerciseMediaEditorView: View {
             kind: .externalLink,
             url: url
         ))
+        if saveGuidanceVideos(values, replacing: originalValues) {
+            guidanceTitle = ""
+            guidanceURL = ""
+        }
+    }
+
+    private func removeGuidanceLink(_ source: ExerciseVideoSource) {
+        let originalValues = exercise.guidanceVideos
+        _ = saveGuidanceVideos(originalValues.filter { $0.id != source.id }, replacing: originalValues)
+    }
+
+    private func saveGuidanceVideos(_ values: [ExerciseVideoSource], replacing original: [ExerciseVideoSource]) -> Bool {
         exercise.guidanceVideos = values
-        guidanceTitle = ""
-        guidanceURL = ""
         do {
             try modelContext.save()
+            return true
         } catch {
+            exercise.guidanceVideos = original
             modelContext.rollback()
             errorMessage = AppErrorMessage.message(for: error, operation: .save)
+            return false
         }
     }
 }

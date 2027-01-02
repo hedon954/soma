@@ -24,12 +24,7 @@ extension ConversationRecorder {
         let gyms = fetchGymsForMutation(in: context)
         let requestedName = arguments.gymName?.trimmed.nilIfEmpty
         let target: GymProfile
-        if let requestedName,
-           let existing = gyms.first(where: {
-               $0.name.localizedCaseInsensitiveContains(requestedName)
-                   || requestedName.localizedCaseInsensitiveContains($0.name)
-           })
-        {
+        if let requestedName, let existing = gym(named: requestedName, in: gyms) {
             target = existing
         } else if requestedName == nil, let current = GymSelection.current(in: gyms) {
             target = current
@@ -109,16 +104,20 @@ extension ConversationRecorder {
             return .failure("switch_gym 缺少 gym_name。")
         }
         let gyms = fetchGymsForMutation(in: context)
-        guard let target = gyms.first(where: {
-            $0.name.localizedCaseInsensitiveContains(name)
-                || name.localizedCaseInsensitiveContains($0.name)
-        }) else {
+        guard let target = gym(named: name, in: gyms) else {
             let available = gyms.map(\.name).joined(separator: "、")
             return .failure("没有找到「\(name)」。现有健身房：\(available.nilIfEmpty ?? "无")。")
         }
         GymSelection.activate(target, among: gyms)
         try? context.save()
         return .success("当前健身房已切换为「\(target.name)」。", recordType: .switchGym)
+    }
+
+    private static func gym(named name: String, in gyms: [GymProfile]) -> GymProfile? {
+        func key(_ value: String) -> String {
+            value.lowercased().split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        }
+        return gyms.first { key($0.name) == key(name) }
     }
 }
 

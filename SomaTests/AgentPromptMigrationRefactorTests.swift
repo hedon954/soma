@@ -20,54 +20,6 @@ final class AgentPromptMigrationRefactorTests: XCTestCase {
         XCTAssertTrue(prompt.contains("当前请求实际提供：2 张图片、0 个完整视频"))
     }
 
-    func testTurnBusinessDateOverrideDoesNotMutateSessionDefault() throws {
-        let zone = try XCTUnwrap(TimeZone(identifier: "Asia/Shanghai"))
-        let turnSentAt = try XCTUnwrap(
-            ISO8601DateFormatter().date(from: "2026-08-15T18:42:10+08:00")
-        )
-        let sessionDate = try XCTUnwrap(
-            ISO8601DateFormatter().date(from: "2026-08-05T09:00:00+08:00")
-        )
-
-        XCTAssertEqual(
-            day(BusinessDateResolver.turnBusinessDate(
-                in: "记录今天的训练",
-                sessionBusinessDate: sessionDate,
-                turnSentAt: turnSentAt,
-                timeZone: zone
-            ), in: zone),
-            "2026-08-15"
-        )
-        XCTAssertEqual(
-            day(BusinessDateResolver.turnBusinessDate(
-                in: "补记昨天的晚餐",
-                sessionBusinessDate: sessionDate,
-                turnSentAt: turnSentAt,
-                timeZone: zone
-            ), in: zone),
-            "2026-08-14"
-        )
-        XCTAssertEqual(
-            day(BusinessDateResolver.turnBusinessDate(
-                in: "补记 8月8日 的体重",
-                sessionBusinessDate: sessionDate,
-                turnSentAt: turnSentAt,
-                timeZone: zone
-            ), in: zone),
-            "2026-08-08"
-        )
-        XCTAssertEqual(
-            day(BusinessDateResolver.turnBusinessDate(
-                in: "记录训练",
-                sessionBusinessDate: sessionDate,
-                turnSentAt: turnSentAt,
-                timeZone: zone
-            ), in: zone),
-            "2026-08-05"
-        )
-        XCTAssertEqual(day(sessionDate, in: zone), "2026-08-05")
-    }
-
     @MainActor
     func testConversationProcessingContinuesWithoutCoachView() async throws {
         let suiteName = "SomaTests.\(UUID().uuidString)"
@@ -170,10 +122,7 @@ final class AgentPromptMigrationRefactorTests: XCTestCase {
             toolNames: AgentToolExposurePolicy.toolNames(for: [.meals])
         )
         let tools = AgentToolExposurePolicy.tools(selectedShortcut: shortcut)
-        XCTAssertEqual(Set(tools), [
-            .listMeals, .getMeal, .createMeal, .updateMeal, .deleteMeal, .getDailyEnergy,
-            .searchFoodProfiles, .proposeFoodProfile, .updateFoodProfile, .readSessionMedia, .askUserQuestions
-        ])
+        XCTAssertEqual(Set(tools), Set(AgentToolGroup.meals.tools).union(AgentToolExposurePolicy.alwaysExposed))
         XCTAssertFalse(tools.contains(.loadSkill))
     }
 
@@ -465,14 +414,5 @@ final class AgentPromptMigrationRefactorTests: XCTestCase {
             defaults,
             suiteName
         )
-    }
-
-    private func day(_ date: Date, in timeZone: TimeZone) -> String {
-        let formatter = DateFormatter()
-        formatter.calendar = Calendar(identifier: .gregorian)
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.timeZone = timeZone
-        formatter.dateFormat = "yyyy-MM-dd"
-        return formatter.string(from: date)
     }
 }

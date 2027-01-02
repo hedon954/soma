@@ -11,8 +11,13 @@ struct AgentQuestionAction: Codable, Equatable, Sendable {
         case schemaVersion = "schema_version"
     }
 
+    private static let unbindable: Set<AgentToolName> = [
+        .createExercise, .saveTrainingArrangement, .showTrainingDay, .listTrainingDays, .showDailyMeals, .deleteMemory, .saveMemory, .getMemories
+    ]
+
     static var allowedTools: [AgentToolName] {
-        AgentToolName.allCases.filter { $0.isTypedTool || [.updateGym, .switchGym].contains($0) }
+        // create_exercise 几乎总是中间步骤，回答后应交回模型继续原请求。
+        AgentToolName.allCases.filter { ($0.isTypedTool && !unbindable.contains($0)) || [.updateGym, .switchGym].contains($0) }
     }
 
     func validatedCall(allowedNames: Set<String>) throws -> AgentToolCall {
@@ -99,6 +104,8 @@ enum AgentQuestionError: LocalizedError {
 struct AgentUserQuestionRequest: Codable, Equatable, Sendable {
     var questions: [AgentUserQuestion]
     var isScheduleDraft: Bool?
+    /// 只由本机写入，模型发起的提问带不上这个标记。
+    var isWebSearchConsent: Bool?
 
     var historyText: String {
         questions.map { item in
@@ -189,7 +196,7 @@ extension AIService {
         trace: ((AgentTraceEvent) -> Void)?
     ) throws -> AgentOutcome? {
         guard let observation = observations.last(where: {
-            $0.action.name == .askUserQuestions && AgentUserQuestionRequest.from($0.result) != nil
+            [.askUserQuestions, .webSearch].contains($0.action.name) && AgentUserQuestionRequest.from($0.result) != nil
         }) else { return nil }
         return try completeAgentRun(
             passage: observation.result.message, assistantPassages: [], observations: observations, trace: trace

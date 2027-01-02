@@ -47,12 +47,7 @@ extension AIService {
         _ request: AgentRunPreparationRequest
     ) async throws -> PreparedAgentRun {
         let hasVideo = request.hasVideo || !request.videos.isEmpty || request.history.contains { !$0.videos.isEmpty }
-        let routing = try resolvedRoute(
-            requested: request.checkpoint?.route ?? request.requestedRoute,
-            text: request.text,
-            hasMedia: !request.images.isEmpty || request.history.contains { !$0.images.isEmpty || !$0.videos.isEmpty },
-            hasVideo: hasVideo
-        )
+        let routing = try resolvedRoute(requested: request.checkpoint?.route ?? request.requestedRoute)
         let route = routing.route
         var assessment = modelMultimodalAssessment(
             provider: route.provider,
@@ -90,6 +85,9 @@ extension AIService {
         {
             let names = Set(exposedTools(request))
             configuration.tools = configuration.tools.filter { names.contains($0.name) }
+        }
+        if WebSearchService.consent(in: defaults) == .disabled {
+            configuration.tools.removeAll { $0.name == .webSearch }
         }
         let systemPrompt = configuration.systemPrompt
         let selectedSkill = configuration.skills.first { $0.id == configuration.selectedSkillID }
@@ -276,9 +274,7 @@ extension AIService {
     ) -> [AgentToolName] {
         let restored = request.checkpoint?.restoredToolNames ?? []
         if !restored.isEmpty {
-            return AgentToolExposurePolicy.tools(
-                names: restored + [AgentToolName.askUserQuestions.rawValue, AgentToolName.readSessionMedia.rawValue]
-            )
+            return AgentToolExposurePolicy.tools(names: restored + AgentToolExposurePolicy.alwaysExposed.map(\.rawValue))
         }
         let shortcut = request.selectedShortcutID.flatMap {
             AgentInputShortcutStore.shortcut(id: $0, defaults: defaults)

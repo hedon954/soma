@@ -105,7 +105,8 @@ final class ConversationProcessingService {
         locationService: LocationContextService,
         selectedShortcutID: String? = nil,
         forceLocal: Bool = false,
-        promptScene: AgentPromptScene = .coach
+        promptScene: AgentPromptScene = .coach,
+        continuesPendingQuestion: Bool = false
     ) async -> Bool {
         let persistedAttachments: [MediaAttachmentReference]
         do {
@@ -121,7 +122,11 @@ final class ConversationProcessingService {
             locationService: locationService,
             selectedShortcutID: selectedShortcutID,
             forceLocal: forceLocal,
-            promptScene: promptScene
+            promptScene: promptScene,
+            continuation: continuesPendingQuestion
+                ? AgentTurnContinuationBuilder.pendingQuestion(sessionID: context.session.id, in: context.modelContext)
+                .flatMap { AgentTurnContinuationBuilder.make(from: $0.0, request: $0.1, answer: text, source: .composer, in: context.modelContext) }
+                : nil
         )
     }
 
@@ -134,11 +139,13 @@ final class ConversationProcessingService {
         selectedShortcutID: String?,
         forceLocal: Bool,
         questionAction: AgentQuestionAction? = nil,
-        promptScene: AgentPromptScene = .coach
+        promptScene: AgentPromptScene = .coach,
+        continuation: AgentTurnContinuation? = nil
     ) -> Bool {
+        let inherited = continuation?.isExplicit == true ? continuation : nil
         // ADR 0045：发送不再以 LLM 当前可用为前提，也不因为已有任务在途而拒绝。
         let useRemote = questionAction == nil && !forceLocal && RemoteAgentPreference.isEnabled()
-        let selectedShortcut = selectedShortcutID.flatMap {
+        let selectedShortcut = (inherited?.shortcutID ?? selectedShortcutID).flatMap {
             AgentInputShortcutStore.shortcut(id: $0)
         }
 
@@ -147,15 +154,16 @@ final class ConversationProcessingService {
             : text
         let submittedAt = Date.now
         let turnID = UUID()
-        let businessDate = context.businessDate(for: text, turnSentAt: submittedAt)
+        let backfill = context.mealBackfill
+            ?? inherited.flatMap { AgentTurnContinuationBuilder.job(turnID: $0.rootTurnID, in: context.modelContext)?.contextSnapshot?.mealBackfill }
+        let businessDate = inherited?.businessDate
+            ?? backfill.map { BusinessDateResolver.startOfDay($0.day, in: context.session.businessTimeZone) } ?? context.businessDate
         let contextEnvelope = AgentTurnContextBuilder.build(
             turnID: turnID,
-            userText: text,
-            hasCurrentMedia: !persistedAttachments.isEmpty,
             turnSentAt: submittedAt,
             businessSummary: context.structuredContext(
                 for: businessDate,
-                selectedSkillID: selectedShortcut?.skillID
+                referenceTime: submittedAt
             ),
             effectiveBusinessDate: businessDate,
             sessionID: context.session.id,
@@ -189,8 +197,8 @@ final class ConversationProcessingService {
             effectiveBusinessDate: businessDate,
             businessTimeZone: context.session.businessTimeZone,
             // PRD 033：快捷按钮绑定的 Skill 在发送时冻结，之后改配置不影响在途 Turn。
-            selectedSkillID: selectedShortcut?.skillID,
-            selectedShortcutID: selectedShortcut?.id,
+            selectedSkillID: inherited == nil ? selectedShortcut?.skillID : inherited?.skillID,
+            selectedShortcutID: inherited == nil ? selectedShortcut?.id : inherited?.shortcutID,
             createdAt: submittedAt
         )
 
@@ -199,9 +207,14 @@ final class ConversationProcessingService {
             defaults: context.ai.defaults,
             selectedSkillID: job.selectedSkillID,
             selectedShortcutID: job.selectedShortcutID,
-            scene: promptScene
+            scene: promptScene,
+            overrideTools: inherited.flatMap { $0.toolNames.isEmpty ? nil : $0.toolNames.compactMap(AgentToolName.init(rawValue:)) }
         )
         job.contextSnapshot = frozenContext
+        var continuation = continuation
+        continuation?.noteWebSearchConsent(context.ai.webSearch.consent)
+        job.apply(continuation)
+        job.apply(backfill: backfill)
 
         if let questionAction {
             job.executionKind = .deterministicQuestion

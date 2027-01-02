@@ -3,50 +3,52 @@ import Foundation
 import SwiftData
 import XCTest
 
+/// ADR 0176：意图由模型判断，本机只守住执行、只读边界和幂等。
 @MainActor
 final class AgentWriteGuardTests: XCTestCase {
-    func testExplicitMergeAuthorizesDeletingMergedRecords() {
-        XCTAssertTrue(RecordDeletionPolicy.hasExplicitIntent("合并成一条数据"))
-        XCTAssertTrue(RecordDeletionPolicy.hasExplicitIntent("把这两条并成一条"))
-        XCTAssertTrue(RecordDeletionPolicy.hasExplicitIntent("删掉早上那条"))
-        XCTAssertFalse(RecordDeletionPolicy.hasExplicitIntent("这是一顿。你应该直接用标品里面的数据"))
+    func testDeletionDependsOnExistenceOnly() throws {
+        let store = try ToolHarness()
+        let created = try store.run(.createBodyEntry, ["weight": 60])
+        let id = try XCTUnwrap(created.recordRefs?.first?.recordID)
+        XCTAssertTrue(try store.run(.deleteBodyEntry, ["record_id": id], text: "刚才那条去掉").ok)
+        XCTAssertTrue(try store.all(BodyEntry.self).isEmpty)
+        XCTAssertFalse(try store.run(.deleteBodyEntry, ["record_id": id]).ok)
     }
 
-    func testRenameNeedsLibraryIntentOnlyWhenExerciseHasHistory() {
-        XCTAssertTrue(ExerciseRenamePolicy.allowsRename(sourceText: "不是这个 是坐姿绳索二头弯举", linkedWorkoutCount: 0))
-        XCTAssertFalse(ExerciseRenamePolicy.allowsRename(sourceText: "不是这个 是坐姿绳索二头弯举", linkedWorkoutCount: 3))
-        XCTAssertTrue(ExerciseRenamePolicy.allowsRename(sourceText: "把动作库里的绳索弯举改名为绳索二头弯举", linkedWorkoutCount: 3))
-        XCTAssertTrue(ExerciseRenamePolicy.allowsRename(sourceText: "这个动作重命名一下", linkedWorkoutCount: 3))
+    func testHealthImportedBodyStaysReadOnly() throws {
+        let store = try ToolHarness()
+        let entry = BodyEntry(weight: 60, externalSource: BodyMassImportIdentity.externalSource)
+        entry.businessID = 7
+        store.context.insert(entry)
+        try store.context.save()
+        XCTAssertEqual(try store.run(.updateBody, ["record_id": 7, "weight": 61]).code, "read_only_record")
+        XCTAssertEqual(try store.run(.deleteBodyEntry, ["record_id": 7]).code, "read_only_record")
+        XCTAssertEqual(try store.all(BodyEntry.self).map(\.weight), [60])
     }
 
-    func testUpdateExerciseRejectsRenamingHistoryWithoutLibraryIntent() throws {
-        let container = try ModelContainer(
-            for: Schema(SomaDataSchema.models),
-            configurations: [ModelConfiguration(isStoredInMemoryOnly: true)]
-        )
-        let context = ModelContext(container)
-        let exercise = ExerciseDefinition(canonicalName: "绳索弯举")
-        exercise.workoutEntryIDs = [UUID()]
-        context.insert(exercise)
-        try BusinessIDAllocator.assign(exercise, namespace: "exercise", in: context)
-        try context.save()
-        let exerciseID = try XCTUnwrap(exercise.businessID)
+    func testIdenticalWritesAcrossTurnsAreIndependentButReplayIsIdempotent() async throws {
+        let harness = try ConversationHarness([
+            ConversationHarness.tool("create_body_entry", ["weight": 60]),
+            ConversationHarness.tool("create_body_entry", ["weight": 60]), .text(["好"]),
+            ConversationHarness.tool("create_body_entry", ["weight": 60]), .text(["好"]),
+            ConversationHarness.tool("create_body_entry", ["weight": 95]), .text(["好"])
+        ])
+        try await harness.send("跟昨天一样，体重 60")
+        XCTAssertEqual(try harness.store.all(BodyEntry.self).count, 1)
+        try await harness.send("又量了一次")
+        try await harness.send("体重 95")
+        let entries = try harness.store.all(BodyEntry.self)
+        XCTAssertEqual(entries.compactMap(\.weight).sorted(), [60, 60, 95])
+        XCTAssertTrue(entries.allSatisfy { Calendar.current.isDateInToday($0.date) })
+    }
 
-        let rejected = ConversationRecorder.updateExercise(
-            AgentToolArguments(exerciseID: exerciseID, exerciseName: "坐姿绳索弯举"),
-            sourceText: "不是这个 是坐姿绳索二头弯举",
-            in: context
-        )
-        XCTAssertFalse(rejected.ok)
-        XCTAssertEqual(rejected.code, "rename_requires_library_intent")
-        XCTAssertEqual(exercise.canonicalName, "绳索弯举")
-
-        let renamed = ConversationRecorder.updateExercise(
-            AgentToolArguments(exerciseID: exerciseID, exerciseName: "绳索二头弯举"),
-            sourceText: "把动作库里这个动作改名为绳索二头弯举",
-            in: context
-        )
-        XCTAssertTrue(renamed.ok)
-        XCTAssertEqual(exercise.canonicalName, "绳索二头弯举")
+    func testGymMatchesOnlyTheSameNormalizedName() throws {
+        let store = try ToolHarness()
+        try store.run(.updateGym, ["gym_name": "Iron Club"])
+        try store.run(.updateGym, ["gym_name": " iron  club "])
+        XCTAssertEqual(try store.all(GymProfile.self).count, 1)
+        XCTAssertFalse(try store.run(.switchGym, ["gym_name": "Iron"]).ok)
+        try store.run(.updateGym, ["gym_name": "Iron Club East"])
+        XCTAssertEqual(try store.all(GymProfile.self).count, 2)
     }
 }

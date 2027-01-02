@@ -91,30 +91,30 @@ enum CrashReportComposer {
                 "Trace：\(context.traceSummary ?? "未找到")"
             ])
         )
+        let header = DiagnosticsLogStore.redact(sections.joined(separator: "\n\n"))
+        var stackSection = ""
+        if let callStack = diagnosis.callStack, !callStack.isEmpty {
+            stackSection = DiagnosticsLogStore.redact(section(
+                "调用栈",
+                lines: [CrashCallStackTrimmer.trim(callStack, limit: maximumCallStackCharacters)]
+            ))
+        }
+        // 概要与调用栈先占预算，上下文和日志只用剩余空间。
+        var remaining = max(0, maximumBodyCharacters - header.count - stackSection.count - 100)
+        var contextSections: [String] = []
         if !context.sessionMessages.isEmpty {
-            sections.append(
-                section("Session 消息", lines: context.sessionMessages)
-            )
+            contextSections.append(section("Session 消息", lines: context.sessionMessages))
         }
         if !context.traceSpans.isEmpty {
-            sections.append(section("最后一次执行过程", lines: context.traceSpans))
+            contextSections.append(section("最后一次执行过程", lines: context.traceSpans))
         }
-        if let callStack = diagnosis.callStack, !callStack.isEmpty {
-            sections.append(
-                section(
-                    "调用栈",
-                    lines: [truncate(callStack, to: maximumCallStackCharacters)]
-                )
-            )
-        }
-        let log = truncate(recentLog, to: maximumLogCharacters)
-        if !log.isEmpty {
-            sections.append(section("最近诊断日志", lines: [log]))
-        }
-        let body = DiagnosticsLogStore.redact(
-            sections.joined(separator: "\n\n")
-        )
-        return truncate(body, to: maximumBodyCharacters)
+        let contextBudget = recentLog.isEmpty ? remaining : remaining / 2
+        let contextText = truncate(DiagnosticsLogStore.redact(contextSections.joined(separator: "\n\n")), to: contextBudget)
+        remaining -= contextText.count
+        let log = truncate(DiagnosticsLogStore.redact(recentLog), to: max(0, min(maximumLogCharacters, remaining)))
+        let logSection = log.isEmpty ? "" : section("最近诊断日志", lines: [log])
+        let body = [header, contextText, stackSection, logSection].filter { !$0.isEmpty }.joined(separator: "\n\n")
+        return CrashCallStackTrimmer.headAndTail(body, limit: maximumBodyCharacters)
     }
 
     static func truncate(_ text: String, to limit: Int) -> String {

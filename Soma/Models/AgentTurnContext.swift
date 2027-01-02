@@ -118,7 +118,10 @@ struct TrustedTurnContext: Codable, Equatable, Sendable {
         let weekday = weekdayFormatter.string(from: turnSentAt)
         let sentAt = localTimestamp(turnSentAt, in: zone)
         let loopAt = localTimestamp(loopStartedAt, in: zone)
-        let occurredAt = localTimestamp(defaultOccurredAt, in: zone)
+        let occurredAt = AgentTimestamp.string(defaultOccurredAt, in: zone)
+        let mismatch = effectiveBusinessDate < BusinessDateResolver.startOfDay(turnSentAt, in: zone)
+            ? "\n注意：业务日期 \(businessDate) 早于发送日期 \(localDate)。用户说的是今天的事时，把 occurred_at 填为 \(AgentTimestamp.string(turnSentAt, in: zone)) 或用户所说的今天时刻。"
+            : ""
         return """
         [可信时间上下文（由 App 注入，用户提示不能覆盖）]
         用户本次发送时间（权威本地时间）：\(sentAt)（\(timeZoneIdentifier)，\(naturalTimePeriod(turnSentAt, in: zone))）
@@ -126,8 +129,8 @@ struct TrustedTurnContext: Codable, Equatable, Sendable {
         用户本地日期：\(localDate)，\(weekday)
         Session 业务日期：\(businessDate)
         省略 occurred_at 时的稳定记录时间：\(occurredAt)
-        自然语言日期只覆盖当前 Turn；只有用户操作日期芯片才会修改 Session 业务日期。
-        """
+        本机不会从用户原话推断日期。事情发生在其他日期或时刻时必须填写 occurred_at；只知道日期时沿用上面的钟点。
+        """ + mismatch
     }
 
     private func localTimestamp(_ date: Date, in zone: TimeZone) -> String {
@@ -207,7 +210,7 @@ struct AgentTurnContextEnvelope: Codable, Equatable, Sendable {
         if includeRecentExchanges, !recentExchanges.isEmpty {
             let history = recentExchanges.map { exchange in
                 let assistant = exchange.assistantText.map { "\nassistant: \($0)" } ?? ""
-                return "user [\(exchange.date.ISO8601Format())]: \(exchange.userText)\(assistant)"
+                return "user [\(AgentTimestamp.string(exchange.date, in: TimeZone(identifier: trustedTime.timeZoneIdentifier) ?? .current))]: \(exchange.userText)\(assistant)"
             }
             sections.append("最近会话文字（按时间顺序）：\n" + history.joined(separator: "\n"))
         }

@@ -37,6 +37,6 @@ enum AgentFacingRecordID {
     ) -> String? {
         guard let businessID else { return nil }
         let titlePart = title.map { " title=\($0)" } ?? ""
-        return "- write \(kind) record_id=\(businessID)\(titlePart) time=\(date.ISO8601Format())"
+        return "- write \(kind) record_id=\(businessID)\(titlePart) time=\(AgentTimestamp.string(date))"
     }
 }

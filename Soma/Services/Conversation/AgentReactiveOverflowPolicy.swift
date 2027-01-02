@@ -151,8 +151,6 @@ extension ConversationProcessingService {
         let refreshed = await prepareHistory(
             excludingTurnID: turnID,
             currentFrameCount: media.frames.count,
-            currentText: userMessage.text,
-            hasCurrentMedia: !media.attachments.isEmpty,
             selectedHistoricalTurnIDs: nil,
             context: context,
             includeHistory: true,

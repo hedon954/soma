@@ -13,21 +13,21 @@
 | --- | --- | --- | --- |
 | [0096](0096-cannot-delete-unused-exercise.md) | 已修复，模拟器待复验 | 动作库不能删除未被引用的多余动作 | 无引用可删，有训练或课程引用时阻止 |
 | [0095](0095-meal-card-shows-latest-portion.md) | 已修复 | 修改饮食份量后先前卡片也显示新值 | 历史卡保留当时快照，详情和进展读当前餐 |
-| [0094](0094-incline-walk-creates-duplicate-exercise.md) | 已修复，真实模型待复验 | 记录爬坡走时忽略已有动作并重复建档 | 唯一已有动作复用原 ID，多候选不新建 |
+| [0094](0094-incline-walk-creates-duplicate-exercise.md) | 已由 ADR 0177 修订 | 记录爬坡走时忽略已有动作并重复建档 | 搜索召回相近候选，复用由模型判断 |
 | [0093](0093-first-meal-skips-food-profile-cards.md) | 已修复，真实模型待复验 | 同一餐首次记录多款包装食品时漏掉标品确认卡 | 未建档标品当轮逐款推荐，同一规格只留一张卡 |
 | [0092](0092-missing-meal-calories-unlabeled-subtotal.md) | 已修复 | 一项大卡为空或为零时进展页不显示热量差 | 每项大卡必填，0 可保存，热量差继续显示 |
-| [0091](0091-weight-overwrite-before-anomaly-confirm.md) | 已修复 | 体重异常变动先覆盖记录再提示 | 未确认不写入，确认后只更新原记录 |
+| [0091](0091-weight-overwrite-before-anomaly-confirm.md) | 已由 ADR 0176 修订 | 体重异常变动先覆盖记录再提示 | 异常体重由模型在写入前确认 |
 | [0090](0090-weight-without-unit-assumed-pounds.md) | 已修复，真实模型待复验 | 体重未写单位时被按磅换算保存 | 提示词按斤或 kg 结合语境判断，禁止理解成磅 |
 | [0089](0089-food-profile-serving-creates-new-card.md) | 已修复，真实模型待复验 | 补充常吃标品单份容量时重新生成建档卡 | 同规格只留最新确认卡，已保存则更新原档案 |
 | [0088](0088-composer-attachment-hides-suggestions.md) | 已修复 | 附图后输入区联想被附件条替换 | 附件与联想同时可见，点选只替换末尾片段 |
 | [0087](0087-coach-markdown-table-collapsed.md) | 已修复 | 教练回复中的 Markdown 表格连成正文 | 表头与数据列对应，重进会话排版一致 |
-| [0086](0086-coach-claims-save-without-write.md) | 已修复 | 未执行饮食写入时教练仍回复已记下 | 无成功写入时改写保存声称、成功写入保持原回执 |
+| [0086](0086-coach-claims-save-without-write.md) | 已由 ADR 0176 修订 | 未执行饮食写入时教练仍回复已记下 | 回复原样展示，写入以记录卡为准 |
 | [0085](0085-settings-feedback-keyboard-covers-send.md) | 已修复，真机中文输入法待复验 | 设置页反馈附图后键盘遮住发送按钮 | 浅深色附图键盘下发送可点 |
 | [0084](0084-nutrition-correction-skips-profile-card.md) | 已修复，真实模型待复验 | 跨轮纠正营养表后没有标品保存卡 | 后一次同规格草稿替换前一次 |
 | [0083](0083-workout-card-cannot-correct-sets.md) | 已修复 | 训练记录卡上的 ×N 不能直接改组数 | 可编辑 ×N，3 改成 4 后详情重读 |
 | [0082](0082-workout-plus-set-undercount.md) | 已修复，真实模型待复验 | 「N×M组 + 末组」被收成 M 组 | 四组入参原样落盘 |
 | [0081](0081-coach-exercise-suggestion-misses-latest-record.md) | 已修复，真机待复验 | 教练动作联想漏匹配、点选草稿过细或为空 | 双向索引 `.last` 直取、全量多级模糊匹配、紧凑摘要、性能门禁 |
-| [0080](0080-image-context-lost-on-next-turn.md) | 已修复，真机待复验 | 下一句不带附件时读不到窗口内的历史图片 | 窗口内回读、新附件不回放、缺原件不阻断文字 |
+| [0080](0080-image-context-lost-on-next-turn.md) | 已修复，真机待复验 | 下一句不带附件时读不到窗口内的历史图片 | 窗口内媒体保留、缺原件不阻断文字；窗口外由模型按需读取（ADR 0176） |
 | [0079](0079-feedback-composer-visibility-and-success.md) | 已修复，真机待复验 | 键盘挡住逐回复反馈的发送按钮，设置反馈确认层无法自动退出 | 双主题多行输入直接发送、设置页连续发送 |
 | [0078](0078-exercise-muscle-map-missing.md) | 已修复 | 新动作缺少受力标注时，训练详情和分享只有轮廓 | ID 校验、旧库补齐、有效标注保护、分享汇总 |
 | [0077](0077-meal-backfill-dismissal-lifetime.md) | 已修复 | 同一天重新进入教练后仍隐藏缺餐提醒 | 关闭、跨 Tab 和前后台重进、处理全部待补餐次 |
@@ -92,7 +92,7 @@
 | [0036](0036-long-stream-continuous-text-and-completion-cliff.md) | 已修复，待 Release 真机量化复验 | 无换行正文尾块失控，完成态同步 Markdown 解析导致性能悬崖 | 单一 TextKit 增量文本面、后台 Markdown、真实完成夹具与真机 Trace |
 | [0037](0037-insights-snapshot-stale-and-overfetch.md) | 已修复，待 Release 真机交互复验 | 进展快照遗漏后台保存、失败永久空白且纯计数物化完整模型 | revision 状态机、同容器失效、fetchCount 压力测试与失败重试 |
 | [0038](0038-source-workouts-missing-plan-execution.md) | 已修复 | 当日训练生成计划后没有形成一次计划执行历史 | 来源 ID、完成 Session 物化与原始记录保留测试 |
-| [0039](0039-meal-occurrence-and-duration-target-truth.md) | 已修复 | 模型参数把 18 点饮食改成午餐，时长动作退化为次数 | 本地时钟餐次、用户显式覆盖与 duration seconds 测试 |
+| [0039](0039-meal-occurrence-and-duration-target-truth.md) | 已由 ADR 0178 修订 | 模型参数把 18 点饮食改成午餐，时长动作退化为次数 | 餐次由模型必填、本地时间输出与 duration seconds 测试 |
 | [0040](0040-hidden-coach-subtree-tab-invalidation.md) | 已修复，待真机手感复验 | 隐藏教练子树随任意 Tab 交互整体重算，双击教练整页重建且切回不显示最新消息 | 稳定教练根入参、环境键激活态、根感知再选、Equatable 气泡与 `perf-check` 静态门禁 |
 | [0041](0041-bounded-gym-display-query-used-for-mutation.md) | 已修复 | 健身房展示上限被写路径复用，导致隐藏馆无法切换、重复建馆或留下多个当前馆 | 写路径全量身份集合、馆内器械谓词、共享激活/删除 Store 与越界压力测试 |
 | [0042](0042-exercise-editor-eager-merge-query-hang.md) | 已修复并通过真机交互验收 | 动作编辑页提前查询并物化全部合并候选，动作库较大时直接卡死 | 500 条虚构动作 UI 回归、保存时查重与真机交互复验 |

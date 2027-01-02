@@ -34,6 +34,9 @@ struct PersonalDataSnapshot: Codable, Equatable, Sendable {
     var agentEvents: [PersistentAgentEventDTO]?
     var energyContexts: [EnergyContextDTO]? = nil
     var energyEvidence: [EnergyEvidenceDTO]? = nil
+    var coachMemories: [CoachMemoryDTO]? = nil
+    var trainingDayIndexes: [TrainingDayIndexDTO]? = nil
+    var trainingArrangements: [TrainingArrangementDTO]? = nil
 
     var referencedMediaPaths: Set<String> {
         var paths = Set<String>()
@@ -90,7 +93,7 @@ struct PersonalDataSnapshot: Codable, Equatable, Sendable {
     ) throws -> PersonalDataSnapshot {
         let contexts = try context.fetch(FetchDescriptor<EnergyContextEntry>()).map(EnergyContextDTO.init)
         let evidence = try context.fetch(FetchDescriptor<EnergyEvidenceEntry>()).map(EnergyEvidenceDTO.init)
-        return try PersonalDataSnapshot(
+        var snapshot = try PersonalDataSnapshot(
             createdAt: now,
             externalSyncCursors: context.fetch(FetchDescriptor<ExternalSyncCursor>())
                 .map(ExternalSyncCursorDTO.init),
@@ -151,6 +154,8 @@ struct PersonalDataSnapshot: Codable, Equatable, Sendable {
             energyContexts: contexts.isEmpty ? nil : contexts,
             energyEvidence: evidence.isEmpty ? nil : evidence
         )
+        try snapshot.captureCoachModels(from: context)
+        return snapshot
     }
 
     @MainActor
@@ -167,6 +172,7 @@ struct PersonalDataSnapshot: Codable, Equatable, Sendable {
             for entry in energyEvidence ?? [] {
                 entry.insert(in: context)
             }
+            insertCoachModels(in: context)
             insertProfileModels(
                 in: context,
                 mediaPathMapping: mediaPathMapping

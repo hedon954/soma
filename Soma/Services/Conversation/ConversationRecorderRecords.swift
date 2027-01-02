@@ -90,25 +90,6 @@ extension ConversationRecorder {
             legacyKind: mediaKind,
             legacyPath: mediaPath
         )
-        if let duplicate = AgentBusinessKeyDeduper.matchingWorkout(
-            exerciseID: definition.id,
-            date: sourceDate,
-            setEntries: setEntries,
-            sets: arguments.sets,
-            reps: arguments.reps,
-            weight: arguments.weight,
-            excludingTurnID: sourceTurnID,
-            in: context
-        ) {
-            return .success(
-                AgentBusinessKeyDeduper.suspectedDuplicateMessage(
-                    kind: "训练",
-                    recordID: duplicate.businessID ?? 0
-                ),
-                recordRefs: [workoutReference(duplicate)],
-                recordType: .workout
-            )
-        }
         let created = WorkoutEntry(
             date: sourceDate,
             exercise: exercise,
@@ -155,7 +136,7 @@ extension ConversationRecorder {
         let entry = created
         var summary = [exercise]
         if let setEntries, !setEntries.isEmpty {
-            summary.append(workoutSetSummary(setEntries))
+            summary.append(WorkoutReceiptFormatter.text(entry.setEntries, fallbackRest: entry.restSeconds))
         } else {
             if let sets = arguments.sets {
                 summary.append("\(sets) 组")
@@ -167,7 +148,7 @@ extension ConversationRecorder {
                 summary.append(weight)
             }
         }
-        if let rest = arguments.restSeconds {
+        if setEntries?.isEmpty != false, let rest = arguments.restSeconds {
             summary.append("间歇 \(rest) 秒")
         }
         let calorieSummary = arguments.calories.map { "；用户提供消耗 \($0) kcal" } ?? calorieEstimate.map {
@@ -187,6 +168,7 @@ extension ConversationRecorder {
         }()
         return .success(
             "已记录训练：\(summary.joined(separator: "，"))\(calorieSummary)。",
+            data: workoutResultData(entry),
             recordRefs: [workoutReference(entry)],
             recordType: .workout
         )
@@ -222,12 +204,8 @@ extension ConversationRecorder {
         case let .items(resolved): items = resolved
         case let .failure(result): return result
         }
-        let backfill = MealBackfillTarget.parse(prompt: sourceText, reference: .now)
-        let date = backfill.map { target in
-            BusinessDateResolver.defaultOccurredAt(turnSentAt: sourceDate, businessDate: target.day, timeZone: .current)
-        } ?? sourceDate
-        let explicitType = backfill?.meal ?? explicitMealType(in: sourceText)
-        let mealType = explicitType ?? inferredMealType(at: date)
+        guard let mealType = arguments.mealType.flatMap(MealType.init(rawValue:)) else { return invalidMealType }
+        let date = sourceDate
         let resolvedMedia = resolvedMediaAttachments(
             mediaAttachments,
             legacyKind: mediaKind,
@@ -263,10 +241,7 @@ extension ConversationRecorder {
             .trimmed.prefix(500).description ?? ""
         context.insert(created)
         do {
-            created.mealTypeConfirmed = explicitType != nil
-            if explicitType != nil {
-                try MealCoverageStore.setSkipped(false, meal: mealType, day: date, in: context, save: false)
-            }
+            try MealCoverageStore.setSkipped(false, meal: mealType, day: date, in: context, save: false)
             try BusinessIDAllocator.assign(created, namespace: "meal", in: context)
             try context.save()
             MealCardSnapshotStore.capture(
@@ -304,14 +279,6 @@ extension ConversationRecorder {
         if let weight = arguments.weight, !(0 ... 500).contains(weight) {
             return .failure("weight 必须在 0 到 500kg 之间。")
         }
-        if let failure = BodyWeightChangeGuard.rejectionIfNeeded(
-            candidateKG: arguments.weight,
-            excluding: nil,
-            sourceText: sourceText,
-            in: context
-        ) {
-            return failure
-        }
         if let bodyFat = arguments.bodyFat, !(0 ... 100).contains(bodyFat) {
             return .failure("body_fat 必须在 0 到 100 之间。")
         }
@@ -326,22 +293,6 @@ extension ConversationRecorder {
             legacyKind: mediaKind,
             legacyPath: mediaPath
         )
-        if let duplicate = AgentBusinessKeyDeduper.matchingBody(
-            weight: arguments.weight,
-            bodyFat: arguments.bodyFat,
-            date: sourceDate,
-            excludingTurnID: sourceTurnID,
-            in: context
-        ) {
-            return .success(
-                AgentBusinessKeyDeduper.suspectedDuplicateMessage(
-                    kind: "身体",
-                    recordID: duplicate.businessID ?? 0
-                ),
-                recordRefs: [bodyReference(duplicate)],
-                recordType: .body
-            )
-        }
         let created = BodyEntry(
             date: sourceDate,
             weight: arguments.weight,
@@ -476,9 +427,15 @@ extension ConversationRecorder {
                 in: context
             )
         }
-        try? context.save()
+        do {
+            try context.save()
+        } catch {
+            context.rollback()
+            return .failure("训练记录未更新，请重试。", code: "save_failed")
+        }
         return .success(
             "已更新训练\(AgentFacingRecordID.trailing(entry.businessID))：\(workoutSummary(entry))。",
+            data: workoutResultData(entry),
             recordRefs: [workoutReference(entry)],
             recordType: .workout
         )
@@ -513,9 +470,7 @@ extension ConversationRecorder {
         }
         let requestedMealType: MealType?
         if let rawType = arguments.mealType {
-            guard let parsed = MealType(rawValue: rawType) ?? explicitMealType(in: rawType) else {
-                return .failure("meal_type 必须是早餐、午餐、下午点心、晚餐或加餐。")
-            }
+            guard let parsed = MealType(rawValue: rawType) else { return invalidMealType }
             requestedMealType = parsed
         } else {
             requestedMealType = nil
@@ -526,14 +481,8 @@ extension ConversationRecorder {
         if let occurredAt {
             entry.date = occurredAt
         }
-        if let explicitType = explicitMealType(in: sourceText) {
-            entry.mealType = explicitType
-            entry.mealTypeConfirmed = true
-        } else if let requestedMealType {
+        if let requestedMealType {
             entry.mealType = requestedMealType
-            entry.mealTypeConfirmed = true
-        } else if occurredAt != nil, entry.mealTypeConfirmed != true {
-            entry.mealType = inferredMealType(at: entry.date)
         }
         entry.title = arguments.title?.trimmed.nilIfEmpty ?? entry.title
         if arguments.items == nil {
@@ -572,9 +521,7 @@ extension ConversationRecorder {
             )
         )
         do {
-            if entry.mealTypeConfirmed == true {
-                try MealCoverageStore.setSkipped(false, meal: entry.mealType, day: entry.date, in: context, save: false)
-            }
+            try MealCoverageStore.setSkipped(false, meal: entry.mealType, day: entry.date, in: context, save: false)
             try context.save()
             MealCardSnapshotStore.capture(
                 entry,
@@ -611,19 +558,12 @@ extension ConversationRecorder {
         guard let entry = bodyEntry(businessID: id, in: context) else {
             return .failure("没有找到指定身体记录，请重新查询。")
         }
+        guard !entry.isHealthImported else { return readOnlyHealthBody }
         if let occurredAt {
             entry.date = occurredAt
         }
         if let weight = arguments.weight, !(0 ... 500).contains(weight) {
             return .failure("weight 必须在 0 到 500kg 之间。")
-        }
-        if let failure = BodyWeightChangeGuard.rejectionIfNeeded(
-            candidateKG: arguments.weight,
-            excluding: entry.businessID,
-            sourceText: sourceText,
-            in: context
-        ) {
-            return failure
         }
         if let bodyFat = arguments.bodyFat, !(0 ... 100).contains(bodyFat) {
             return .failure("body_fat 必须在 0 到 100 之间。")
@@ -657,45 +597,52 @@ extension ConversationRecorder {
         )
     }
 
+    private static var readOnlyHealthBody: AgentToolResult {
+        .failure("这条身体记录来自 Apple 健康，只能读取，不能修改或删除。", code: "read_only_record", field: "record_id")
+    }
+
     static func deleteRecord(
         _ arguments: AgentToolArguments,
-        sourceText: String,
         in context: ModelContext
     ) -> AgentToolResult {
-        guard RecordDeletionPolicy.hasExplicitIntent(sourceText) else {
-            return .failure("只有用户在当前消息明确要求删除时才能删除记录。")
-        }
         guard let id = recordID(from: arguments),
               let type = arguments.recordType
         else {
             return .failure("delete_record 需要 record_type 和有效的 record_id。")
         }
 
-        switch type {
-        case "workout":
-            guard let entry = workout(businessID: id, in: context) else {
-                return .failure("没有找到指定训练记录，请重新查询。")
-            }
-            do {
+        let summary: String
+        do {
+            switch type {
+            case "workout":
+                guard let entry = workout(businessID: id, in: context) else {
+                    return .failure("没有找到指定训练记录，请重新查询。")
+                }
+                summary = "训练记录：\(workoutSummary(entry))"
                 try GuidedWorkoutRecordStore.delete(entry, in: context)
-            } catch {
-                return .failure("删除训练记录失败：\(error.localizedDescription)")
+            case "meal":
+                guard let entry = meal(businessID: id, in: context) else {
+                    return .failure("没有找到指定饮食记录，请重新查询。")
+                }
+                summary = "\(entry.mealType.rawValue)：\(entry.title)" + (entry.calories.map { "，约 \($0)kcal" } ?? "")
+                context.delete(entry)
+            case "body":
+                guard let entry = bodyEntry(businessID: id, in: context) else {
+                    return .failure("没有找到指定身体记录，请重新查询。")
+                }
+                guard !entry.isHealthImported else { return readOnlyHealthBody }
+                let facts = [entry.weight.map { String(format: "体重 %.1fkg", $0) }, entry.bodyFat.map { String(format: "体脂 %.1f%%", $0) }]
+                summary = "身体记录：" + (facts.compactMap { $0 }.joined(separator: "，").nilIfEmpty ?? "无数值")
+                context.delete(entry)
+            default:
+                return .failure("record_type 只支持 workout、meal 或 body。")
             }
-        case "meal":
-            guard let entry = meal(businessID: id, in: context) else {
-                return .failure("没有找到指定饮食记录，请重新查询。")
-            }
-            context.delete(entry)
-        case "body":
-            guard let entry = bodyEntry(businessID: id, in: context) else {
-                return .failure("没有找到指定身体记录，请重新查询。")
-            }
-            context.delete(entry)
-        default:
-            return .failure("record_type 只支持 workout、meal 或 body。")
+            try context.save()
+        } catch {
+            context.rollback()
+            return .failure("删除记录失败：\(error.localizedDescription)", code: "save_failed")
         }
-        try? context.save()
-        return .success("已删除指定\(type)记录；聊天原文与共享媒体仍然保留。")
+        return .success("已删除\(summary)。聊天原文与共享媒体仍然保留。")
     }
 }
 

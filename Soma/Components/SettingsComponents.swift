@@ -2,6 +2,7 @@ import SwiftUI
 
 enum SettingsRoute: Hashable {
     case llm
+    case webSearch
 }
 
 struct AIConfigurationReminder: View {
@@ -66,8 +67,10 @@ enum SettingsHomeItem: String, CaseIterable, Sendable {
     case bodyInfo
     case health
     case gym
+    case coachMemory
     case voiceCues
     case llm
+    case webSearch
     case dataBackup
     case taskProgress
     case backgroundProcessing
@@ -80,8 +83,10 @@ enum SettingsHomeItem: String, CaseIterable, Sendable {
         case .bodyInfo: "person.text.rectangle"
         case .health: "heart.text.square"
         case .gym: "building.2"
+        case .coachMemory: "brain"
         case .voiceCues: "speaker.wave.2"
         case .llm: "sparkles"
+        case .webSearch: "globe"
         case .dataBackup: "externaldrive"
         case .taskProgress: "waveform.path.ecg"
         case .backgroundProcessing: "server.rack"
@@ -95,7 +100,7 @@ enum SettingsHomeItem: String, CaseIterable, Sendable {
         switch self {
         case .bodyInfo, .privacy: .body
         case .gym, .voiceCues: .training
-        case .llm, .advanced: .intelligence
+        case .llm, .webSearch, .advanced, .coachMemory: .intelligence
         case .dataBackup, .appearance, .health: .data
         case .taskProgress: .notification
         case .backgroundProcessing: .background

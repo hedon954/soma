@@ -12,11 +12,9 @@ extension ConversationProcessingService {
     ) -> Bool {
         let submittedAt = Date.now
         let turnID = UUID()
-        let businessDate = context.businessDate(for: text, turnSentAt: submittedAt)
+        let businessDate = context.businessDate
         let contextEnvelope = AgentTurnContextBuilder.build(
             turnID: turnID,
-            userText: text,
-            hasCurrentMedia: false,
             turnSentAt: submittedAt,
             businessSummary: context.structuredContext(for: businessDate),
             effectiveBusinessDate: businessDate,
@@ -132,18 +130,15 @@ extension ConversationProcessingService {
         let submittedAt = Date.now
         let retryTurnID = userMessage.turnID ?? UUID()
         let previousJob = existingJobs.first { $0.userMessageID == userMessage.id }
-        let businessDate = context.businessDate(
-            for: userMessage.text,
-            turnSentAt: userMessage.date
-        )
+        let continuation = previousJob?.continuation
+        let backfill = previousJob?.contextSnapshot?.mealBackfill
+        let businessDate = (continuation?.isExplicit == true || backfill != nil ? previousJob?.effectiveBusinessDate : nil) ?? context.businessDate
         let contextEnvelope = AgentTurnContextBuilder.build(
             turnID: retryTurnID,
-            userText: userMessage.text,
-            hasCurrentMedia: !userMessage.mediaAttachments.isEmpty,
             turnSentAt: userMessage.date,
             businessSummary: context.structuredContext(
                 for: businessDate,
-                selectedSkillID: previousJob?.selectedSkillID
+                referenceTime: userMessage.date
             ),
             effectiveBusinessDate: businessDate,
             sessionID: context.session.id,
@@ -179,6 +174,8 @@ extension ConversationProcessingService {
             snapshot?.configuration = configuration
             job.contextSnapshot = snapshot
         }
+        job.apply(continuation)
+        job.apply(backfill: backfill)
         if previousJob?.executionKind == .deterministicQuestion {
             job.backend = .local
             job.executionKind = .deterministicQuestion

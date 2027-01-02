@@ -71,7 +71,10 @@ enum SomaDataSchema {
             BusinessIDSequence.self,
             ConversationCompactionSummary.self,
             MovementAssessment.self,
-            FoodProfile.self
+            FoodProfile.self,
+            CoachMemory.self,
+            TrainingDayIndex.self,
+            TrainingArrangement.self
         ]
     }
 }
@@ -525,6 +528,8 @@ enum BusinessIDAllocator {
         try assignAll(WorkoutEffort.self, namespace: "workout_effort", in: context)
         try assignAll(RecommendationSnapshot.self, namespace: "recommendation", in: context)
         try assignAll(PerformanceAnalysis.self, namespace: "performance_analysis", in: context)
+        try assignAll(CoachMemory.self, namespace: "coach_memory", in: context)
+        try assignAll(TrainingArrangement.self, namespace: "training_arrangement", in: context)
     }
 
     static func repairAndAssignAllIDs(in context: ModelContext) throws {
@@ -546,6 +551,8 @@ enum BusinessIDAllocator {
         try clearDuplicateIDs(WorkoutEffort.self, in: context)
         try clearDuplicateIDs(RecommendationSnapshot.self, in: context)
         try clearDuplicateIDs(PerformanceAnalysis.self, in: context)
+        try clearDuplicateIDs(CoachMemory.self, in: context)
+        try clearDuplicateIDs(TrainingArrangement.self, in: context)
         try assignMissingIDs(in: context)
     }
 

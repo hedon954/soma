@@ -202,6 +202,8 @@ struct GuidedWorkoutChrome: View {
                 }
                 Spacer()
 
+                GuidedTrainingDayEntry()
+
                 Button(action: onEnd) {
                     VStack(spacing: 3) {
                         Image(systemName: "ellipsis")

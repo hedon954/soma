@@ -1,5 +1,7 @@
 # 数据库结构与 ER 图
 
+- 后续修订：[ADR 0181](../adr/0181-training-day-index.md)（新增 `TrainingDayIndex` 与 `TrainingArrangement`）
+- 后续修订：[ADR 0179](../adr/0179-coach-correction-memory.md)（新增 `CoachMemory`）
 - 后续修订：[ADR 0173](../adr/0173-meal-card-historical-snapshot.md)（`CoachMessage.recordCardSnapshotsData` 饮食聊天卡当时快照）
 - 后续修订：[ADR 0161](../adr/0161-exercise-workout-bidirectional-index.md)（`ExerciseDefinition.workoutEntryIDsData` 动作与训练记录双向索引）
 - 后续修订：[ADR 0160](../adr/0160-local-food-profile-and-progress-grid.md)（新增本地常吃标品档案模型 `FoodProfile`）
@@ -14,7 +16,7 @@
 的 PostgreSQL。修改模型或 migration 时，必须在同一个变更中同步本文。
 
 - 状态：当前 schema 快照；与字段和注册模型门禁同步
-- 最近同步：2026-12-12
+- 最近同步：2027-01-02
 - SwiftData 注册来源：[`Soma/App/SomaApp.swift`](../../Soma/App/SomaApp.swift)
 - SwiftData 版本与启动迁移来源：[`Soma/Models/SomaDataMigration.swift`](../../Soma/Models/SomaDataMigration.swift)
 - SwiftData 字段来源：[`Soma/Models/`](../../Soma/Models)
@@ -48,7 +50,7 @@
 
 ## 设备端 SwiftData
 
-个人空间与演示空间各自使用独立 `ModelContainer`，当前注册完全相同的 33 个模型。两个空间
+个人空间与演示空间各自使用独立 `ModelContainer`，当前注册完全相同的 36 个模型。两个空间
 不能互相连接，也不启用 CloudKit。App 启动时先迁移个人空间、再迁移演示空间；两者均写入并
 复核当前 `DataMigrationMarker` 前，根界面与 Agent 队列都不会挂载。
 
@@ -130,6 +132,9 @@ WorkoutEntry.calorieScopeRaw 为新增可空字符串，明确 active / gross / 
 | <!-- schema-model: FoodProfile | id,businessID,canonicalName,variantSpec,aliasesData,referenceAmount,referenceUnitRaw,servingGrams,caloriesPerReference,proteinPerReference,carbsPerReference,fatPerReference,barcode,coverImagePath,mediaAttachmentsData,notes,updatedAt --> `FoodProfile` | `id: UUID`、`businessID: Int64?`、`canonicalName: String`、`variantSpec: String?`、`aliasesData: Data`、`referenceAmount: Double`、`referenceUnitRaw: String`、`servingGrams: Double?`、`caloriesPerReference: Double?`、`proteinPerReference: Double?`、`carbsPerReference: Double?`、`fatPerReference: Double?`、`barcode: String?`、`coverImagePath: String?`、`mediaAttachmentsData: Data`、`notes: String`、`updatedAt: Date` | ADR 0160 本地常吃标品营养档案；按 `(canonicalName, variantSpec, referenceAmount, referenceUnit)` 区分变体，配图持有独立本地媒体副本，个人/演示空间隔离。 |
 | <!-- schema-model: PersistentAgentEvent | eventKey,id,jobID,turnID,sequence,attemptNumber,kindRaw,payloadData,createdAt --> `PersistentAgentEvent` | `eventKey: String [unique]`、`id: UUID`、`jobID: UUID`、`turnID: UUID`、`sequence: Int`、`attemptNumber: Int`、`kindRaw: String`、`payloadData: Data`、`createdAt: Date` | Job 的语义事件日志；`jobID + sequence` 形成消费顺序，`eventKey` 负责幂等。 |
 | <!-- schema-model: ConversationCompactionSummary | sessionKey,id,sessionID,summary,coveredTurnIDsData,strategyRaw,updatedAt --> `ConversationCompactionSummary` | `sessionKey: String [unique]`、摘要、版本化覆盖 Turn / 内容指纹和策略 | Loop 前滚动替代超出最近 100 个完整来回或 200k 历史文本的内容；原生帧仍在 Job 上下文编码字段中。 |
+| <!-- schema-model: CoachMemory | id,businessID,kindRaw,topic,usage,conclusion,evidenceData,createdAt,updatedAt --> `CoachMemory` | `id: UUID`、`businessID: Int64?`、`kindRaw: String`、`topic: String`、`usage: String`、`conclusion: String`、`evidenceData: Data`、`createdAt: Date`、`updatedAt: Date` | ADR 0179 纠正记忆；进入备份与导出。 |
+| <!-- schema-model: TrainingDayIndex | dayKey,summary,natureRaw,tagsData,primaryTag,nextCandidatesData,manualFieldsRaw,inputFingerprint,generatedAt,statusRaw --> `TrainingDayIndex` | `dayKey: String [unique]`、`summary: String`、`natureRaw: String`、`tagsData: Data`、`primaryTag: String`、`nextCandidatesData: Data`、`manualFieldsRaw: String`、`inputFingerprint: String`、`generatedAt: Date?`、`statusRaw: String` | ADR 0181 训练日索引。 |
+| <!-- schema-model: TrainingArrangement | id,businessID,content,startDay,endDay,natureRaw,sourceTurnID,createdAt,dayType,isInferred --> `TrainingArrangement` | `id: UUID`、`businessID: Int64?`、`content: String`、`startDay: String`、`endDay: String`、`natureRaw: String?`、`sourceTurnID: UUID?`、`createdAt: Date`、`dayType: String?`、`isInferred: Bool?` | ADR 0181 训练安排。`dayType` 有值时表示某天要练的类型，`endDay` 为空即「下一次」，`createdAt` 为最后写入时间；`isInferred` 标记教练记录时的判断。 |
 | <!-- schema-model: DataMigrationMarker | key,schemaVersion,completedAt --> `DataMigrationMarker` | `key: String [unique]`、`schemaVersion: Int`、`completedAt: Date` | 每个数据空间独立的启动迁移完成证明。 |
 | <!-- schema-model: BusinessIDSequence | namespace,nextValue,updatedAt --> `BusinessIDSequence` | `namespace: String [unique]`、`nextValue: Int64`、`updatedAt: Date` | 每实体、每数据空间独立分配 Int64 业务 ID。 |
 
@@ -137,6 +142,8 @@ WorkoutEntry.calorieScopeRaw 为新增可空字符串，明确 active / gross / 
 
 | 字段 | Codable 载荷 |
 | --- | --- |
+| `CoachMemory.evidenceData` | `[CoachMemoryEvidence]`，最近 5 条依据 |
+| `TrainingDayIndex.tagsData` | `[TrainingDayTag]`；`nextCandidatesData` 为 `[String]` |
 | `ExternalSyncCursor.cursorData` | 外部 provider 自有 cursor 数据 |
 | `MealEntry.itemsData` | `[MealItem]`，每项包含稳定 ID、名称、可选份量、热量与三大宏量 |
 | 各记录与消息的 `mediaAttachmentsData` | `[MediaAttachmentReference]` |
@@ -157,7 +164,7 @@ WorkoutEntry.calorieScopeRaw 为新增可空字符串，明确 active / gross / 
 | `CoachMessage.locationData` | `LocationSnapshot` |
 | `AgentTrace.spansData` | `[AgentTraceSpan]` |
 | `AgentMutationReceipt.resultData` | `AgentToolResult` |
-| `AgentJob.contextSnapshotData` | `AgentJobContextSnapshot`：发送时 envelope、冻结 Prompt / Skill / Tool 配置、执行前业务快照，以及完成后可复用的原生 Turn 帧；不含密钥、媒体字节或 thinking。 |
+| `AgentJob.contextSnapshotData` | `AgentJobContextSnapshot`：发送时 envelope、冻结 Prompt / Skill / Tool 配置、执行前业务快照，以及完成后可复用的原生 Turn 帧，可选的澄清续接与补餐目标；不含密钥、媒体字节或 thinking。 |
 | `AgentJob.loopCheckpointData` | `AgentLoopCheckpoint`：未完成 Loop 的初始版本化输入、路由、厂商扩展配置及已完成 Tool 批次；恢复后清除。 |
 | `AgentJob.deterministicPayloadData` | `ExerciseQuickRecordDraft` |
 | `PersistentAgentEvent.payloadData` | `PersistentAgentEventPayload` |
