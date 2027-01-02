@@ -594,3 +594,4 @@ DailyActivityUITests 在 iPhone 17 Pro、iPhone 16e 和 iPad Pro 11-inch 各 2 �
 
 - #61 超长崩溃调用栈优先保留归因线程、含 App 帧的线程和镜像 UUID（`CrashCallStackTrimmerTests`）。原始崩溃仍待设备日志定位。
 - #63 发送后等待首字时新消息可见；距底计算扣除安全区，越界时拉回（`CoachMessageAutoScrollGateTests`、`ScriptedCoachUITests`）。
+- #58 系统提示、训练 Skill 与 `set_entries` 说明写明组数取紧挨「组」字的数字，并附「3×5组」「3组×5次」对照示例；deepseek-flash 复验通过。

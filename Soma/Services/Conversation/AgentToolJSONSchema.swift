@@ -542,7 +542,7 @@ extension AgentToolName {
     private func workoutSetEntries(_ description: String) -> JSONSchema {
         array(
             object([
-                "logical_set_index": integer("从 1 开始的逻辑组序号；左右两侧使用相同序号"),
+                "logical_set_index": integer("从 1 开始的逻辑组序号；左右两侧使用相同序号。「A×B组」共 B 组"),
                 "side": string(
                     "none=双侧同时或不区分，left/right=对应单侧 effort",
                     values: WorkoutEffortSide.allCases.map(\.rawValue)
@@ -551,7 +551,7 @@ extension AgentToolName {
                     "repetitions 只填 reps；duration 只填 duration_seconds",
                     values: WorkoutTargetKind.allCases.map(\.rawValue)
                 ),
-                "reps": integer("该组明确完成的次数"),
+                "reps": integer("该组明确完成的次数。「A×B组」中每组次数是 A"),
                 "duration_seconds": integer("按时长动作该组明确完成的秒数；与 reps 二选一"),
                 "external_weight_kg": number("必须填写；自重或无外负荷填 0，禁止省略"),
                 "rest_seconds": integer(
@@ -576,7 +576,9 @@ extension AgentToolName {
                 ),
                 "occurred_at": string("可选带时区 ISO-8601 发生时间；省略时使用 Job 冻结的默认记录时间"),
                 "set_entries": workoutSetEntries(
-                    "按实际顺序保存每组事实；外部重量与非最后逻辑组间歇必须填写，未说明时填 0。「N×M组 + K」必须写成 M 组 N 次再加 1 组 K 次"
+                    "按实际顺序保存每组事实；外部重量与非最后逻辑组间歇必须填写，未说明时填 0。组数永远取紧挨着「组」字的那个数字，另一个数字是每组次数，乘号写成 ×、x 或 * 都一样。「A×B组」是 B 组、每组 A 次，"
+                        + "例如「3×5组」是 5 组各 3 次，「6x2组」是 2 组各 6 次；「A组×B次」是 A 组、每组 B 次，例如「3组×5次」是 3 组各 5 次。写入前核对 set_entries 的组数等于「组」字前的数字。"
+                        + "「N×M组 + K」必须写成 M 组 N 次再加 1 组 K 次"
                 ),
                 "rest_seconds": integer("组间休息秒数；用户未说明时填 0"),
                 "duration_minutes": integer("用户明确提供的训练时长分钟数"),
