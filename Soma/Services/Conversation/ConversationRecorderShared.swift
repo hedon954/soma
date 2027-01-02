@@ -229,29 +229,16 @@ extension ConversationRecorder {
         return values.first
     }
 
-    static func workoutSetSummary(
-        _ entries: [WorkoutSetEvidence]
-    ) -> String {
-        entries.enumerated().map { index, entry in
-            switch (entry.externalWeightKG, entry.reps, entry.durationSeconds) {
-            case let (.some(weight), .some(reps), _):
-                "\(formatWeight(weight) ?? "\(weight)kg") × \(reps)次"
-            case let (.some(weight), _, .some(seconds)):
-                "\(formatWeight(weight) ?? "\(weight)kg") × \(seconds)秒"
-            case let (.some(weight), .none, .none):
-                "第\(index + 1)组 \(formatWeight(weight) ?? "\(weight)kg")"
-            case let (.none, .some(reps), _):
-                "第\(index + 1)组 \(reps)次"
-            case let (.none, _, .some(seconds)):
-                "第\(index + 1)组 \(seconds)秒"
-            case (.none, .none, .none):
-                "第\(index + 1)组"
-            }
-        }.joined(separator: "，")
-    }
-
     static func workoutSummary(_ workout: WorkoutEntry) -> String {
         var parts = [workout.exercise]
+        let entries = workout.setEntries
+        if WorkoutReceiptFormatter.hasVariedRest(entries) {
+            parts.append(WorkoutReceiptFormatter.text(entries))
+            if let calories = workout.estimatedCalories {
+                parts.append("约 \(calories)kcal")
+            }
+            return parts.joined(separator: "，")
+        }
         if let setEvidenceSummary = workout.setEvidenceSummary {
             parts.append(setEvidenceSummary)
         } else if let sets = workout.sets, let reps = workout.reps {
@@ -267,7 +254,7 @@ extension ConversationRecorder {
         if let weight = formatWeight(workout.weight) {
             parts.append(weight)
         }
-        if let rest = workout.restSeconds {
+        if let rest = WorkoutReceiptFormatter.runs(entries).compactMap(\.rest).first ?? workout.restSeconds {
             parts.append("间歇 \(rest) 秒")
         }
         if let calories = workout.estimatedCalories {

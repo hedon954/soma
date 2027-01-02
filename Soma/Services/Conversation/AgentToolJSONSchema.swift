@@ -601,7 +601,7 @@ extension AgentToolName {
                 "intensity": string("有证据的负荷判断"),
                 "feedback": string("有证据的动作反馈")
             ], required: ["exercise_id", "target_kind", "laterality", "set_entries"]),
-            description: "一次课的多条训练记录，每条绑定已有动作 ID；不要指定 record_id。最多 20 条。"
+            description: "一次课的多条训练记录，每条绑定已有动作 ID；同一动作连续的各组即使重量或间歇不同也写在同一条里；不要指定 record_id。最多 20 条。"
         )
     }
 

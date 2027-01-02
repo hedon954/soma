@@ -136,7 +136,7 @@ extension ConversationRecorder {
         let entry = created
         var summary = [exercise]
         if let setEntries, !setEntries.isEmpty {
-            summary.append(workoutSetSummary(setEntries))
+            summary.append(WorkoutReceiptFormatter.text(entry.setEntries, fallbackRest: entry.restSeconds))
         } else {
             if let sets = arguments.sets {
                 summary.append("\(sets) 组")
@@ -148,7 +148,7 @@ extension ConversationRecorder {
                 summary.append(weight)
             }
         }
-        if let rest = arguments.restSeconds {
+        if setEntries?.isEmpty != false, let rest = arguments.restSeconds {
             summary.append("间歇 \(rest) 秒")
         }
         let calorieSummary = arguments.calories.map { "；用户提供消耗 \($0) kcal" } ?? calorieEstimate.map {
