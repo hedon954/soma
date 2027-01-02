@@ -79,6 +79,7 @@ struct CoachSessionPage: View {
 
 struct CoachSessionView: View {
     @Environment(\.modelContext) var modelContext
+    @Environment(ConversationSessionHistory.self) private var sessionHistory
     @Environment(AIService.self) var ai
     @Environment(DataSpaceController.self) var dataSpace
     @Environment(ConversationProcessingService.self) var processor
@@ -338,9 +339,6 @@ struct CoachSessionView: View {
                     onRestoreAutomaticTitle: restoreAutomaticTitle,
                     onDeleteSession: deleteSession
                 )
-                .containerRelativeFrame(.horizontal) { width, _ in
-                    min(340, width * 0.84)
-                }
                 .transition(.move(edge: .leading))
             }
         }
@@ -930,6 +928,7 @@ extension CoachSessionView {
 
     private func openSessionDrawer() {
         composer.stopVoice()
+        sessionHistory.loadIfNeeded(in: modelContext)
         withAnimation(.snappy(duration: 0.24)) {
             sessionDrawerPresented = true
         }

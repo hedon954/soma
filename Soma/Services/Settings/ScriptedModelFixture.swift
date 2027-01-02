@@ -63,6 +63,13 @@ enum ScriptedModelFixture {
         for name in ["杠铃深蹲", "高位下拉"] {
             _ = try? ExerciseLibraryStore.resolveOrCreateExact(canonicalName: name, in: context)
         }
+        if let mode = ProcessInfo.processInfo.environment["SOMA_UI_DRAWER"] {
+            for index in 1 ... 16 {
+                let date = Date.now.addingTimeInterval(Double(-index) * 86400)
+                let title = mode == "grow" && index > 14 ? "这是一个用来检查抽屉变宽的虚构长标题" : nil
+                context.insert(ConversationSession(startedAt: date, updatedAt: date, title: title, businessDate: date))
+            }
+        }
         try? context.save()
         return session
     }

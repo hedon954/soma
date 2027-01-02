@@ -82,6 +82,31 @@ final class ScriptedCoachUITests: XCTestCase {
         XCTAssertTrue(app.navigationBars["虚构改名动作"].waitForExistence(timeout: 5))
     }
 
+    func testHistoryDrawerFitsContent() {
+        let app = launch(script: [], environment: ["SOMA_UI_DRAWER": "grow"])
+        app.buttons["历史对话"].tap()
+        let list = app.descendants(matching: .any)["coach-session-history"].firstMatch
+        XCTAssertTrue(list.waitForExistence(timeout: 5))
+        Thread.sleep(forTimeInterval: 0.6)
+        let limit = min(340, app.frame.width * 0.84)
+        let initial = list.frame.width
+        XCTAssertLessThan(initial, limit - 20)
+        keep("drawer-compact")
+
+        let more = app.buttons["加载更早对话"]
+        for _ in 0 ..< 6 where !more.isHittable {
+            list.swipeUp()
+        }
+        more.tap()
+        list.swipeUp()
+        XCTAssertGreaterThan(list.frame.width, initial)
+        XCTAssertLessThanOrEqual(list.frame.width, limit + 1)
+        keep("drawer-wide")
+
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
+        XCTAssertTrue(list.waitForNonExistence(timeout: 5))
+    }
+
     // MARK: - Helpers
 
     func openResource(_ title: String, in app: XCUIApplication) {
