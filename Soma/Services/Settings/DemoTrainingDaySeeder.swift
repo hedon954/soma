@@ -31,6 +31,11 @@ extension DemoSeeder {
             index.generatedAt = .now
             context.insert(index)
         }
+        // 预置一条「下一次」的选择，演示定下的类型。
+        let choice = TrainingArrangement(content: "练下肢", startDay: TrainingDayKey.offset(today, by: 1), endDay: "")
+        choice.dayType = "下肢"
+        context.insert(choice)
+        try? BusinessIDAllocator.assignMissingIDs(in: context)
         try? context.save()
         UserDefaults.standard.set(true, forKey: trainingDayKey)
     }

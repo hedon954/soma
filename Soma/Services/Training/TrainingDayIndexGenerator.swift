@@ -102,7 +102,10 @@ enum TrainingDayIndexGenerator {
         if overwrite {
             index.manualFields = []
         }
-        index.content = output.content.keeping(index.manualFields, of: index.content)
+        var saved = output.content.keeping(index.manualFields, of: index.content)
+        let known = Set(TrainingDayStore.entries(in: context).filter { $0.day != day }.map(\.type) + [saved.primaryTag])
+        saved.nextCandidates = saved.nextCandidates.filter(known.contains)
+        index.content = saved
         index.inputFingerprint = fingerprint
         index.generatedAt = now
         index.status = .ready
@@ -112,7 +115,7 @@ enum TrainingDayIndexGenerator {
     }
 
     private static func storeArrangements(_ items: [TrainingDayIndexOutput.Arrangement], day: String, calendar: Calendar, in context: ModelContext) throws {
-        var existing = TrainingDayStore.arrangements(in: context)
+        var existing = TrainingDayStore.arrangements(in: context).filter { $0.dayType == nil }
         for item in items.prefix(3) {
             let content = String(item.content.trimmingCharacters(in: .whitespacesAndNewlines).prefix(100))
             guard !content.isEmpty, TrainingDayKey.date(item.startDay, calendar: calendar) != nil,
@@ -132,16 +135,20 @@ enum TrainingDayIndexGenerator {
         let entries = TrainingDayStore.entries(in: context)
         let since = TrainingDayKey.offset(day, by: -180, calendar: calendar)
         let others = entries.filter { $0.day != day && $0.day >= since }
-        let weekday = TrainingDayKey.date(day, calendar: calendar).map {
-            $0.formatted(Date.FormatStyle(locale: Locale(identifier: "zh_CN"), timeZone: calendar.timeZone).weekday(.wide))
-        } ?? ""
-        let arrangements = TrainingDayStore.activeArrangements(on: day, in: context).prefix(5).map(arrangementLine)
+        var arrangements = TrainingDayStore.activeArrangements(on: day, in: context).prefix(5).map(arrangementLine)
+        if let chosen = TrainingDayStore.chosen(on: day, calendar: calendar, in: context)?.dayType {
+            arrangements.insert("- 用户事先定下当天练：\(chosen)", at: 0)
+        } else if let inferred = TrainingDayStore.inferred(on: day, in: context) {
+            arrangements.insert("- 教练记录时判断当天类型：\(inferred)", at: 0)
+        }
+        arrangements += TrainingDayStore.activeChoices(from: TrainingDayKey.offset(day, by: 1, calendar: calendar), calendar: calendar, in: context)
+            .filter { !$0.isForNext }.prefix(3).map { "- 用户定下 \($0.startDay) 练：\($0.dayType ?? "")" }
         return SomaPrompt.text("training_day_index_user_prompt", [
-            "day": "\(day) \(weekday)",
+            "day": TrainingDayKey.labeled(day, calendar: calendar),
             "today_note": day == TrainingDayKey.key(now, calendar: calendar) ? "（今天）" : "",
             "workouts": String(detail(workouts, in: context).prefix(2400)),
             "existing": existing(day: day, overwrite: overwrite, in: context),
-            "vocabulary": vocabulary(others),
+            "vocabulary": vocabulary(others, before: day, calendar: calendar, in: context),
             "history": history(before: day, entries: others, calendar: calendar, in: context),
             "arrangements": arrangements.isEmpty ? "无" : arrangements.joined(separator: "\n"),
             "chat": chat(day: day, calendar: calendar, in: context)
@@ -198,14 +205,17 @@ enum TrainingDayIndexGenerator {
         return text
     }
 
-    private static func vocabulary(_ entries: [TrainingDayEntry]) -> String {
+    private static func vocabulary(_ entries: [TrainingDayEntry], before day: String, calendar: Calendar, in context: ModelContext) -> String {
         guard !entries.isEmpty else { return "无" }
         func counted(_ values: [String], _ limit: Int) -> String {
             Dictionary(grouping: values, by: { $0 }).map { ($0.key, $0.value.count) }
                 .sorted { ($0.1, $1.0) > ($1.1, $0.0) }.prefix(limit).map { "\($0.0)×\($0.1)" }.joined(separator: "、")
         }
-        let order = entries.sorted { $0.day < $1.day }.suffix(16).map(\.type).joined(separator: " → ")
-        return "类型：\(counted(entries.map(\.type), 15))\n标签：\(counted(entries.flatMap { $0.content.tags.map { "\($0.key)=\($0.value)" } }, 25))\n此前类型顺序（由早到晚）：\(order)"
+        let profiles = TrainingDayStore.profiles(before: day, entries: entries, calendar: calendar, in: context).map { "- " + $0.line }
+        let order = entries.filter { $0.day < day }.sorted { $0.day < $1.day }.suffix(20).map { "\(TrainingDayKey.labeled($0.day, calendar: calendar)) \($0.type)" }
+        return "类型：\(counted(entries.map(\.type), 15))\n标签：\(counted(entries.flatMap { $0.content.tags.map { "\($0.key)=\($0.value)" } }, 25))"
+            + "\n各类型近几次常做的动作（主要肌群）：\n" + profiles.joined(separator: "\n")
+            + "\n此前训练顺序（由早到晚）：\n" + order.joined(separator: "\n")
     }
 
     private static func history(before day: String, entries: [TrainingDayEntry], calendar: Calendar, in context: ModelContext) -> String {

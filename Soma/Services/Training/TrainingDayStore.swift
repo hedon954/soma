@@ -85,7 +85,7 @@ enum TrainingDayStore {
     /// 生效中和即将开始的安排。
     static func activeArrangements(on day: String, in context: ModelContext) -> [TrainingArrangement] {
         let horizon = TrainingDayKey.offset(day, by: 30)
-        return arrangements(in: context).filter { $0.endDay >= day && $0.startDay <= horizon }.sorted { $0.startDay < $1.startDay }
+        return arrangements(in: context).filter { $0.dayType == nil && $0.endDay >= day && $0.startDay <= horizon }.sorted { $0.startDay < $1.startDay }
     }
 
     @discardableResult
@@ -105,20 +105,35 @@ enum TrainingDayStore {
 
     // MARK: - 对照
 
-    static func candidates(today: String, entries: [TrainingDayEntry], calendar: Calendar = .current, in context: ModelContext) -> [String] {
-        var current = exerciseKeys(workouts(on: today, calendar: calendar, in: context))
+    static func resolve(today: String, entries: [TrainingDayEntry], calendar: Calendar = .current, in context: ModelContext) -> TrainingDayResolution {
+        guard !entries.isEmpty else { return TrainingDayResolution() }
+        let workouts = workouts(on: today, calendar: calendar, in: context)
+        var current = exerciseKeys(workouts)
+        var program: String?
         var scheduled: String?
         if let session = activeGuidedSession(in: context) {
             current.formUnion(session.prescriptionSnapshot.map(\.exerciseID.uuidString))
-            scheduled = session.programID.flatMap { type(ofProgram: $0, entries: entries, calendar: calendar, in: context) }
+            program = session.programID.flatMap { type(ofProgram: $0, entries: entries, calendar: calendar, in: context) }
         } else if current.isEmpty, let date = TrainingDayKey.date(today, calendar: calendar) {
             scheduled = dueProgram(on: date, calendar: calendar, in: context)
                 .flatMap { type(ofProgram: $0, entries: entries, calendar: calendar, in: context) }
+        } else {
+            program = workouts.lazy.compactMap { $0.sourceWorkoutSessionID.flatMap { session($0, in: context)?.programID } }.first
+                .flatMap { type(ofProgram: $0, entries: entries, calendar: calendar, in: context) }
         }
-        return TrainingDayComparison.candidates(
-            entries: entries, today: today, current: current,
-            exercises: { exerciseKeys(workouts(on: $0, calendar: calendar, in: context)) }, scheduled: scheduled
+        let stored = arrangements(in: context)
+        let input = TrainingDayComparison.Inputs(
+            today: today, entries: entries,
+            choices: stored.filter { $0.isInferred != true }.compactMap(\.choice),
+            lastTrained: lastTrained(before: today, calendar: calendar, in: context),
+            inferred: current.isEmpty ? nil : stored.first { $0.isInferred == true && $0.startDay == today }?.dayType,
+            scheduled: scheduled,
+            indexedAt: index(today, in: context)?.generatedAt
         )
+        return TrainingDayComparison.resolve(input) {
+            guard !current.isEmpty else { return nil }
+            return program ?? TrainingDayComparison.overlapping(current, in: profiles(before: today, entries: entries, calendar: calendar, in: context))
+        }
     }
 
     static func session(_ id: UUID, in context: ModelContext) -> WorkoutSession? {

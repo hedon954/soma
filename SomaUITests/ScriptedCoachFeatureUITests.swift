@@ -44,11 +44,12 @@ extension ScriptedCoachUITests {
         XCTAssertTrue(entry.waitForExistence(timeout: 10))
         XCTAssertTrue(app.frame.contains(entry.frame))
         XCTAssertTrue(entry.label.contains("下肢"))
+        XCTAssertTrue(entry.label.contains("预计"))
         let shortcut = app.buttons["快捷按钮：近期分析"]
         XCTAssertTrue(shortcut.isHittable)
         XCTAssertLessThanOrEqual(entry.frame.maxY, shortcut.frame.minY + 1)
         settle()
-        keep("training-entry")
+        keep("training-choice-predicted")
         entry.tap()
         let legs = app.buttons["training-day-type-下肢"]
         XCTAssertTrue(legs.waitForExistence(timeout: 5))
@@ -84,6 +85,40 @@ extension ScriptedCoachUITests {
         app.buttons["training-day-menu"].tap()
         app.buttons["训练安排"].tap()
         XCTAssertTrue(app.staticTexts["下周减载"].waitForExistence(timeout: 5))
+    }
+
+    func testTrainingChoiceFromPanelAndCoach() {
+        let today = Date.now.formatted(Date.ISO8601FormatStyle(timeZone: .current).year().month().day())
+        let app = launch(script: [["tool": "save_training_arrangement", "arguments": ["day_type": "下肢", "date_from": today]],
+                                  ["text": "好，今天练下肢。"]], environment: ["SOMA_UI_COACH_DATA": "training-unknown"])
+        let entry = app.buttons["coach-training-comparison"]
+        XCTAssertTrue(entry.waitForExistence(timeout: 10))
+        XCTAssertEqual(entry.label, "过往训练")
+        keep("training-choice-unknown")
+        entry.tap()
+        let push = app.buttons["training-day-type-推"]
+        XCTAssertTrue(push.waitForExistence(timeout: 5))
+        keep("training-choice-picker")
+        push.tap()
+        let choose = app.buttons["training-day-choose"]
+        XCTAssertTrue(choose.waitForExistence(timeout: 5))
+        keep("training-choice-browse")
+        app.buttons["完成"].tap()
+        XCTAssertTrue(push.waitForNonExistence(timeout: 5))
+        XCTAssertEqual(entry.label, "过往训练")
+
+        app.buttons["coach-training-quick-推"].tap()
+        XCTAssertTrue(choose.waitForExistence(timeout: 5))
+        choose.tap()
+        XCTAssertTrue(choose.waitForNonExistence(timeout: 5))
+        app.buttons["完成"].tap()
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "identifier == 'coach-training-comparison' AND label BEGINSWITH '上次推'")).firstMatch.waitForExistence(timeout: 5))
+        keep("training-choice-chosen")
+
+        send("改主意了，今天练下肢", in: app)
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "identifier == 'coach-training-comparison' AND label BEGINSWITH '上次下肢'")).firstMatch.waitForExistence(timeout: 15))
+        settle()
+        keep("training-choice-coach")
     }
 
     func testGuidedComparisonKeepsTimerAndProgress() throws {

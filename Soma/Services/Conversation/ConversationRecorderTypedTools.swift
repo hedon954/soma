@@ -323,6 +323,9 @@ extension ConversationRecorder {
                 saved.append(data)
             }
         }
+        if let date = resolvedDates.first {
+            inferTrainingType(arguments.dayType, on: date, turnID: sourceTurnID, in: context)
+        }
         do {
             if context.hasChanges {
                 try context.save()

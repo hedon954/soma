@@ -99,6 +99,8 @@ struct TrainingArrangementDTO: Codable, Equatable, Sendable {
     var nature: TrainingDayNature?
     var sourceTurnID: UUID?
     var createdAt: Date
+    var dayType: String?
+    var isInferred: Bool?
 
     init(_ model: TrainingArrangement) {
         id = model.id
@@ -109,11 +111,15 @@ struct TrainingArrangementDTO: Codable, Equatable, Sendable {
         nature = model.nature
         sourceTurnID = model.sourceTurnID
         createdAt = model.createdAt
+        dayType = model.dayType
+        isInferred = model.isInferred
     }
 
     func makeModel() -> TrainingArrangement {
         let model = TrainingArrangement(id: id, content: content, startDay: startDay, endDay: endDay, nature: nature, sourceTurnID: sourceTurnID, createdAt: createdAt)
         model.businessID = businessID
+        model.dayType = dayType
+        model.isInferred = isInferred
         return model
     }
 }

@@ -383,3 +383,4 @@ flowchart LR
 - 教练记忆目录作为独立上下文段注入，`CoachMemoryStore` 负责校验与持久化（ADR 0179）。
 - `TrainingDayIndexScheduler` 独立于 `AgentJob` 在后台生成训练日索引（ADR 0181）。
 - `web_search` 在 `executeAgentTool` 中异步执行；未授权时以提问结果结束本轮，授权选择由本机写入后续接（ADR 0182）。
+- 今天对照的训练类型由 `TrainingDayComparison.resolve` 解析，教练经 `save_training_arrangement` 与 `create_workout` 的 `day_type` 写入（ADR 0181）。

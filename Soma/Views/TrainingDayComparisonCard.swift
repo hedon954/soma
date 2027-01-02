@@ -131,12 +131,22 @@ struct TrainingDayComparisonPanel: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(TrainingDayIndexScheduler.self) private var scheduler
     @State private var entries: [TrainingDayEntry] = []
-    @State private var types: [String] = []
-    @State private var type: String?
+    @State private var resolution = TrainingDayResolution()
+    /// 用户临时查看的类型，不会改动今天的选择。
+    @State private var browsing: String?
     @State private var shown: String?
     @State private var payload: TrainingDayCardPayload?
     @State private var loaded = false
+    @State private var errorMessage: String?
     private let today = TrainingDayKey.key(.now)
+
+    init(browsing: String? = nil) {
+        _browsing = State(initialValue: browsing)
+    }
+
+    private var type: String? {
+        browsing ?? resolution.type
+    }
 
     private var selection: TrainingDayComparison.Selection {
         type.map { TrainingDayComparison.select($0, before: today, in: entries) } ?? .init()
@@ -146,19 +156,30 @@ struct TrainingDayComparisonPanel: View {
         entries.first { $0.day == (shown ?? selection.entry?.day) }
     }
 
+    private var earlier: TrainingDayEntry? {
+        current.flatMap { TrainingDayComparison.earlier(than: $0, in: entries) }
+    }
+
+    private var choosable: String? {
+        browsing == resolution.type ? nil : browsing
+    }
+
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
                     TrainingDayBackfillCard()
-                    if !types.isEmpty {
-                        TrainingDayTypeChips(types: types, selected: type) {
-                            type = $0
+                    if !resolution.options.isEmpty {
+                        TrainingDayTypeChips(types: resolution.options, selected: type) {
+                            browsing = $0 == resolution.type ? nil : $0
                             show(nil)
                         }
                     }
                     if let payload {
                         TrainingDayComparisonCard(payload: payload)
+                    } else if loaded, !resolution.options.isEmpty {
+                        Text("选一类看看上次练了什么").font(.subheadline).foregroundStyle(.secondary)
+                            .frame(maxWidth: .infinity).padding(.vertical, 32)
                     } else if loaded, !scheduler.offersBackfill, scheduler.backfill == nil {
                         ContentUnavailableView("暂无可对照的训练", systemImage: "clock.arrow.circlepath", description: Text("有了同类的训练日后会显示在这里。"))
                     }
@@ -166,7 +187,7 @@ struct TrainingDayComparisonPanel: View {
                 .padding(AppTheme.pagePadding)
             }
             .safeAreaInset(edge: .bottom, spacing: 0) {
-                if payload != nil, shown != nil || !selection.skippedDeloads.isEmpty || current.flatMap({ TrainingDayComparison.earlier(than: $0, in: entries) }) != nil {
+                if payload != nil, choosable != nil || shown != nil || !selection.skippedDeloads.isEmpty || earlier != nil {
                     switcher
                         .frame(maxWidth: .infinity)
                         .padding(.horizontal, AppTheme.pagePadding)
@@ -174,27 +195,34 @@ struct TrainingDayComparisonPanel: View {
                 }
             }
             .appPageBackground()
-            .navigationTitle("上次同类训练")
+            .navigationTitle(resolution.type == nil ? "过往训练" : "上次同类训练")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) { Button("完成") { dismiss() } }
             }
+            .editorSaveFailureAlert($errorMessage)
         }
         .presentationDetents([.medium, .large])
         .task(id: scheduler.revision) { load() }
     }
 
-    @ViewBuilder private var switcher: some View {
-        let earlier = current.flatMap { TrainingDayComparison.earlier(than: $0, in: entries) }
+    private var switcher: some View {
         ViewThatFits(in: .horizontal) {
-            HStack(spacing: 16) { switchButtons(earlier) }
-            VStack(alignment: .leading, spacing: 0) { switchButtons(earlier) }
+            HStack(spacing: 16) { switchButtons }
+            VStack(alignment: .leading, spacing: 0) { switchButtons }
         }
         .font(.footnote.weight(.medium))
         .foregroundStyle(AppTheme.accent)
     }
 
-    @ViewBuilder private func switchButtons(_ earlier: TrainingDayEntry?) -> some View {
+    @ViewBuilder private var switchButtons: some View {
+        if let choosable {
+            Button { choose(choosable) } label: {
+                Label("今天练\(choosable)", systemImage: "checkmark.circle").lineLimit(1)
+            }
+            .frame(minHeight: AppTheme.minimumTapTarget)
+            .accessibilityIdentifier("training-day-choose")
+        }
         if shown != nil {
             Button("回到默认") { show(nil) }.frame(minHeight: AppTheme.minimumTapTarget)
         } else if let skipped = selection.skippedDeloads.first {
@@ -205,11 +233,21 @@ struct TrainingDayComparisonPanel: View {
         }
     }
 
+    private func choose(_ type: String) {
+        do {
+            try TrainingDayStore.choose(type, on: today, today: today, in: modelContext)
+            browsing = nil
+            load()
+        } catch {
+            errorMessage = AppErrorMessage.message(for: error, operation: .save)
+        }
+    }
+
     private func load() {
         entries = TrainingDayStore.entries(in: modelContext)
-        types = TrainingDayStore.candidates(today: today, entries: entries, in: modelContext)
-        if type == nil || !types.contains(type ?? "") {
-            type = types.first
+        resolution = TrainingDayStore.resolve(today: today, entries: entries, in: modelContext)
+        if let browsing, !resolution.options.contains(browsing) {
+            self.browsing = nil
             shown = nil
         }
         show(shown)
@@ -266,11 +304,18 @@ struct TrainingDayBackfillCard: View {
 
 /// 快捷按钮上方单独一行的对照入口。
 struct CoachTrainingDayEntry: View {
+    private struct Presentation: Identifiable {
+        let id = UUID()
+        var browsing: String?
+    }
+
     @Environment(\.modelContext) private var modelContext
     @Environment(\.coachTabIsActive) private var isActive
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(TrainingDayIndexScheduler.self) private var scheduler
+    @State private var resolution = TrainingDayResolution()
     @State private var target: TrainingDayEntry?
-    @State private var isPresented = false
+    @State private var presentation: Presentation?
 
     private var title: String? {
         if let progress = scheduler.backfill {
@@ -278,6 +323,9 @@ struct CoachTrainingDayEntry: View {
         }
         if let target {
             return TrainingDayComparison.entryTitle(for: target.type)
+        }
+        if !resolution.options.isEmpty {
+            return "过往训练"
         }
         return scheduler.offersBackfill ? "整理过往训练" : nil
     }
@@ -289,31 +337,27 @@ struct CoachTrainingDayEntry: View {
         return target.content.nature == .deload ? "减载 · \(distance)" : distance
     }
 
+    private var isPredicted: Bool {
+        scheduler.backfill == nil && target != nil && resolution.source == .predicted
+    }
+
+    private var quickTypes: [String] {
+        guard scheduler.backfill == nil, target == nil, !dynamicTypeSize.isAccessibilitySize else { return [] }
+        return Array(resolution.options.prefix(3))
+    }
+
     var body: some View {
         VStack(spacing: 0) {
             if let title {
-                Button { isPresented = true } label: {
-                    HStack(spacing: 8) {
-                        Image(systemName: "clock.arrow.circlepath").foregroundStyle(AppTheme.consistencyAccent)
-                        Text(title).fontWeight(.medium).foregroundStyle(AppTheme.accent).lineLimit(1)
-                        if let detail {
-                            Text(detail).foregroundStyle(AppTheme.accent.opacity(0.7)).lineLimit(1).layoutPriority(1)
-                        }
-                        Spacer(minLength: 4)
-                        Image(systemName: "chevron.up").font(.caption2.weight(.semibold)).foregroundStyle(AppTheme.accent.opacity(0.7))
-                    }
+                row(title)
                     .font(.footnote)
                     .padding(.horizontal, 12)
-                    .padding(.vertical, 8)
-                    .background(AppTheme.cardBackground, in: RoundedRectangle(cornerRadius: AppTheme.controlRadius, style: .continuous))
-                    .frame(minHeight: AppTheme.minimumTapTarget)
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel([title, detail].compactMap { $0 }.joined(separator: "，"))
-                .accessibilityHint("打开上次同类训练")
-                .accessibilityIdentifier("coach-training-comparison")
-                .sheet(isPresented: $isPresented) { TrainingDayComparisonPanel() }
+                    .background {
+                        RoundedRectangle(cornerRadius: AppTheme.controlRadius, style: .continuous)
+                            .fill(AppTheme.cardBackground)
+                            .padding(.vertical, 4)
+                    }
+                    .sheet(item: $presentation) { TrainingDayComparisonPanel(browsing: $0.browsing) }
             } else {
                 Color.clear.frame(height: 0)
             }
@@ -321,8 +365,63 @@ struct CoachTrainingDayEntry: View {
         .task(id: "\(scheduler.revision)-\(isActive)") {
             let today = TrainingDayKey.key(.now)
             let entries = TrainingDayStore.entries(in: modelContext)
-            target = entries.isEmpty ? nil : TrainingDayStore.candidates(today: today, entries: entries, in: modelContext).first
-                .flatMap { TrainingDayComparison.select($0, before: today, in: entries).entry }
+            resolution = TrainingDayStore.resolve(today: today, entries: entries, in: modelContext)
+            target = resolution.type.flatMap { TrainingDayComparison.select($0, before: today, in: entries).entry }
+        }
+    }
+
+    private func row(_ title: String) -> some View {
+        HStack(spacing: 6) {
+            Button { presentation = Presentation() } label: {
+                HStack(spacing: 8) {
+                    Image(systemName: "clock.arrow.circlepath").foregroundStyle(AppTheme.consistencyAccent)
+                    Text(title).fontWeight(.medium).foregroundStyle(AppTheme.accent).lineLimit(1)
+                    if isPredicted {
+                        Text("预计").font(.caption2).foregroundStyle(AppTheme.accent.opacity(0.7))
+                            .padding(.horizontal, 6).padding(.vertical, 2)
+                            .background(AppTheme.insetBackground, in: Capsule())
+                            .fixedSize()
+                    }
+                    if let detail {
+                        Text(detail).foregroundStyle(AppTheme.accent.opacity(0.7)).lineLimit(1).layoutPriority(1)
+                    }
+                    Spacer(minLength: 4)
+                    if quickTypes.isEmpty {
+                        Image(systemName: "chevron.up").font(.caption2.weight(.semibold)).foregroundStyle(AppTheme.accent.opacity(0.7))
+                    }
+                }
+                .frame(minHeight: AppTheme.minimumTapTarget)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel([title, isPredicted ? "预计" : nil, detail].compactMap { $0 }.joined(separator: "，"))
+            .accessibilityHint("打开上次同类训练")
+            .accessibilityIdentifier("coach-training-comparison")
+            if !quickTypes.isEmpty {
+                ViewThatFits(in: .horizontal) {
+                    quickRow(3)
+                    quickRow(2)
+                    quickRow(1)
+                }
+                .layoutPriority(1)
+            }
+        }
+    }
+
+    private func quickRow(_ count: Int) -> some View {
+        HStack(spacing: 6) {
+            ForEach(quickTypes.prefix(count), id: \.self) { type in
+                Button { presentation = Presentation(browsing: type) } label: {
+                    Text(type).foregroundStyle(AppTheme.accent).lineLimit(1)
+                        .padding(.horizontal, 10).padding(.vertical, 4)
+                        .background(AppTheme.insetBackground, in: Capsule())
+                        .frame(minHeight: AppTheme.minimumTapTarget)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(TrainingDayComparison.entryTitle(for: type))
+                .accessibilityIdentifier("coach-training-quick-\(type)")
+            }
         }
     }
 }

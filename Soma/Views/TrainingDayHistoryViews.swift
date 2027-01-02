@@ -188,7 +188,12 @@ extension View {
 
 struct TrainingArrangementListView: View {
     @Environment(\.modelContext) private var modelContext
-    @Query(sort: \TrainingArrangement.startDay, order: .reverse) private var items: [TrainingArrangement]
+    @Query(sort: \TrainingArrangement.startDay, order: .reverse) private var stored: [TrainingArrangement]
+
+    private var items: [TrainingArrangement] {
+        stored.filter { $0.isInferred != true }
+    }
+
     @State private var errorMessage: String?
 
     var body: some View {
@@ -205,7 +210,7 @@ struct TrainingArrangementListView: View {
                             TrainingDayBadge(text: "减载", isDeload: true)
                         }
                     }
-                    Text("\(DayKeyText.title(item.startDay)) – \(DayKeyText.title(item.endDay))").font(.caption).foregroundStyle(.secondary)
+                    Text(period(item)).font(.caption).foregroundStyle(.secondary)
                 }
                 .listRowBackground(AppTheme.cardBackground)
                 .swipeActions(edge: .trailing, allowsFullSwipe: false) {
@@ -228,6 +233,13 @@ struct TrainingArrangementListView: View {
         })) {
             Button("好", role: .cancel) {}
         } message: { Text(errorMessage ?? "") }
+    }
+
+    private func period(_ item: TrainingArrangement) -> String {
+        if item.isForNext {
+            return "下一次"
+        }
+        return item.startDay == item.endDay ? DayKeyText.title(item.startDay) : "\(DayKeyText.title(item.startDay)) – \(DayKeyText.title(item.endDay))"
     }
 }
 

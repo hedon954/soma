@@ -44,10 +44,27 @@ extension AgentContextPackBuilder {
         let arrangements = TrainingDayStore.activeArrangements(on: today, in: context).prefix(3).map {
             "训练安排 arrangement_id=\($0.businessID ?? 0)：\($0.startDay) 至 \($0.endDay) \($0.content)"
         }
-        let types = TrainingDayComparison.types(entries).filter { type in !entries.prefix(10).contains { $0.type == type } }
+        let choices = TrainingDayStore.activeChoices(from: today, calendar: calendar, in: context).prefix(5).map {
+            "已定 arrangement_id=\($0.businessID ?? 0)：\($0.isForNext ? "下一次" : $0.startDay) 练 \($0.dayType ?? "")"
+        }
+        let profiles = TrainingDayStore.profiles(before: today, entries: entries, calendar: calendar, in: context)
+        var focus = ""
+        if !profiles.isEmpty {
+            let resolved = TrainingDayStore.resolve(today: today, entries: entries, calendar: calendar, in: context)
+            let basis = switch resolved.source {
+            case .indexed: "（今日已归类）"
+            case .chosen: "（用户已定）"
+            case .inferred: "（按今天已练的内容判断）"
+            case .predicted: "（预计）"
+            case .only, nil: ""
+            }
+            focus = "今天对照：" + (resolved.type.map { $0 + basis } ?? "未定")
+                + "\n调用 create_workout 前看一眼上面的类型：能判断当天属于哪一类，就在顶层参数 day_type 填上；判断不了或是新的一类就省略。"
+        }
         return joined([
             block("最近训练日（日期 类型）：", rows, budget: 500, tool: "list_training_days"),
-            types.isEmpty ? "" : "更早的其他类型：" + types.prefix(8).joined(separator: "、")
-        ] + arrangements)
+            profiles.isEmpty ? "" : "各类型近几次常做的动作（主要肌群）：\n" + profiles.map { "- " + $0.line }.joined(separator: "\n"),
+            focus
+        ] + choices + arrangements)
     }
 }

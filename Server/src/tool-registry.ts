@@ -602,6 +602,7 @@ const definitions: DeviceToolDefinition[] = [
     mutation: true,
     parameters: parameters(
       {
+        day_type: stringValue,
         workouts: {
           type: "array",
           minItems: 1,
@@ -891,7 +892,7 @@ const definitions: DeviceToolDefinition[] = [
   { name: "show_daily_meals", schemaVersion: 1, mutation: false, parameters: parameters({ date: stringValue }) },
   { name: "list_training_days", schemaVersion: 1, mutation: false, parameters: parameters({ day_type: stringValue, tag: stringValue, include_sets: booleanValue, nature: { type: "string", enum: ["regular", "deload"] }, date_from: stringValue, date_to: stringValue, limit: integerValue, cursor: stringValue }) },
   { name: "show_training_day", schemaVersion: 1, mutation: false, parameters: parameters({ day_type: stringValue, date: stringValue }) },
-  { name: "save_training_arrangement", schemaVersion: 1, mutation: true, parameters: parameters({ arrangement_id: integerValue, content: stringValue, date_from: stringValue, date_to: stringValue, nature: { type: "string", enum: ["regular", "deload"] }, cancel: booleanValue }) },
+  { name: "save_training_arrangement", schemaVersion: 1, mutation: true, parameters: parameters({ arrangement_id: integerValue, day_type: stringValue, content: stringValue, date_from: stringValue, date_to: stringValue, nature: { type: "string", enum: ["regular", "deload"] }, cancel: booleanValue }) },
   { name: "web_search", schemaVersion: 1, mutation: false, appDirectOnly: true, parameters: parameters({ query: stringValue }, ["query"]) },
 ];
 

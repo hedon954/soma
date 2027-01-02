@@ -62,6 +62,7 @@ extension AgentToolName {
             "一次创建一条或多条训练。教练记忆目录里有相关条目时，先用 get_memories 读取。必须显式给出 target_kind、laterality 和逐 effort evidence："
                 + "组内连续左右交替（如交替划船/弯举）用 alternating，先完一侧再换侧（如分腿蹲）用 both，"
                 + "二者均在同一 logical_set_index 下各写 left/right；双侧同时才用 none。"
+                + "上下文有「训练日索引」时，判断当天属于哪一类：能判断就在顶层填 day_type（与 workouts 并列），判断不了或是新的一类就省略。"
                 + "「N×M组 + K」是 M+1 组，不能把末组并进第 M 组；「共 M 组，末组 K」仍是 M 组。本机不去重：当天已有相同记录且看不出是不是又一次时先问。"
         case .deleteWorkout:
             "删除指定 Int64 训练记录。本机不检查用户措辞，删除后无法恢复。仅在用户确实要删除这条记录时使用；对象不明确先问，意图和对象都明确时直接删除。"
@@ -145,6 +146,9 @@ extension AgentToolName {
         let base = toolParameters
         guard AgentTurnContinuation.mediaTools.contains(self), var properties = base.properties else { return base }
         properties["attach_original_media"] = boolean("仅当上下文的澄清续接提示可用、且你确认在继续原请求时传 true，把原请求的附件存到这条记录；其他情况省略")
+        if self == .createWorkout {
+            properties["day_type"] = string("结合上下文「训练日索引」里各类型的常做动作和肌群，判断这天整体在练哪一类，能判断就照抄已有类型名，放在顶层与 workouts 并列。以实际练的动作为准，不要照搬预计；换了没做过的动作也按练的内容归类。判断不了、属于新的一类或没有索引时省略")
+        }
         return object(properties, required: base.required ?? [])
     }
 

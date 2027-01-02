@@ -609,3 +609,4 @@ DailyActivityUITests 在 iPhone 17 Pro、iPhone 16e 和 iPad Pro 11-inch 各 2 �
 - #66 授权前不外发，关闭后不暴露且拒绝执行，快捷入口可用；禁用参数、响应解析和错误映射有测试覆盖（`WebSearchTests`）。
 - #68 「编辑动作」有改动才在导航栏显示保存，名称与其他字段一次提交，失败全部回滚并保留草稿（`ExerciseContentDraftTests`）；其余入口的排查结果见技术方案第 16.3 节。
 - #55 历史抽屉宽度随已加载内容变化，不超过原上限，同一次打开只增不减（`ConversationDrawerSizingTests`）。
+- #67 今天对照的类型按「定下的优先于预测的」解析，过期或已练过的选择失效，选择不改写索引，未知时由用户选择（`TrainingDayChoiceTests`）。

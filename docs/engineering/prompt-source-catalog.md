@@ -9,7 +9,7 @@
 | 快捷按钮工具推荐 | [System](../../Soma/Resources/Prompts/shortcut_tool_recommendation_system_prompt.md) | [User](../../Soma/Resources/Prompts/shortcut_tool_recommendation_user_prompt.md) | `AgentToolRecommendationService` |
 | 训练课程优化 | [System](../../Soma/Resources/Prompts/training_optimization_system_prompt.md) | [User](../../Soma/Resources/Prompts/training_optimization_user_prompt.md) | `TrainingIntelligenceService.optimize` |
 | 动作说明生成 | [System](../../Soma/Resources/Prompts/exercise_content_system_prompt.md) | [User](../../Soma/Resources/Prompts/exercise_content_user_prompt.md) | `TrainingIntelligenceService.generateContent` |
-| 训练日索引生成，输入当天训练、已有索引与词表、近期训练日、安排和聊天摘录 | [System](../../Soma/Resources/Prompts/training_day_index_system_prompt.md) | [User](../../Soma/Resources/Prompts/training_day_index_user_prompt.md) | `TrainingDayIndexGenerator.generate` |
+| 训练日索引生成，输入当天训练、已有索引与词表、各类型特征、带星期的训练顺序、近期训练日、安排与当天类型和聊天摘录 | [System](../../Soma/Resources/Prompts/training_day_index_system_prompt.md) | [User](../../Soma/Resources/Prompts/training_day_index_user_prompt.md) | `TrainingDayIndexGenerator.generate` |
 | 训练视频复盘 | [System](../../Soma/Resources/Prompts/performance_review_system_prompt.md) | [User](../../Soma/Resources/Prompts/performance_review_user_prompt.md) | `TrainingIntelligenceService.performanceReviewPrompt`、`AgentPromptConfiguration.capture` |
 
 ## 图片请求和追加消息

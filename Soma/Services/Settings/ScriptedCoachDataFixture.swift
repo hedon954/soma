@@ -13,6 +13,7 @@ enum ScriptedCoachDataFixture {
         case "meals": seedMeals(in: context)
         case "memory": seedMemory(in: context)
         case "training": seedTraining(in: context)
+        case "training-unknown": seedTraining(in: context, predicts: false)
         case "guided":
             seedTraining(in: context)
             seedGuidedSession(in: context)
@@ -67,7 +68,7 @@ enum ScriptedCoachDataFixture {
         }
     }
 
-    private static func seedTraining(in context: ModelContext) {
+    private static func seedTraining(in context: ModelContext, predicts: Bool = true) {
         let legs: [(String, Double, Int)] = [("杠铃深蹲", 80, 6), ("罗马尼亚硬拉", 60, 8), ("腿举", 140, 10)]
         let push: [(String, Double, Int)] = [("杠铃卧推", 60, 8), ("哑铃肩推", 16, 10)]
         let days = [(12, true, false), (10, false, false), (7, true, false), (5, false, false), (2, true, true)]
@@ -89,7 +90,7 @@ enum ScriptedCoachDataFixture {
             let entry = TrainingDayIndex(dayKey: TrainingDayKey.key(time(daysAgo: ago, hour: 18)), status: .ready)
             entry.content = TrainingDayContent(
                 summary: deload ? "下肢减量恢复" : isLegs ? "以深蹲为主的下肢训练" : "胸肩推举训练", nature: deload ? .deload : .regular,
-                tags: [.init(key: "分化", value: type), .init(key: "器械", value: "杠铃")], primaryTag: type, nextCandidates: [isLegs ? (deload ? "下肢" : "推") : "下肢"]
+                tags: [.init(key: "分化", value: type), .init(key: "器械", value: "杠铃")], primaryTag: type, nextCandidates: predicts ? [isLegs ? (deload ? "下肢" : "推") : "下肢"] : []
             )
             entry.inputFingerprint = TrainingDayStore.fingerprint(workouts)
             entry.generatedAt = .now

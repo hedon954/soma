@@ -19,10 +19,12 @@ enum AgentExtendedToolSchema {
         case .listTrainingDays:
             "按用户自己的训练日类型、标签、性质（regular 常规 / deload 减载）和日期范围查询训练日索引，由近到远返回日期、类型、性质和摘要，并附可用类型。问平时怎么练时传 include_sets=true，一次拿到多天的组次。只供你自己查阅，不展示卡片。"
         case .showTrainingDay:
-            "向用户展示某个训练日的对照卡，列出每个动作的重量、次数和组数。用户问上次同类训练练了什么、想对照着决定今天怎么练时调用。用户只问「上次」练了什么、没有限定时，传最近那一天的 date 照实展示，是减载日就指出。要对照或参考着安排训练时传 day_type，由本机选出最近一个同类常规日并跳过减载日；都不传则自动选择类型。"
+            "向用户展示某个训练日的对照卡，列出每个动作的重量、次数和组数。用户问上次同类训练练了什么、想对照着决定今天怎么练时调用。用户只问「上次」练了什么、没有限定时，传最近那一天的 date 照实展示，是减载日就指出。"
+                + "要对照或参考着安排训练时传 day_type，由本机选出最近一个同类常规日并跳过减载日；都不传则用上下文「今天对照」的类型；那里是未定时，对话里看得出练哪类就传 day_type，看不出就先问用户。"
                 + "只是你自己查数据时不要调用。卡片显示在你的回复下方。调用后简短回应，不必复述全部组次，也不要说卡片在哪里。"
         case .saveTrainingArrangement:
-            "记下、修改或取消用户明确提出的跨天训练安排，例如「下周减载」「这周出差只练徒手」。之后整理训练日时会参考。只在用户明确说出这类安排时调用；上下文里已有同一安排就不要重复保存。"
+            "记下、修改或取消用户的训练安排。一、定下某天或下一次练哪类：用户说了「今天练腿」「明天练背」「下次练胸」「改练肩」，或同意了你提的安排时，传 day_type，教练页的对照入口随之更新。同一天或「下一次」再写一次即覆盖，不用先取消。"
+                + "二、跨天安排，例如「下周减载」「这周出差只练徒手」，传 content 和日期。只在用户明确表态时调用；闲聊、询问建议、你自己的推测都不要写。上下文里已有相同安排就不要重复保存。"
         case .webSearch:
             "联网搜索公开网页资料。遇到不熟悉或拿不准的冷门动作、器械、具体品牌商品的营养成分、较新的训练或营养知识，或用户明确要你上网查时调用。日常记录、常见食物估算、你熟知的常识和用户自己的记录不要搜索。一般搜一次就够，每轮最多 3 次。采用结果时在回复里写出站点名。"
         default: ""
@@ -80,12 +82,13 @@ enum AgentExtendedToolSchema {
             ])
         case .saveTrainingArrangement:
             object([
-                "arrangement_id": integer("修改或取消时传入；新增时省略"),
-                "content": string("一句话安排内容，最多 100 字"),
-                "date_from": string("开始日期 yyyy-MM-dd"),
-                "date_to": string("结束日期 yyyy-MM-dd（含）"),
+                "arrangement_id": integer("修改或取消时传入；新增或覆盖某天的类型时省略"),
+                "day_type": string("要练的类型，把用户的说法对应到上下文中的已有类型名并照抄"),
+                "content": string("一句话安排内容，最多 100 字；传了 day_type 时省略"),
+                "date_from": string("日期 yyyy-MM-dd。传 day_type 时指哪一天练，省略表示「下一次」"),
+                "date_to": string("跨天安排的结束日期 yyyy-MM-dd（含）；传 day_type 时省略"),
                 "nature": string("安排明确是减载或常规时填写", values: TrainingDayNature.allCases.map(\.rawValue)),
-                "cancel": boolean("取消该安排时传 true")
+                "cancel": boolean("取消时传 true，并给 arrangement_id；取消某天定下的类型也可只给 date_from")
             ])
         case .webSearch:
             object(["query": string("通用检索词，100 字以内，例如「Pendulum 深蹲机 使用方法」。会发给外部搜索服务，禁止包含姓名、体重身高年龄等身体数据、位置、日期和记录原文")], required: ["query"])

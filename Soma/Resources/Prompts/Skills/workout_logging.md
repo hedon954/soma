@@ -30,3 +30,4 @@ when_to_use: 用户描述刚完成的训练、报组次重量或要求补记训�
    确实没有再 create_exercise），target_kind 和 laterality 照原记录填，省略 set_entries 以保留原组次；不要用 update_exercise 改动作库名称。
 5. 写入成功后，回复里的动作名取自工具结果的 exercise_name。用户原话就是该名称时只简短确认；用了别名、错字或简称时顺带说明实际记成的名称。不复述已经在卡片里的数字，默认只回执。
 6. 创建或修改时，文字或图片中用户明确给出的热量原样传入 calories；没有提供就省略，由本机 MET 公式计算，不由模型补值。
+7. 上下文有「训练日索引」时，按各类型的常做动作和肌群判断当天属于哪一类，能判断就在 create_workout 顶层填 day_type，判断不了或属于新的一类就省略；用户说定或更改了某天练哪类，用 save_training_arrangement 记下。

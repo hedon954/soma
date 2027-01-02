@@ -127,6 +127,13 @@ enum TrainingDayKey {
         return Self.key(calendar.date(byAdding: .day, value: days, to: date) ?? date, calendar: calendar)
     }
 
+    static func labeled(_ key: String, calendar: Calendar = .current) -> String {
+        guard let date = date(key, calendar: calendar) else { return key }
+        var gregorian = Calendar(identifier: .gregorian)
+        gregorian.timeZone = calendar.timeZone
+        return "\(key) \(ChineseWeekday.name(for: date, calendar: gregorian))"
+    }
+
     static func distance(from earlier: String, to later: String, calendar: Calendar = .current) -> Int {
         guard let start = date(earlier, calendar: calendar), let end = date(later, calendar: calendar) else { return 0 }
         return calendar.dateComponents([.day], from: start, to: end).day ?? 0
@@ -201,6 +208,10 @@ final class TrainingArrangement: BusinessIdentifiedModel {
     var natureRaw: String?
     var sourceTurnID: UUID?
     var createdAt: Date
+    /// 有值时这是一条「练哪类」的选择；`endDay` 为空表示下一次。
+    var dayType: String?
+    /// 教练记录训练时顺带判断的类型，区别于用户定下的。
+    var isInferred: Bool?
 
     init(id: UUID = UUID(), content: String, startDay: String, endDay: String, nature: TrainingDayNature? = nil, sourceTurnID: UUID? = nil, createdAt: Date = .now) {
         self.id = id
@@ -219,5 +230,13 @@ final class TrainingArrangement: BusinessIdentifiedModel {
 
     func covers(_ day: String) -> Bool {
         startDay <= day && day <= endDay
+    }
+
+    var isForNext: Bool {
+        dayType != nil && endDay.isEmpty
+    }
+
+    var choice: TrainingDayChoice? {
+        dayType.map { TrainingDayChoice(type: $0, day: startDay, isNext: isForNext, writtenAt: createdAt) }
     }
 }

@@ -39,18 +39,6 @@ final class TrainingDayIndexTests: XCTestCase {
         XCTAssertNil(TrainingDayComparison.select("腿", before: "2026-05-10", in: entries).entry)
     }
 
-    func testCandidateOrdering() {
-        let entries = [entry(1, "推"), entry(3, "拉"), entry(5, "腿", next: ["推", "未知"])]
-        let sets = ["2026-05-01": Set(["a"]), "2026-05-03": ["b", "c"], "2026-05-05": ["d"]]
-        func pick(_ entries: [TrainingDayEntry], _ current: Set<String> = [], scheduled: String? = nil) -> [String] {
-            TrainingDayComparison.candidates(entries: entries, today: "2026-05-07", current: current, exercises: { sets[$0] ?? [] }, scheduled: scheduled)
-        }
-        XCTAssertEqual(pick(entries), ["推", "腿", "拉"])
-        XCTAssertEqual(pick(entries, scheduled: "拉"), ["拉", "推", "腿"])
-        XCTAssertEqual(pick(entries, ["c"]), ["拉", "腿", "推"])
-        XCTAssertEqual(pick(entries + [entry(7, "拉")], ["a"]).first, "拉")
-    }
-
     func testReconciliationCoversMovesAndSparesPreLaunchHistory() {
         let moved = UUID()
         let removed = UUID()

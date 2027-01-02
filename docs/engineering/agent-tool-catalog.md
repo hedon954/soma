@@ -69,7 +69,7 @@ Prompt 不声明 Tool 名称或 Schema。判断发生在 ReAct Loop 开始时，
 | meals | `merge_meals` | 把 1–10 条饮食一次并入目标记录并删除来源；白名单同时含 `update_meal`、`delete_meal` 时自动附带 |
 | memory | `get_memories`、`save_memory`、`delete_memory` | 读取、保存和删除纠正记忆；教练对话中始终暴露，不能绑定到提问选项 |
 | meals | `show_daily_meals` | 展示某天的全天饮食卡，结果 `daily_meals_card`；白名单含 `list_meals` 时自动附带 |
-| workouts | `list_training_days`、`show_training_day`、`save_training_arrangement` | 查询训练日索引、展示对照卡（`training_day_card`）、维护跨天安排；白名单含 `list_workouts` 时附带前两个，含 `create_workout` 时附带第三个 |
+| workouts | `list_training_days`、`show_training_day`、`save_training_arrangement` | 查询训练日索引、展示对照卡（`training_day_card`）、维护训练安排与某天的类型；白名单含 `list_workouts` 时附带前两个，含 `create_workout` 时附带第三个 |
 | core | `web_search` | 本机直连的联网搜索；未关闭时始终暴露，未授权时返回本机生成的授权询问 |
 
 ## 输入契约
@@ -122,6 +122,7 @@ Prompt 不声明 Tool 名称或 Schema。判断发生在 ReAct Loop 开始时，
 - 工具结果中的时间按 Job 时区输出为带偏移的 ISO 8601。
 - `list_training_days` 传 `include_sets` 时一次返回最多 8 天的压缩组次。
 - `web_search` 只接收 100 字以内的 `query`，每轮最多 3 次。成功返回 `web_search_results`（`title`、`url`、`summary`、`site`、`date`），无结果返回 `web_search_empty`，失败返回不可重试的 `search_*` 错误。
+- `save_training_arrangement` 带 `day_type` 时定下 `date_from` 当天（省略为下一次）的类型，同一时段覆盖，只影响对照、不改写索引；取消可只给 `date_from`。`create_workout` 可选顶层 `day_type` 记录教练判断的当天类型，无效值忽略。`show_training_day` 无参数且当天类型未知时返回 `day_type_required`。
 
 ## 结果与错误
 
