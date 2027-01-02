@@ -12,6 +12,17 @@ struct AgentTurnContinuation: Codable, Equatable, Sendable {
         var question: String
         var answer: String
         var fromComposer: Bool
+        /// 这次问答是联网搜索授权时，按提交时的授权状态附给模型的说明。
+        var webSearchNote: String? = nil
+    }
+
+    var followsWebSearchConsent: Bool {
+        exchanges.last?.webSearchNote != nil
+    }
+
+    mutating func noteWebSearchConsent(_ consent: WebSearchConsent) {
+        guard followsWebSearchConsent, let last = exchanges.indices.last else { return }
+        exchanges[last].webSearchNote = WebSearchConsentPrompt.guidance(consent, fromComposer: exchanges[last].fromComposer)
     }
 
     var rootTurnID: UUID
@@ -47,7 +58,7 @@ struct AgentTurnContinuation: Codable, Equatable, Sendable {
 
     func sourceText(current: String) -> String {
         guard isExplicit, !ScheduleDraftAnswerText.requiresSelection(userText: current) else { return current }
-        return ([originalText] + exchanges.map(\.answer)).filter { !$0.isEmpty }.joined(separator: "\n")
+        return ([originalText] + exchanges.filter { $0.webSearchNote == nil }.map(\.answer)).filter { !$0.isEmpty }.joined(separator: "\n")
     }
 
     func promptText(currentDefault: Date, timeZone: TimeZone, skill: String?) -> String {
@@ -60,6 +71,9 @@ struct AgentTurnContinuation: Codable, Equatable, Sendable {
         lines.append("原始请求（turn_id=\(rootTurnID.uuidString.lowercased())）：\(originalText.isEmpty ? "（仅附件）" : originalText)")
         for exchange in exchanges {
             lines.append("问：\(exchange.question)\n\(exchange.fromComposer ? "用户随后在输入框发送" : "答")：\(exchange.answer)")
+            if let note = exchange.webSearchNote, !note.isEmpty {
+                lines.append(note)
+            }
         }
         if !completedWrites.isEmpty {
             lines.append("此前已完成、不要重复的写入：\n" + completedWrites.map { "- " + $0 }.joined(separator: "\n"))
@@ -139,7 +153,8 @@ enum AgentTurnContinuationBuilder {
         let exchange = AgentTurnContinuation.Exchange(
             question: request.questions.map(\.question).joined(separator: " / "),
             answer: answer,
-            fromComposer: source == .composer
+            fromComposer: source == .composer,
+            webSearchNote: request.isWebSearchConsent == true ? "" : nil
         )
         let writes = ((try? context.fetch(FetchDescriptor<AgentMutationReceipt>(
             predicate: #Predicate { $0.turnID == turnID },
@@ -149,6 +164,11 @@ enum AgentTurnContinuationBuilder {
         if var previous = job.continuation {
             previous.turnIDs.append(turnID)
             let wasExplicit = previous.isExplicit
+            previous.exchanges = previous.exchanges.map {
+                var item = $0
+                item.webSearchNote = item.webSearchNote.map { _ in "" }
+                return item
+            }
             previous.exchanges = Array((previous.exchanges + [exchange]).suffix(6))
             if !wasExplicit, !previous.exchanges.contains(where: \.fromComposer) {
                 previous.exchanges[0].fromComposer = true

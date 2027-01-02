@@ -104,6 +104,8 @@ enum AgentQuestionError: LocalizedError {
 struct AgentUserQuestionRequest: Codable, Equatable, Sendable {
     var questions: [AgentUserQuestion]
     var isScheduleDraft: Bool?
+    /// 只由本机写入，模型发起的提问带不上这个标记。
+    var isWebSearchConsent: Bool?
 
     var historyText: String {
         questions.map { item in
@@ -194,7 +196,7 @@ extension AIService {
         trace: ((AgentTraceEvent) -> Void)?
     ) throws -> AgentOutcome? {
         guard let observation = observations.last(where: {
-            $0.action.name == .askUserQuestions && AgentUserQuestionRequest.from($0.result) != nil
+            [.askUserQuestions, .webSearch].contains($0.action.name) && AgentUserQuestionRequest.from($0.result) != nil
         }) else { return nil }
         return try completeAgentRun(
             passage: observation.result.message, assistantPassages: [], observations: observations, trace: trace

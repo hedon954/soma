@@ -83,6 +83,8 @@ struct SettingsView: View {
                     LLMConfigurationView(
                         showsAIConfigurationReminder: showsAIConfigurationReminder
                     )
+                case .webSearch:
+                    WebSearchSettingsView()
                 }
             }
         }
@@ -151,6 +153,7 @@ struct SettingsView: View {
                 )
             }
             .accessibilityIdentifier("settings-llm-configuration")
+            WebSearchSettingsLink()
         } header: {
             settingsHomeSectionHeader("服务")
         }

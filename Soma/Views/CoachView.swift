@@ -99,6 +99,7 @@ struct CoachSessionView: View {
     /// 打字与听写因此只重渲染 `CoachComposer` 子树。
     let composer: CoachComposerState
     @State var sheet: CoachSheet?
+    @State var webSearchConsentReply: CoachMessage?
     @State private var showsGyms = false
     @State var scrollRequest = UUID()
     @State private var sessionDrawerPresented = false
@@ -399,8 +400,10 @@ struct CoachSessionView: View {
         .navigationDestination(isPresented: $showsGyms) {
             GymLibraryView()
         }
-        .sheet(item: $sheet) { destination in
+        .sheet(item: $sheet, onDismiss: finishWebSearchSetup) { destination in
             switch destination {
+            case .webSearch:
+                NavigationStack { WebSearchSettingsView(isConsentFlow: true) }
             case .media:
                 MediaSourceDialog(
                     allowsVideo: true,

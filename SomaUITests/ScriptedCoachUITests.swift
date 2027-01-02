@@ -26,6 +26,35 @@ final class ScriptedCoachUITests: XCTestCase {
         keep("coach-replied")
     }
 
+    func testWebSearchConsentAndSources() {
+        let search: [String: Any] = ["tool": "web_search", "arguments": ["query": "虚构器械 用法"]]
+        let app = launch(script: [search, search, ["text": "先调好座椅再开始。来源：示例健身站。"]], environment: ["SOMA_UI_SEARCH_KEY": "1"])
+        send("这台虚构器械怎么用", in: app)
+        let allow = app.buttons["question-option-soma_web_search_consent-allow"]
+        XCTAssertTrue(allow.waitForExistence(timeout: 15))
+        keep("search-consent")
+        app.buttons["question-option-soma_web_search_consent-configure"].tap()
+        let toggle = app.switches["web-search-toggle"]
+        XCTAssertTrue(toggle.waitForExistence(timeout: 5))
+        keep("search-settings")
+        let test = app.buttons["web-search-test"]
+        app.swipeUp()
+        XCTAssertTrue(test.waitForExistence(timeout: 5))
+        test.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["web-search-source"].firstMatch.waitForExistence(timeout: 5))
+        app.swipeUp()
+        keep("search-tested")
+        app.swipeDown()
+        app.swipeDown()
+        toggle.switches.firstMatch.exists ? toggle.switches.firstMatch.tap() : toggle.tap()
+        let card = app.buttons.matching(NSPredicate(format: "label BEGINSWITH '联网搜索'")).firstMatch
+        XCTAssertTrue(card.waitForExistence(timeout: 15))
+        Thread.sleep(forTimeInterval: 2)
+        card.tap()
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS '示例百科'")).firstMatch.waitForExistence(timeout: 5))
+        keep("search-sources")
+    }
+
     // MARK: - Helpers
 
     var appearance: String {

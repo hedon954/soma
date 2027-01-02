@@ -42,6 +42,7 @@ enum AgentToolName: String, Codable, CaseIterable, Equatable, Sendable {
     case submitFeedback = "submit_feedback"
     case recordEnergyContext = "record_energy_context"
     case getDailyEnergy = "get_daily_energy"
+    case webSearch = "web_search"
     case saveTrainingArrangement = "save_training_arrangement"
     case showTrainingDay = "show_training_day"
     case listTrainingDays = "list_training_days"
@@ -96,7 +97,8 @@ enum AgentToolName: String, Codable, CaseIterable, Equatable, Sendable {
              .getMemories,
              .showDailyMeals,
              .listTrainingDays,
-             .showTrainingDay:
+             .showTrainingDay,
+             .webSearch:
             false
         default:
             true
@@ -115,7 +117,8 @@ enum AgentToolName: String, Codable, CaseIterable, Equatable, Sendable {
              .showDailyMeals,
              .listTrainingDays,
              .showTrainingDay,
-             .saveTrainingArrangement:
+             .saveTrainingArrangement,
+             .webSearch:
             1
         case .createExercise:
             5
@@ -215,6 +218,7 @@ enum AgentToolName: String, Codable, CaseIterable, Equatable, Sendable {
         case .submitFeedback: "提交产品反馈"
         case .recordEnergyContext: "记录生活与完整性事实"
         case .getDailyEnergy: "读取今日饮食与能量"
+        case .webSearch: "联网搜索"
         case .saveTrainingArrangement: "保存训练安排"
         case .showTrainingDay: "展示训练对照"
         case .listTrainingDays: "读取训练日索引"
@@ -227,6 +231,6 @@ enum AgentToolName: String, Codable, CaseIterable, Equatable, Sendable {
     }
 
     var isAppDirectOnly: Bool {
-        self == .getDailyEnergy || self == .readSessionMedia
+        self == .getDailyEnergy || self == .readSessionMedia || self == .webSearch
     }
 }

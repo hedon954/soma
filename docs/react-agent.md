@@ -1,5 +1,6 @@
 # Soma ReAct Agent 运行时与上下文管理
 
+- 后续修订：[ADR 0182](adr/0182-coach-web-search.md)（联网搜索）
 - 后续修订：[ADR 0181](adr/0181-training-day-index.md)（训练日索引）
 - 后续修订：[ADR 0179](adr/0179-coach-correction-memory.md)（教练记忆）
 - 后续修订：[ADR 0176](adr/0176-model-judged-intent.md)（移除跨 Turn 去重与关键词回补）
@@ -381,3 +382,4 @@ flowchart LR
 - 本机不再用关键词或阈值判断意图；默认业务日为会话业务日，教练对话固定使用标准模型，窗口外图片由 `read_session_media` 按需读取（ADR 0176）。
 - 教练记忆目录作为独立上下文段注入，`CoachMemoryStore` 负责校验与持久化（ADR 0179）。
 - `TrainingDayIndexScheduler` 独立于 `AgentJob` 在后台生成训练日索引（ADR 0181）。
+- `web_search` 在 `executeAgentTool` 中异步执行；未授权时以提问结果结束本轮，授权选择由本机写入后续接（ADR 0182）。

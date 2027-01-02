@@ -17,7 +17,7 @@ enum AgentToolGroup: String, CaseIterable, Sendable {
     var tools: [AgentToolName] {
         switch self {
         case .core:
-            [.loadSkill, .readSessionMedia, .askUserQuestions]
+            [.loadSkill, .readSessionMedia, .askUserQuestions, .webSearch]
         case .memory:
             [.getMemories, .saveMemory, .deleteMemory]
         case .exercises:
@@ -106,7 +106,12 @@ enum AgentToolExposurePolicy {
         return orderedTools.filter(allowed.contains)
     }
 
-    static let alwaysExposed: Set<AgentToolName> = [.askUserQuestions, .readSessionMedia, .getMemories, .saveMemory, .deleteMemory]
+    /// ADR 0182：用户关闭联网搜索后不再暴露。
+    static func applyingConsent(_ tools: [AgentToolName], defaults: UserDefaults) -> [AgentToolName] {
+        WebSearchService.consent(in: defaults) == .disabled ? tools.filter { $0 != .webSearch } : tools
+    }
+
+    static let alwaysExposed: Set<AgentToolName> = [.askUserQuestions, .readSessionMedia, .getMemories, .saveMemory, .deleteMemory, .webSearch]
 
     /// 已保存的白名单是显式列表；新增工具在暴露时按依赖推导，不改写用户配置。
     private static let derivedTools: [(AgentToolName, Set<AgentToolName>)] = [

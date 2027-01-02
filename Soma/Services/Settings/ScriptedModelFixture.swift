@@ -23,6 +23,14 @@ enum ScriptedModelFixture {
             try await respond(to: parameters)
         })
         service.configure(provider: .openAI, baseURL: "https://example.invalid/v1", model: "fixture-model")
+        service.webSearch = WebSearchService(defaults: defaults, keys: .memory()) { request in
+            let body = #"{"results":[{"title":"虚构器械的使用方法与常见错误","url":"https://example.com/guide","summary":"虚构摘要","site_name":"示例健身站"},{"title":"虚构器械练哪些部位","url":"https://example.org/muscles","summary":"虚构摘要","site_name":"示例百科"}]}"#
+            let response = HTTPURLResponse(url: request.url ?? URL(fileURLWithPath: "/"), statusCode: 200, httpVersion: nil, headerFields: nil)
+            return (Data(body.utf8), response ?? URLResponse())
+        }
+        if ProcessInfo.processInfo.environment["SOMA_UI_SEARCH_KEY"] == "1" {
+            service.webSearch.modelKey = { "fixture" }
+        }
         return service
     }
 

@@ -1,5 +1,6 @@
 # Agent Tool 目录
 
+- 后续修订：[ADR 0182](../adr/0182-coach-web-search.md)（新增 `web_search`）
 - 后续修订：[ADR 0181](../adr/0181-training-day-index.md)（新增训练日工具）
 - 后续修订：[ADR 0180](../adr/0180-model-triggered-record-cards.md)（新增 show_daily_meals）
 - 后续修订：[ADR 0179](../adr/0179-coach-correction-memory.md)（新增记忆工具）
@@ -38,7 +39,7 @@
 每次请求把当轮允许的集合放进 API `tools` 参数；System
 Prompt 不声明 Tool 名称或 Schema。判断发生在 ReAct Loop 开始时，整轮固定。
 
-- 未选快捷按钮时注册当前执行方式可用的全部 Tool，含 `load_skill`、`read_session_media`（本机直连）与 `ask_user_questions`。Skill 目录完整可见。`get_daily_energy` 与 `read_session_media` 仅由 App 直连的模型调用。
+- 未选快捷按钮时注册当前执行方式可用的全部 Tool，含 `load_skill`、`read_session_media`（本机直连）与 `ask_user_questions`。Skill 目录完整可见。`get_daily_energy`、`read_session_media` 与 `web_search` 仅由 App 直连的模型调用。
 - 选中快捷按钮：只暴露该按钮 `toolNames` 与当前协议的交集；按钮绑定 Skill 时首轮直载完整
   Markdown 与专属上下文。ADR 0082 之后曝光边界由按钮持有，Skill 不再声明工具。
 - `.workflow` 独立动作评估子会话（ADR 0158）仅暴露只读查询白名单（动作库元数据、`list_workouts(exercise_id:)` 等），不暴露任何写训练、写饮食或写身体记录的工具，从协议层避免与主 `.chat` 轨道并发写入冲突。
@@ -69,6 +70,7 @@ Prompt 不声明 Tool 名称或 Schema。判断发生在 ReAct Loop 开始时，
 | memory | `get_memories`、`save_memory`、`delete_memory` | 读取、保存和删除纠正记忆；教练对话中始终暴露，不能绑定到提问选项 |
 | meals | `show_daily_meals` | 展示某天的全天饮食卡，结果 `daily_meals_card`；白名单含 `list_meals` 时自动附带 |
 | workouts | `list_training_days`、`show_training_day`、`save_training_arrangement` | 查询训练日索引、展示对照卡（`training_day_card`）、维护跨天安排；白名单含 `list_workouts` 时附带前两个，含 `create_workout` 时附带第三个 |
+| core | `web_search` | 本机直连的联网搜索；未关闭时始终暴露，未授权时返回本机生成的授权询问 |
 
 ## 输入契约
 
@@ -119,6 +121,7 @@ Prompt 不声明 Tool 名称或 Schema。判断发生在 ReAct Loop 开始时，
 - `create_workout`、`update_workout` 的结果 `data` 返回落库后的 `exercise_id` 与 `exercise_name`。
 - 工具结果中的时间按 Job 时区输出为带偏移的 ISO 8601。
 - `list_training_days` 传 `include_sets` 时一次返回最多 8 天的压缩组次。
+- `web_search` 只接收 100 字以内的 `query`，每轮最多 3 次。成功返回 `web_search_results`（`title`、`url`、`summary`、`site`、`date`），无结果返回 `web_search_empty`，失败返回不可重试的 `search_*` 错误。
 
 ## 结果与错误
 

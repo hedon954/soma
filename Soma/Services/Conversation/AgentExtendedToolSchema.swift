@@ -23,6 +23,8 @@ enum AgentExtendedToolSchema {
                 + "只是你自己查数据时不要调用。卡片显示在你的回复下方。调用后简短回应，不必复述全部组次，也不要说卡片在哪里。"
         case .saveTrainingArrangement:
             "记下、修改或取消用户明确提出的跨天训练安排，例如「下周减载」「这周出差只练徒手」。之后整理训练日时会参考。只在用户明确说出这类安排时调用；上下文里已有同一安排就不要重复保存。"
+        case .webSearch:
+            "联网搜索公开网页资料。遇到不熟悉或拿不准的冷门动作、器械、具体品牌商品的营养成分、较新的训练或营养知识，或用户明确要你上网查时调用。日常记录、常见食物估算、你熟知的常识和用户自己的记录不要搜索。一般搜一次就够，每轮最多 3 次。采用结果时在回复里写出站点名。"
         default: ""
         }
     }
@@ -85,6 +87,8 @@ enum AgentExtendedToolSchema {
                 "nature": string("安排明确是减载或常规时填写", values: TrainingDayNature.allCases.map(\.rawValue)),
                 "cancel": boolean("取消该安排时传 true")
             ])
+        case .webSearch:
+            object(["query": string("通用检索词，100 字以内，例如「Pendulum 深蹲机 使用方法」。会发给外部搜索服务，禁止包含姓名、体重身高年龄等身体数据、位置、日期和记录原文")], required: ["query"])
         default: object([:])
         }
     }

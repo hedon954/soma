@@ -3,6 +3,7 @@ import SwiftUI
 enum CoachSheet: Identifiable {
     case media
     case pendingQueue
+    case webSearch
 
     var id: String {
         switch self {
@@ -10,6 +11,8 @@ enum CoachSheet: Identifiable {
             "media"
         case .pendingQueue:
             "pending-queue"
+        case .webSearch:
+            "web-search"
         }
     }
 }

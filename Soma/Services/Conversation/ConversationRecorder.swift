@@ -52,6 +52,7 @@ enum ConversationRecorder {
             )
         }
         return switch call.name {
+        case .webSearch: .failure("联网搜索由 App 直连的 Agent 执行。", code: "tool_unavailable", retryable: false)
         case .getDailyEnergy: .failure("日账读取由 App 直连的 Agent 执行。", code: "tool_unavailable", retryable: false)
         case .recordEnergyContext:
             AgentEnergyContextTool.execute(call.arguments, sourceDate: resolvedSourceDate, sourceTurnID: sourceTurnID, in: context)

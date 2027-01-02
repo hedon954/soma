@@ -74,6 +74,13 @@ extension CoachSessionView {
                   sessionID: sessionID, dataSpace: dataSpace.activeSpace, ai: ai, in: modelContext
               )
         else { return false }
+        if optionID == WebSearchConsentPrompt.configure,
+           try ConversationQuestionAnswers.activeRequest(from: message, sessionID: sessionID, in: modelContext).isWebSearchConsent == true
+        {
+            webSearchConsentReply = message
+            sheet = .webSearch
+            return true
+        }
         visibility.tailScroll.followState.resumeExplicitly()
         let accepted = try processor.submitQuestionAnswer(
             from: message, questionID: questionID, optionID: optionID, customText: text,
@@ -83,6 +90,23 @@ extension CoachSessionView {
             scrollRequest = UUID()
         }
         return accepted
+    }
+
+    /// 配置页关闭后按实际授权状态续接原请求。
+    func finishWebSearchSetup() {
+        guard let message = webSearchConsentReply else { return }
+        webSearchConsentReply = nil
+        guard let sessionID = message.sessionID,
+              let context = ConversationProcessingContextFactory.make(sessionID: sessionID, dataSpace: dataSpace.activeSpace, ai: ai, in: modelContext)
+        else { return }
+        visibility.tailScroll.followState.resumeExplicitly()
+        let accepted = try? processor.submitQuestionAnswer(
+            from: message, questionID: WebSearchConsentPrompt.questionID, optionID: WebSearchConsentPrompt.configure,
+            context: context, locationService: locationContext, includeLocation: locationPreference == .enabled
+        )
+        if accepted == true {
+            scrollRequest = UUID()
+        }
     }
 
     func submitComposedAnswer(_ text: String, from message: CoachMessage) throws -> Bool {

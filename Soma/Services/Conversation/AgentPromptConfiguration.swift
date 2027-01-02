@@ -50,7 +50,7 @@ struct AgentPromptConfiguration: Codable, Equatable, Sendable {
                 ? SomaPrompt.text("performance_review_system_prompt")
                 : ReActAgentPrompt.system,
             skills: scene == .performanceReview ? [] : AgentSkill.snapshots(defaults: defaults, selectedSkillID: selectedSkillID),
-            tools: names.map { name in
+            tools: AgentToolExposurePolicy.applyingConsent(names, defaults: defaults).map { name in
                 let data = try JSONEncoder().encode(name.chatTool)
                 return try AgentModelTool(name: name, schemaVersion: name.schemaVersion,
                                           definition: JSONDecoder().decode(RemoteJSONValue.self, from: data))

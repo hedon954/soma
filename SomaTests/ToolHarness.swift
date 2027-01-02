@@ -142,10 +142,10 @@ final class ConversationHarness {
     }
 
     @discardableResult
-    func answer(_ optionID: String) async throws -> AgentJob {
+    func answer(_ optionID: String, question: String = "q") async throws -> AgentJob {
         let reply = try XCTUnwrap(AgentTurnContinuationBuilder.pendingQuestion(sessionID: session.id, in: context)?.0)
         XCTAssertTrue(try processor.submitQuestionAnswer(
-            from: reply, questionID: "q", optionID: optionID, context: processing, locationService: LocationContextService()
+            from: reply, questionID: question, optionID: optionID, context: processing, locationService: LocationContextService()
         ))
         return try await settle()
     }

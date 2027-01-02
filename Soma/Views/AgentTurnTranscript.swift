@@ -417,6 +417,9 @@ private struct AgentTurnItemCard: View {
                     .accessibilityLabel(processAccessibilityLabel)
             }
 
+            if isExpanded, let sources = toolPresentation?.sources, !sources.isEmpty {
+                WebSearchSourcesView(sources: sources)
+            }
             if isExpanded, let toolPresentation, !toolPresentation.details.isEmpty {
                 AgentOperationResult(
                     presentation: toolPresentation,

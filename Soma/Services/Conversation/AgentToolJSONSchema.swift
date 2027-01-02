@@ -25,6 +25,7 @@ extension AgentToolName {
         case .listTrainingDays: AgentExtendedToolSchema.description(self)
         case .showTrainingDay: AgentExtendedToolSchema.description(self)
         case .saveTrainingArrangement: AgentExtendedToolSchema.description(self)
+        case .webSearch: AgentExtendedToolSchema.description(self)
         case .getDailyEnergy:
             "当用户询问今日摄入、消耗、缺口、剩余额度，或要根据今日记录安排饮食时调用。读取调用当下进展页的单日日账，含分项、目标、缺项。报告原值并区分估算与记录；同一轮先记录或更正时，保存完成后再调用。"
         case .recordEnergyContext:
@@ -157,6 +158,7 @@ extension AgentToolName {
         case .listTrainingDays: AgentExtendedToolSchema.parameters(self)
         case .showTrainingDay: AgentExtendedToolSchema.parameters(self)
         case .saveTrainingArrangement: AgentExtendedToolSchema.parameters(self)
+        case .webSearch: AgentExtendedToolSchema.parameters(self)
         case .getDailyEnergy: object([:])
         case .recordEnergyContext: AgentEnergyContextSchema.parameters
         case .askUserQuestions:

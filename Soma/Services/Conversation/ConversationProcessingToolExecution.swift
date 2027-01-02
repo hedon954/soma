@@ -20,6 +20,10 @@ extension ConversationProcessingService {
                 return .failure("进展日账暂时无法读取，可稍后重试。", code: "energy_unavailable")
             }
         }
+        if call.name == .webSearch {
+            let continuation = AgentTurnContinuationBuilder.job(turnID: turnID, in: context.modelContext)?.continuation
+            return try await context.ai.webSearch.execute(query: call.arguments.query, turnID: turnID, followsConsentPrompt: continuation?.followsWebSearchConsent == true)
+        }
         if call.name == .submitFeedback {
             return try await AgentMutationStore.executeAsync(
                 call,

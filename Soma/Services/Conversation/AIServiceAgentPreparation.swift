@@ -86,6 +86,9 @@ extension AIService {
             let names = Set(exposedTools(request))
             configuration.tools = configuration.tools.filter { names.contains($0.name) }
         }
+        if WebSearchService.consent(in: defaults) == .disabled {
+            configuration.tools.removeAll { $0.name == .webSearch }
+        }
         let systemPrompt = configuration.systemPrompt
         let selectedSkill = configuration.skills.first { $0.id == configuration.selectedSkillID }
         let userPrompt = request.checkpoint?.initialInput?.messages.last?.text ?? ReActAgentPrompt.user(

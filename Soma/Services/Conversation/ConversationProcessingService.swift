@@ -211,6 +211,8 @@ final class ConversationProcessingService {
             overrideTools: inherited.flatMap { $0.toolNames.isEmpty ? nil : $0.toolNames.compactMap(AgentToolName.init(rawValue:)) }
         )
         job.contextSnapshot = frozenContext
+        var continuation = continuation
+        continuation?.noteWebSearchConsent(context.ai.webSearch.consent)
         job.apply(continuation)
         job.apply(backfill: backfill)
 

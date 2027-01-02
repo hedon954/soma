@@ -21,6 +21,8 @@ final class AIService {
     let streamDeadlinePolicy: AgentStreamDeadlinePolicy
     @ObservationIgnored
     let agentRetrySleeper: AgentRetrySleeper
+    @ObservationIgnored
+    var webSearch: WebSearchService
 
     init(
         defaults: UserDefaults = .standard,
@@ -40,6 +42,8 @@ final class AIService {
         self.agentStreamLoader = agentStreamLoader
         self.streamDeadlinePolicy = streamDeadlinePolicy
         self.agentRetrySleeper = agentRetrySleeper
+        webSearch = WebSearchService(defaults: defaults, keys: apiKeyOverride == nil ? .keychain : .memory(), loader: requestLoader)
+        webSearch.modelKey = { [weak self] in self?.officialDeepSeekKey }
     }
 
     func fetchAvailableModels(

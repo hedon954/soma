@@ -44,12 +44,18 @@ extension ConversationProcessingService {
         let request = try ConversationQuestionAnswers.activeRequest(from: message, sessionID: context.session.id, in: context.modelContext)
         guard let question = request.questions.first(where: { $0.id == questionID })
         else { throw AgentQuestionError.expired }
-        let text: String
+        var text: String
         var action: AgentQuestionAction?
         if let optionID {
             guard let option = question.options.first(where: { $0.id == optionID })
             else { throw AgentQuestionError.expired }
             text = option.text
+            if request.isWebSearchConsent == true {
+                context.ai.webSearch.decide(option.id)
+                if option.id == WebSearchConsentPrompt.configure {
+                    text = context.ai.webSearch.consent == .enabled ? "已开启联网搜索" : "暂不开启联网搜索"
+                }
+            }
             action = option.action
             // 升级前展示的选项若绑定了不再允许的中间步骤，按普通回答续接。
             if let bound = action, !AgentQuestionAction.allowedTools.contains(bound.toolName) {
