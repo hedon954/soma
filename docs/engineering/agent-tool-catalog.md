@@ -1,5 +1,6 @@
 # Agent Tool 目录
 
+- 后续修订：[ADR 0181](../adr/0181-training-day-index.md)（新增训练日工具）
 - 后续修订：[ADR 0180](../adr/0180-model-triggered-record-cards.md)（新增 show_daily_meals）
 - 后续修订：[ADR 0179](../adr/0179-coach-correction-memory.md)（新增记忆工具）
 - 后续修订：[ADR 0178](../adr/0178-model-judged-meal-type.md)（meal_type 必填与本地时间输出）
@@ -67,6 +68,7 @@ Prompt 不声明 Tool 名称或 Schema。判断发生在 ReAct Loop 开始时，
 | meals | `merge_meals` | 把 1–10 条饮食一次并入目标记录并删除来源；白名单同时含 `update_meal`、`delete_meal` 时自动附带 |
 | memory | `get_memories`、`save_memory`、`delete_memory` | 读取、保存和删除纠正记忆；教练对话中始终暴露，不能绑定到提问选项 |
 | meals | `show_daily_meals` | 展示某天的全天饮食卡，结果 `daily_meals_card`；白名单含 `list_meals` 时自动附带 |
+| workouts | `list_training_days`、`show_training_day`、`save_training_arrangement` | 查询训练日索引、展示对照卡（`training_day_card`）、维护跨天安排；白名单含 `list_workouts` 时附带前两个，含 `create_workout` 时附带第三个 |
 
 ## 输入契约
 

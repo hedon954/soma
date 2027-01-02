@@ -371,6 +371,12 @@ struct AgentToolArguments: Codable, Equatable {
     var sourceImageIndex: Int?
     var sourceTurnID: String?
     var foodProfileID: Int64?
+    var cancel: Bool? = nil
+    var content: String? = nil
+    var arrangementID: Int64? = nil
+    var nature: String? = nil
+    var tag: String? = nil
+    var dayType: String? = nil
     var date: String? = nil
     var correctedResult: String? = nil
     var previousUnderstanding: String? = nil
@@ -459,6 +465,12 @@ struct AgentToolArguments: Codable, Equatable {
         case previousUnderstanding = "previous_understanding"
         case correctedResult = "corrected_result"
         case date
+        case dayType = "day_type"
+        case tag
+        case nature
+        case arrangementID = "arrangement_id"
+        case content
+        case cancel
         case sourceTurnID = "source_turn_id"
         case foodProfileID = "food_profile_id"
     }

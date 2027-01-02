@@ -62,6 +62,12 @@ private struct AgentToolSignatureArguments {
         values["previous_understanding"] = arguments.previousUnderstanding
         values["corrected_result"] = arguments.correctedResult
         values["date"] = arguments.date
+        values["day_type"] = arguments.dayType
+        values["tag"] = arguments.tag
+        values["nature"] = arguments.nature
+        values["arrangement_id"] = arguments.arrangementID
+        values["content"] = arguments.content
+        values["cancel"] = arguments.cancel
         // extended
         appendFields(arguments.fields)
         appendPayload(arguments.payload)

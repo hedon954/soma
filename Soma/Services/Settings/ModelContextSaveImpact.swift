@@ -137,6 +137,11 @@ enum ModelContextSaveImpact {
         }
     }
 
+    static func affectsTrainingDayIndex(_ notification: Notification, in modelContext: ModelContext) -> Bool {
+        belongsToSameContainer(notification, as: modelContext)
+            && affects(notification, entities: entityNames([TrainingDayIndex.self, TrainingArrangement.self]))
+    }
+
     static func affectsExerciseLibraryRecents(
         _ notification: Notification,
         in modelContext: ModelContext

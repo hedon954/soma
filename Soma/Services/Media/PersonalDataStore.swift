@@ -42,6 +42,8 @@ enum PersonalDataStore {
         try context.delete(model: MovementAssessment.self)
         try context.delete(model: FoodProfile.self)
         try context.delete(model: CoachMemory.self)
+        try context.delete(model: TrainingDayIndex.self)
+        try context.delete(model: TrainingArrangement.self)
     }
 
     static func clear(

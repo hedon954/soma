@@ -11,6 +11,8 @@ struct CoachToolCardView: View {
         switch card {
         case let .dailyMeals(payload):
             DailyMealsCardView(payload: payload, message: message, isEditable: isEditable, onExpand: onExpand)
+        case let .trainingDay(payload):
+            TrainingDayComparisonCard(payload: payload)
         }
     }
 }

@@ -31,6 +31,8 @@ extension PersonalDataSnapshot {
         normalized.agentJobs?.sort(by: stableIDSort)
         normalized.agentEvents?.sort(by: stableIDSort)
         normalized.coachMemories?.sort(by: stableIDSort)
+        normalized.trainingDayIndexes?.sort { $0.dayKey < $1.dayKey }
+        normalized.trainingArrangements?.sort(by: stableIDSort)
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
         encoder.dateEncodingStrategy = .deferredToDate
@@ -75,3 +77,4 @@ extension AgentTraceDTO: StableArchiveIdentifiable {}
 extension AgentJobDTO: StableArchiveIdentifiable {}
 extension PersistentAgentEventDTO: StableArchiveIdentifiable {}
 extension CoachMemoryDTO: StableArchiveIdentifiable {}
+extension TrainingArrangementDTO: StableArchiveIdentifiable {}

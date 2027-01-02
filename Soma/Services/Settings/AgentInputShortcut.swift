@@ -112,8 +112,11 @@ enum AgentInputShortcutStore {
                     .searchExercises,
                     .createExercise,
                     .listWorkouts,
+                    .listTrainingDays,
+                    .showTrainingDay,
                     .getWorkout,
                     .createWorkout,
+                    .saveTrainingArrangement,
                     .updateWorkout
                 ]),
                 isVisible: true,
@@ -126,6 +129,8 @@ enum AgentInputShortcutStore {
                 skillID: AgentSkill.trendAnalysis.rawValue,
                 toolNames: AgentToolExposurePolicy.toolNames(for: [
                     .listWorkouts,
+                    .listTrainingDays,
+                    .showTrainingDay,
                     .getWorkout,
                     .listMeals,
                     .showDailyMeals,

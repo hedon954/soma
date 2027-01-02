@@ -320,6 +320,7 @@ struct RootView: View {
         await RemoteAgentRevocationService.retryIfNeeded()
         if dataSpace.activeSpace == .demo {
             DemoSeeder.seedIfNeeded(modelContext)
+            DemoSeeder.seedTrainingDaysIfNeeded(in: modelContext)
         }
         DataIntegrityRepair.finalizeInterruptedAgentTraces(in: modelContext)
         await Task.yield()

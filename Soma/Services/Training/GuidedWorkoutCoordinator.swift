@@ -841,6 +841,7 @@ final class GuidedWorkoutCoordinator {
             activeSessionID = nil
             activeContext = nil
             WorkoutRecordingDiagnostics.breadcrumb(stage: "session-complete")
+            NotificationCenter.default.post(name: .guidedWorkoutDidComplete, object: nil)
         } catch {
             session.status = .active
             session.guidedPhase = .sessionReview

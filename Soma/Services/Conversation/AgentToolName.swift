@@ -42,6 +42,9 @@ enum AgentToolName: String, Codable, CaseIterable, Equatable, Sendable {
     case submitFeedback = "submit_feedback"
     case recordEnergyContext = "record_energy_context"
     case getDailyEnergy = "get_daily_energy"
+    case saveTrainingArrangement = "save_training_arrangement"
+    case showTrainingDay = "show_training_day"
+    case listTrainingDays = "list_training_days"
     case showDailyMeals = "show_daily_meals"
     case deleteMemory = "delete_memory"
     case saveMemory = "save_memory"
@@ -64,7 +67,10 @@ enum AgentToolName: String, Codable, CaseIterable, Equatable, Sendable {
              .getMemories,
              .saveMemory,
              .deleteMemory,
-             .showDailyMeals:
+             .showDailyMeals,
+             .listTrainingDays,
+             .showTrainingDay,
+             .saveTrainingArrangement:
             true
         default:
             false
@@ -88,7 +94,9 @@ enum AgentToolName: String, Codable, CaseIterable, Equatable, Sendable {
              .getProgram,
              .loadSkill, .readSessionMedia, .askUserQuestions, .proposeTrainingSchedule,
              .getMemories,
-             .showDailyMeals:
+             .showDailyMeals,
+             .listTrainingDays,
+             .showTrainingDay:
             false
         default:
             true
@@ -104,7 +112,10 @@ enum AgentToolName: String, Codable, CaseIterable, Equatable, Sendable {
              .getMemories,
              .saveMemory,
              .deleteMemory,
-             .showDailyMeals:
+             .showDailyMeals,
+             .listTrainingDays,
+             .showTrainingDay,
+             .saveTrainingArrangement:
             1
         case .createExercise:
             5
@@ -204,6 +215,9 @@ enum AgentToolName: String, Codable, CaseIterable, Equatable, Sendable {
         case .submitFeedback: "提交产品反馈"
         case .recordEnergyContext: "记录生活与完整性事实"
         case .getDailyEnergy: "读取今日饮食与能量"
+        case .saveTrainingArrangement: "保存训练安排"
+        case .showTrainingDay: "展示训练对照"
+        case .listTrainingDays: "读取训练日索引"
         case .showDailyMeals: "展示全天饮食"
         case .deleteMemory: "删除教练记忆"
         case .saveMemory: "保存教练记忆"

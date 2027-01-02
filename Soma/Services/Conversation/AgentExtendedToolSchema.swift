@@ -16,6 +16,13 @@ enum AgentExtendedToolSchema {
             "用户要求忘掉某条记忆时删除它。"
         case .showDailyMeals:
             "向用户展示某一天的全天饮食卡片，列出每餐时间、餐次、内容和热量，用户可以直接修改。用户想看看某天吃了什么、或想查看合并修改后的全天结果时调用。只是你自己需要数据来分析或回答问题时用 list_meals，不要调用本工具。调用后用一句话回应即可，不必复述卡片内容。"
+        case .listTrainingDays:
+            "按用户自己的训练日类型、标签、性质（regular 常规 / deload 减载）和日期范围查询训练日索引，由近到远返回日期、类型、性质和摘要，并附可用类型。只供你自己查阅，不展示卡片。"
+        case .showTrainingDay:
+            "向用户展示某个训练日的对照卡，列出每个动作的重量、次数和组数。用户问上次同类训练练了什么、想对照着决定今天怎么练时调用。传 day_type 由本机选出最近一个同类常规日并跳过减载日；传 date 展示指定那天；都不传则自动选择类型。"
+                + "只是你自己查数据时不要调用。卡片显示在你的回复下方。调用后简短回应，不必复述全部组次，也不要说卡片在哪里。"
+        case .saveTrainingArrangement:
+            "记下、修改或取消用户明确提出的跨天训练安排，例如「下周减载」「这周出差只练徒手」。之后整理训练日时会参考。只在用户明确说出这类安排时调用；上下文里已有同一安排就不要重复保存。"
         default: ""
         }
     }
@@ -53,6 +60,30 @@ enum AgentExtendedToolSchema {
             object(["memory_id": integer("要删除的 memory_id")], required: ["memory_id"])
         case .showDailyMeals:
             object(["date": string("yyyy-MM-dd；省略为当前业务日")])
+        case .listTrainingDays:
+            object([
+                "day_type": string("训练日类型，照抄上下文或 available_types 中的名称"),
+                "tag": string("可选标签值"),
+                "nature": string("训练性质", values: TrainingDayNature.allCases.map(\.rawValue)),
+                "date_from": string("起始日期 yyyy-MM-dd（含）"),
+                "date_to": string("结束日期 yyyy-MM-dd（含）"),
+                "limit": integer("最多返回多少天，默认 10，最大 30"),
+                "cursor": string("上一页返回的 next_cursor")
+            ])
+        case .showTrainingDay:
+            object([
+                "day_type": string("训练日类型，照抄上下文中的名称"),
+                "date": string("指定日期 yyyy-MM-dd")
+            ])
+        case .saveTrainingArrangement:
+            object([
+                "arrangement_id": integer("修改或取消时传入；新增时省略"),
+                "content": string("一句话安排内容，最多 100 字"),
+                "date_from": string("开始日期 yyyy-MM-dd"),
+                "date_to": string("结束日期 yyyy-MM-dd（含）"),
+                "nature": string("安排明确是减载或常规时填写", values: TrainingDayNature.allCases.map(\.rawValue)),
+                "cancel": boolean("取消该安排时传 true")
+            ])
         default: object([:])
         }
     }

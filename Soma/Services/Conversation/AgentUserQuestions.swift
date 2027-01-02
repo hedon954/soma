@@ -11,7 +11,9 @@ struct AgentQuestionAction: Codable, Equatable, Sendable {
         case schemaVersion = "schema_version"
     }
 
-    private static let unbindable: Set<AgentToolName> = [.createExercise, .showDailyMeals, .deleteMemory, .saveMemory, .getMemories]
+    private static let unbindable: Set<AgentToolName> = [
+        .createExercise, .saveTrainingArrangement, .showTrainingDay, .listTrainingDays, .showDailyMeals, .deleteMemory, .saveMemory, .getMemories
+    ]
 
     static var allowedTools: [AgentToolName] {
         // create_exercise 几乎总是中间步骤，回答后应交回模型继续原请求。

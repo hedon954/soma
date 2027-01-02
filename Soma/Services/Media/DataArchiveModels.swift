@@ -35,6 +35,8 @@ struct PersonalDataSnapshot: Codable, Equatable, Sendable {
     var energyContexts: [EnergyContextDTO]? = nil
     var energyEvidence: [EnergyEvidenceDTO]? = nil
     var coachMemories: [CoachMemoryDTO]? = nil
+    var trainingDayIndexes: [TrainingDayIndexDTO]? = nil
+    var trainingArrangements: [TrainingArrangementDTO]? = nil
 
     var referencedMediaPaths: Set<String> {
         var paths = Set<String>()

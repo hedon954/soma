@@ -26,6 +26,16 @@ enum ScriptedModelFixture {
         return service
     }
 
+    static var generatesTrainingDays: Bool {
+        isRequested && ProcessInfo.processInfo.environment["SOMA_UI_TRAINING_BACKFILL"] == "1"
+    }
+
+    static func makeTrainingDayScheduler() -> TrainingDayIndexScheduler {
+        guard isRequested, let defaults = UserDefaults(suiteName: "soma.scripted-index") else { return TrainingDayIndexScheduler() }
+        defaults.removePersistentDomain(forName: "soma.scripted-index")
+        return TrainingDayIndexScheduler(defaults: defaults, quietPeriod: 1, retryDelay: 0.1)
+    }
+
     static func seedIfRequested(in context: ModelContext) -> ConversationSession? {
         guard isRequested else { return nil }
         let count = Int(ProcessInfo.processInfo.environment[historyKey] ?? "") ?? 0
@@ -54,6 +64,8 @@ enum ScriptedModelFixture {
         let body = (try? JSONSerialization.jsonObject(with: JSONEncoder().encode(parameters))) as? [String: Any]
         let step: [String: Any] = if body?["tools"] != nil, script?.isEmpty == false {
             script?.removeFirst() ?? [:]
+        } else if generatesTrainingDays, body?["tools"] == nil {
+            ["text": #"{"summary":"虚构整理结果","nature":"regular","tags":[{"key":"部位","value":"全身"}],"primary_tag":"全身","next_candidates":["全身"]}"#, "delay": 0.2]
         } else {
             ["text": "收到。"]
         }

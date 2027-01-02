@@ -348,6 +348,7 @@ struct SomaApp: App { // 组合根：只装配依赖并注入 environment
     @State private var dataManagement = DataManagementCoordinator()
     @State private var workoutRuntime = WorkoutRuntime()
     @State private var movementAssessmentRunner = MovementAssessmentRunner()
+    @State private var trainingDayIndex = ScriptedModelFixture.makeTrainingDayScheduler()
     @State private var agentSystemProjection =
         AgentSystemProjectionCoordinator()
 
@@ -363,6 +364,7 @@ struct SomaApp: App { // 组合根：只装配依赖并注入 environment
                 }
             }
             .modifier(DailyActivityScope())
+            .modifier(TrainingDayIndexScope(scheduler: trainingDayIndex, ai: aiService, dataSpace: dataSpace))
             .environment(aiService)
             .environment(dataSpace)
             .environment(conversationProcessor)

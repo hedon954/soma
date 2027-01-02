@@ -29,7 +29,7 @@ enum AgentToolGroup: String, CaseIterable, Sendable {
                 .mergeExercises
             ]
         case .workouts:
-            [.listWorkouts, .getWorkout, .getTrainingSummary, .createWorkout, .updateWorkout, .deleteWorkout]
+            [.listWorkouts, .getWorkout, .getTrainingSummary, .listTrainingDays, .showTrainingDay, .createWorkout, .updateWorkout, .deleteWorkout, .saveTrainingArrangement]
         case .meals:
             [.listMeals, .showDailyMeals, .getMeal, .createMeal, .updateMeal, .deleteMeal, .mergeMeals, .getDailyEnergy,
              .searchFoodProfiles, .proposeFoodProfile, .updateFoodProfile]
@@ -110,6 +110,9 @@ enum AgentToolExposurePolicy {
 
     /// 已保存的白名单是显式列表；新增工具在暴露时按依赖推导，不改写用户配置。
     private static let derivedTools: [(AgentToolName, Set<AgentToolName>)] = [
+        (.saveTrainingArrangement, [.createWorkout]),
+        (.showTrainingDay, [.listWorkouts]),
+        (.listTrainingDays, [.listWorkouts]),
         (.mergeMeals, [.updateMeal, .deleteMeal]),
         (.showDailyMeals, [.listMeals])
     ]

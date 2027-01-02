@@ -19,6 +19,7 @@ struct CoachComposer: View {
     let onManagePending: () -> Void
     let onSend: () -> Void
     let onInterrupt: () -> Void
+    var showsTrainingComparison = false
     @Environment(\.dynamicTypeSize) var dynamicTypeSize
     @State var focused = false
 
@@ -64,7 +65,12 @@ struct CoachComposer: View {
     var body: some View {
         let suggestions = inputSuggestions
         VStack(spacing: 8) {
-            composerContextControls
+            VStack(spacing: 0) {
+                if showsTrainingComparison {
+                    CoachTrainingDayEntry()
+                }
+                composerContextControls
+            }
 
             // ADR 0045：暂存计数常驻在输入区上方，与上下文条互不挤占。
             if pendingCount > 0 {

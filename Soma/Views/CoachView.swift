@@ -802,7 +802,8 @@ struct CoachSessionView: View {
             onManageGyms: { showsGyms = true },
             onManagePending: { sheet = .pendingQueue },
             onSend: send,
-            onInterrupt: interruptCurrentProcessing
+            onInterrupt: interruptCurrentProcessing,
+            showsTrainingComparison: conversationSessions.activeSessionReference.map { Calendar.current.isDateInToday($0.effectiveBusinessDate) } ?? true
         )
         .frame(maxWidth: AppTheme.readableContentMaxWidth)
         .frame(maxWidth: .infinity)

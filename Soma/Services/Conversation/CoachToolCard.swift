@@ -3,14 +3,16 @@ import Foundation
 /// ADR 0180：由工具结果触发、内容取自本机的聊天卡片。
 enum CoachToolCard: Equatable, Identifiable, Sendable {
     case dailyMeals(DailyMealsCardPayload)
+    case trainingDay(TrainingDayCardPayload)
 
     var id: String {
         switch self {
         case let .dailyMeals(payload): "meals-\(payload.date)"
+        case let .trainingDay(payload): "training-\(payload.date)"
         }
     }
 
-    private static let codes = [DailyMealsCardPayload.code]
+    private static let codes = [DailyMealsCardPayload.code, TrainingDayCardPayload.code]
 
     static func from(_ item: AgentTurnItem) -> CoachToolCard? {
         guard item.kind == .tool, item.status == .succeeded, let output = item.output,
@@ -19,6 +21,7 @@ enum CoachToolCard: Equatable, Identifiable, Sendable {
         else { return nil }
         switch result.code {
         case DailyMealsCardPayload.code: return result.decodedData(DailyMealsCardPayload.self).map(CoachToolCard.dailyMeals)
+        case TrainingDayCardPayload.code: return result.decodedData(TrainingDayCardPayload.self).map(CoachToolCard.trainingDay)
         default: return nil
         }
     }
