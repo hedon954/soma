@@ -516,12 +516,11 @@ struct CoachSessionView: View {
                         _ = visibility.autoScrollGate.shouldScroll(to: messageID)
                         return
                     }
-                    visibility.tailMessageID = projection.latestAssistantMessageID
-                        ?? messageID
+                    visibility.tailMessageID = messageID
                     guard visibility.autoScrollGate.shouldScroll(to: messageID), visibility.tailScroll.followState.isFollowing else { return }
-                    visibility.tailScroll.enqueueMessage(
-                        projection.latestAssistantMessageID ?? messageID
-                    )
+                    visibility.tailScroll.enqueueMessage(messageID)
+                    // 高度回调可能早于这里，或因旧消息移出窗口而没有增长，布局后直接定位一次。
+                    requestTailScroll(proxy, targetMessageID: messageID, waitsForLayout: true)
                 }
                 .onChange(of: messageListPosition) {
                     pinOpenedSessionIfNeeded(
@@ -550,8 +549,7 @@ struct CoachSessionView: View {
                     if visibility.tailScroll.followState.isFollowing {
                         requestTailScroll(
                             proxy,
-                            targetMessageID: projection.latestAssistantMessageID
-                                ?? projection.messages.last?.id,
+                            targetMessageID: projection.tailMessageID,
                             waitsForLayout: true,
                             animated: true
                         )
@@ -561,8 +559,7 @@ struct CoachSessionView: View {
                     visibility.tailScroll.followState.resumeExplicitly()
                     requestTailScroll(
                         proxy,
-                        targetMessageID: projection.latestAssistantMessageID
-                            ?? projection.messages.last?.id,
+                        targetMessageID: projection.tailMessageID,
                         waitsForLayout: true
                     )
                 }
@@ -579,8 +576,7 @@ struct CoachSessionView: View {
                     }
                     requestTailScroll(
                         proxy,
-                        targetMessageID: projection.latestAssistantMessageID
-                            ?? projection.messages.last?.id,
+                        targetMessageID: projection.tailMessageID,
                         waitsForLayout: true
                     )
                 }
@@ -588,8 +584,7 @@ struct CoachSessionView: View {
                     CoachPerformanceScrollModifier(
                         proxy: proxy,
                         firstMessageID: projection.messages.first?.id,
-                        lastMessageID: projection.latestAssistantMessageID
-                            ?? projection.messages.last?.id
+                        lastMessageID: projection.tailMessageID
                     )
                 )
         }
@@ -627,6 +622,7 @@ struct CoachSessionView: View {
             CoachMessageViewportHeightReporter()
         }
         .onPreferenceChange(CoachMessageContentHeightPreferenceKey.self) { height in
+            let previousHeight = visibility.tailScroll.contentHeight
             let didGrow = visibility.tailScroll.recordContentHeight(height)
             updateLegacyMessageMeasurement()
             if !didFinishInitialScroll {
@@ -636,7 +632,12 @@ struct CoachSessionView: View {
                 )
                 return
             }
-            guard didGrow else { return }
+            guard didGrow else {
+                if height < previousHeight - 0.5, let pendingMessageID = visibility.tailScroll.consumePendingMessageID() {
+                    requestTailScroll(proxy, targetMessageID: pendingMessageID, waitsForLayout: true)
+                }
+                return
+            }
             if let pendingMessageID = visibility.tailScroll.consumePendingMessageID() {
                 requestTailScroll(
                     proxy,
@@ -648,14 +649,20 @@ struct CoachSessionView: View {
             {
                 scheduleLiveScroll(
                     proxy,
-                    targetMessageID: projection.latestAssistantMessageID
-                        ?? projection.messages.last?.id
+                    targetMessageID: projection.tailMessageID
                 )
             }
         }
         .onPreferenceChange(CoachMessageViewportHeightPreferenceKey.self) { height in
+            let previousHeight = visibility.tailScroll.viewportHeight
             visibility.tailScroll.recordViewportHeight(height)
             updateLegacyMessageMeasurement()
+            // 键盘升降改变可视高度后，跟随中的列表重新贴底。
+            if didFinishInitialScroll, previousHeight > 0, height > 0, abs(height - previousHeight) > 1,
+               visibility.tailScroll.followState.isFollowing
+            {
+                requestTailScroll(proxy, targetMessageID: projection.tailMessageID, waitsForLayout: true)
+            }
         }
         .modifier(CoachMessageTopPagingModifier())
         .modifier(CoachMessageScrollTrackingModifier { position in
@@ -670,6 +677,12 @@ struct CoachSessionView: View {
                 projection: projection,
                 manual: false
             )
+        } onOverscroll: {
+            guard didFinishInitialScroll, let target = projection.tailMessageID else { return }
+            Task { @MainActor in
+                await Task.yield()
+                proxy.scrollTo(target, anchor: .bottom)
+            }
         } onUserInteraction: {
             beginMessageHistoryInteraction()
         })

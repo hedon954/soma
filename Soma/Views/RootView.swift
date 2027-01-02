@@ -337,7 +337,8 @@ struct RootView: View {
         ProgressHistoryTestFixture.seedIfRequested(in: modelContext)
         LibraryAndMealTestFixture.seedBackfillIfRequested(in: modelContext)
         ConversationSessionHistoryFixture.seedIfRequested(in: modelContext)
-        let tableSession = CoachIssueAcceptanceFixture.seedIfRequested(in: modelContext)
+        let tableSession = ScriptedModelFixture.seedIfRequested(in: modelContext)
+            ?? CoachIssueAcceptanceFixture.seedIfRequested(in: modelContext)
         conversationSessions.resolveForEntry(
             dataSpace: dataSpace.activeSpace,
             in: modelContext

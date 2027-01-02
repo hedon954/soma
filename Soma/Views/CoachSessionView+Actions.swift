@@ -480,6 +480,7 @@ extension CoachSessionView {
             )
             if waitsForLayout {
                 await Task.yield()
+                await Task.yield()
             }
             guard !Task.isCancelled, coordinator.owns(generation) else {
                 AppPerformance.end(interval, detail: "result=cancelled")

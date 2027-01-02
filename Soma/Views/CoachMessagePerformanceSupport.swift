@@ -76,6 +76,17 @@ enum CoachTailScrollPolicy {
     static func shouldScroll(contentFitsViewport: Bool?) -> Bool {
         contentFitsViewport == false
     }
+
+    /// 内容底部到可视区底部的距离。`visibleRect` 含安全区，会把藏在输入区后面的内容算作可见。
+    static func distanceToBottom(offset: CGFloat, topInset: CGFloat, viewport: CGFloat, content: CGFloat) -> CGFloat {
+        content - (offset + topInset + viewport)
+    }
+
+    /// 视口越过内容末尾。短内容的合法偏移在顶部，所以按 0 起算。
+    static func isOverscrolled(distanceToBottom: CGFloat, viewport: CGFloat, content: CGFloat) -> Bool {
+        let overscroll = -distanceToBottom - max(0, viewport - content)
+        return viewport > 0 && overscroll > 40
+    }
 }
 
 /// 打开 Session 的首次贴底：等页面画完、最后一条进列表、并量到真实高度后
@@ -174,16 +185,28 @@ struct CoachMessageViewportHeightReporter: View {
 
 struct CoachMessageScrollTrackingModifier: ViewModifier {
     let onPositionChange: (CoachMessageScrollPosition) -> Void
+    var onOverscroll: () -> Void = {}
     let onUserInteraction: () -> Void
+    @State private var isUserScrolling = false
 
     func body(content: Content) -> some View {
         if #available(iOS 18.0, *) {
             content
+                .onScrollGeometryChange(for: Bool.self) { geometry in
+                    CoachTailScrollPolicy.isOverscrolled(
+                        distanceToBottom: Self.distance(geometry),
+                        viewport: geometry.containerSize.height,
+                        content: geometry.contentSize.height
+                    )
+                } action: { _, overscrolled in
+                    if overscrolled, !isUserScrolling {
+                        onOverscroll()
+                    }
+                }
                 .onScrollGeometryChange(for: CoachMessageScrollPosition.self) { geometry in
                     CoachMessageScrollPosition(
                         isAtTop: geometry.visibleRect.minY <= 24,
-                        isNearBottom: geometry.contentSize.height
-                            - geometry.visibleRect.maxY <= 80,
+                        isNearBottom: Self.distance(geometry) <= 80,
                         contentFitsViewport: geometry.contentSize.height
                             <= geometry.containerSize.height + 1
                     )
@@ -191,6 +214,7 @@ struct CoachMessageScrollTrackingModifier: ViewModifier {
                     onPositionChange(position)
                 }
                 .onScrollPhaseChange { _, phase in
+                    isUserScrolling = phase == .interacting || phase == .decelerating || phase == .tracking
                     guard phase == .interacting else { return }
                     onUserInteraction()
                 }
@@ -200,6 +224,16 @@ struct CoachMessageScrollTrackingModifier: ViewModifier {
                     .onChanged { _ in onUserInteraction() }
             )
         }
+    }
+
+    @available(iOS 18.0, *)
+    private static func distance(_ geometry: ScrollGeometry) -> CGFloat {
+        CoachTailScrollPolicy.distanceToBottom(
+            offset: geometry.contentOffset.y,
+            topInset: geometry.contentInsets.top,
+            viewport: geometry.containerSize.height,
+            content: geometry.contentSize.height
+        )
     }
 }
 
@@ -258,6 +292,11 @@ struct CoachMessageRenderProjection {
     let retryableMessageIDs: Set<UUID>
     let pendingJobCount: Int
     let visibleFoodProfileDraftKeysByMessageID: [UUID: Set<String>]
+
+    /// 滚动目标是时间线上最后一条消息，与哪条回复可编辑无关。
+    var tailMessageID: UUID? {
+        messages.last?.id
+    }
 
     init(
         recentMessages: [CoachMessage],
