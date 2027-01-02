@@ -7,6 +7,7 @@
 - 部分替代：无
 - 修订自：无。更早原文在 `docs/archive/`，仅供考古，默认不要读取
 - 后续修订：
+  - [ADR 0176](0176-model-judged-intent.md)（移除本地意图规则）
   - [ADR 0175](0175-clarification-continuation.md)（受控提问的回答续接原请求）
   - [ADR 0174](0174-expanded-sectioned-coach-context.md)（业务快照扩展为近 7 天并逐段去重）
   - [ADR 0170](0170-meal-known-calorie-subtotal-and-missing-items.md)（饮食每项大卡必填，热量差不因单项为空或为零而隐藏）

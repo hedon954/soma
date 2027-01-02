@@ -173,7 +173,7 @@ final class ConversationSessionLifecycleTests: XCTestCase {
             calendar: calendar,
             in: context
         )
-        controller.select(old, dataSpace: .personal)
+        controller.select(old, dataSpace: .personal, now: today)
 
         XCTAssertEqual(
             controller.ensureActiveSession(
@@ -193,6 +193,22 @@ final class ConversationSessionLifecycleTests: XCTestCase {
             ).id,
             todaySession.id
         )
+    }
+
+    @MainActor
+    func testManualSelectionExpiresOnTheNextDay() throws {
+        let (calendar, today, yesterday) = try dates()
+        let (context, defaults, suiteName) = try makeContext()
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        let old = ConversationSession(startedAt: yesterday.addingTimeInterval(-86400))
+        context.insert(old)
+        try context.save()
+        let controller = ConversationSessionController(defaults: defaults)
+        controller.select(old, dataSpace: .personal, now: yesterday)
+        XCTAssertEqual(controller.ensureActiveSession(dataSpace: .personal, now: yesterday.addingTimeInterval(3600), calendar: calendar, in: context).id, old.id)
+        let next = controller.ensureActiveSession(dataSpace: .personal, now: today, calendar: calendar, in: context)
+        XCTAssertNotEqual(next.id, old.id)
+        XCTAssertTrue(calendar.isDate(next.startedAt, inSameDayAs: today))
     }
 
     private func dates() throws -> (Calendar, Date, Date) {

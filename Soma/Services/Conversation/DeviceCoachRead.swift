@@ -12,19 +12,6 @@ enum DeviceCoachRead: String, Sendable {
         }
     }
 
-    static func matching(_ text: String) -> Self? {
-        let query = text.trimmingCharacters(in: .whitespacesAndNewlines).trimmingCharacters(in: CharacterSet(charactersIn: "？?。"))
-        let remainingEnergy = #"^(?:帮我(?:看一下|看看|查一下))?我?今天我?还(?:能(?:吃|摄入)|可以(?:吃|摄入)|有|剩)多少(?:的)?(?:热量|卡路里|千卡|大卡|卡)(?:额度)?[呢啊呀吗]?$"#
-        if query.range(of: remainingEnergy, options: .regularExpression) != nil {
-            return .dailyEnergy
-        }
-        return switch query {
-        case "我今天摄入和消耗了多少热量", "帮我看看今天的热量缺口": .dailyEnergy
-        case Self.trainingSummary.prompt, "帮我总结今天的训练", "总结一下今天的训练": .trainingSummary
-        default: nil
-        }
-    }
-
     func load(day: Date, container: ModelContainer) async throws -> DeviceCoachReadResult {
         let calendar = Calendar.current
         let window = ProgressPeriod.day.window(containing: day, calendar: calendar)

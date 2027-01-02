@@ -47,12 +47,7 @@ extension AIService {
         _ request: AgentRunPreparationRequest
     ) async throws -> PreparedAgentRun {
         let hasVideo = request.hasVideo || !request.videos.isEmpty || request.history.contains { !$0.videos.isEmpty }
-        let routing = try resolvedRoute(
-            requested: request.checkpoint?.route ?? request.requestedRoute,
-            text: request.text,
-            hasMedia: !request.images.isEmpty || request.history.contains { !$0.images.isEmpty || !$0.videos.isEmpty },
-            hasVideo: hasVideo
-        )
+        let routing = try resolvedRoute(requested: request.checkpoint?.route ?? request.requestedRoute)
         let route = routing.route
         var assessment = modelMultimodalAssessment(
             provider: route.provider,

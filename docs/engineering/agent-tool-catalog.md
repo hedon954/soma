@@ -1,5 +1,6 @@
 # Agent Tool 目录
 
+- 后续修订：[ADR 0176](../adr/0176-model-judged-intent.md)（移除本地意图检查）
 - 后续修订：[ADR 0175](../adr/0175-clarification-continuation.md)（澄清续接与 attach_original_media）
 - 后续修订：[ADR 0171](../adr/0171-reuse-unique-existing-exercise.md)（`create_exercise` 遇到唯一已有候选时复用原 ID，多候选返回 `ambiguous_exercise`）
 - 后续修订：[ADR 0170](../adr/0170-meal-known-calorie-subtotal-and-missing-items.md)（饮食菜品必须带 calories，0 有效）
@@ -80,7 +81,7 @@ Prompt 不声明 Tool 名称或 Schema。判断发生在 ReAct Loop 开始时，
   `glycemic_assessment` 成对出现。该评估描述餐食组成，不代表个体血糖峰值或诊断；修改菜品会
   清除旧评估。餐次只有用户原文明确说出时才覆盖，否则设备按 `occurred_at` 本地时钟推断。
   省略时使用 Job 从原始用户 Turn 冻结的 `defaultOccurredAt`，重试、排队和跨午夜不会漂移。
-  `defaultOccurredAt` 保留发送时刻的钟点，不是业务日零点；用户没有明确说时间就应省略。
+  `defaultOccurredAt` 保留发送时刻的钟点，固定落在会话业务日。事情发生在其他日期或时刻时由模型填写，否则省略。
 - 饮食 create/update 的菜品可带 `food_profile_id`，以及可选 `amount` 与 `unit`（`g`、`mL`、`serving`
   或份、杯、瓶、盒、袋、包、罐、个、支）。设备取档案规范名，按 `FoodProfileNutritionScaler` 计算营养并
   覆盖该项模型数值；省略用量按 1 份。档案无单份克重时按份返回 `amount_required`，单位不可换算返回
@@ -102,10 +103,9 @@ Prompt 不声明 Tool 名称或 Schema。判断发生在 ReAct Loop 开始时，
   设备仍执行本地未知字段、类型、ID、关系和授权校验。
 - integer/number 的说明明确要求 JSON 数字。设备只按当轮 Schema 把无单位非负十进制字符串或简单
   分数字符串转换为数字；integer 换算后仍须为整数，带单位或含混文本不转换。
-- 删除、外发与高影响操作继续要求当前用户消息明确授权。当前消息明确要求合并多条记录（「合并」「并成一条」「merge」）
-  视为对被合并记录的删除授权；饮食合并保留最早一条写入全部菜品，再删除其余记录。
-- `update_exercise` 改名受守卫：动作已有训练记录且当前消息没有提到动作库、改名或重命名时返回
-  `rename_requires_library_intent`，模型应改用 `update_workout` 的 `exercise_id` 改绑记录。
+- 删除、外发与高影响操作要求当前用户授权，是否授权由模型判断，本机不检查措辞。删除回执带上被删内容；Apple 健康导入的身体记录返回 `read_only_record`。
+- `update_exercise` 改名影响全部历史；`search_exercises` 返回 `workout_count`。`update_gym`、`switch_gym` 只按同名匹配。
+
 - 训练、饮食、身体的 create/update 与 `update_gym` 接受可选 `attach_original_media`，仅用于从输入框续接时继承原请求附件。
 
 ## 结果与错误

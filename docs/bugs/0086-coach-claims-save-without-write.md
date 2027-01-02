@@ -3,6 +3,7 @@
 - 状态：已修复
 - 发现日期：2026-12-21
 - 影响范围：教练最终回复展示
+- 后续修订：[ADR 0176](../adr/0176-model-judged-intent.md)（不再改写保存声称）
 - 上游依据：[PRD 087](../prd/087-coach-reply-tables-composer-and-record-corrections.md)、[ADR 0167](../adr/0167-record-write-claim-guard.md)
 - 下游落地：暂无
 

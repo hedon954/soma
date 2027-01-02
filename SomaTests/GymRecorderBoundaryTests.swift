@@ -15,7 +15,7 @@ final class GymRecorderBoundaryTests: XCTestCase {
         let result = ConversationRecorder.executeAgentTool(
             AgentToolCall(
                 name: .switchGym,
-                arguments: AgentToolArguments(gymName: "边界目标馆")
+                arguments: AgentToolArguments(gymName: "虚构边界目标馆")
             ),
             sourceText: "切换到虚构边界目标馆",
             mediaKind: .none,
@@ -40,7 +40,7 @@ final class GymRecorderBoundaryTests: XCTestCase {
             AgentToolCall(
                 name: .updateGym,
                 arguments: AgentToolArguments(
-                    gymName: "边界更新馆",
+                    gymName: "虚构边界更新馆",
                     summary: "虚构更新后的环境说明"
                 )
             ),

@@ -224,12 +224,15 @@ enum AgentContextPackBuilder {
     }
 
     private static func gymLine(gyms: [GymProfile], equipment: [GymEquipment]) -> String {
-        guard let current = GymSelection.current(in: gyms) else { return "" }
+        let current = GymSelection.current(in: gyms)
+        let others = gyms.filter { $0.id != current?.id }.map(\.name)
+        let othersLine = others.isEmpty ? "" : "\(current == nil ? "已有" : "其他")健身房：\(others.joined(separator: "、"))"
+        guard let current else { return othersLine }
         let gear = equipment
             .filter { $0.gymID == current.id }
             .map(\.name)
         let gearText = gear.isEmpty ? "" : "；器械：\(gear.prefix(8).joined(separator: "、"))"
-        return "当前健身房：\(current.name)\(gearText)"
+        return joined(["当前健身房：\(current.name)\(gearText)", othersLine])
     }
 
     private static func activePlanLine(

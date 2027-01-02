@@ -5,8 +5,6 @@ import SwiftData
 enum AgentTurnContextBuilder {
     static func build(
         turnID: UUID,
-        userText: String,
-        hasCurrentMedia: Bool,
         turnSentAt: Date,
         businessSummary: String,
         effectiveBusinessDate: Date? = nil,
@@ -22,12 +20,8 @@ enum AgentTurnContextBuilder {
         sessionDescriptor.fetchLimit = 1
         let session = try? context.fetch(sessionDescriptor).first
         let effectiveTimeZone = session?.businessTimeZone ?? timeZone
-        let turnBusinessDate = effectiveBusinessDate ?? BusinessDateResolver.turnBusinessDate(
-            in: userText,
-            sessionBusinessDate: session?.effectiveBusinessDate ?? turnSentAt,
-            turnSentAt: turnSentAt,
-            timeZone: effectiveTimeZone
-        )
+        let turnBusinessDate = effectiveBusinessDate
+            ?? BusinessDateResolver.startOfDay(session?.effectiveBusinessDate ?? turnSentAt, in: effectiveTimeZone)
         let watermarks = ConversationCompactionMiddleware.watermarks(
             sessionID: sessionID,
             in: context
@@ -41,10 +35,7 @@ enum AgentTurnContextBuilder {
             forcedEvictedTurnIDs: watermarks.forcedEvictedTurnIDs
         )
         let selectedTurnIDs = HistoricalMediaSelectionPolicy.selectedTurnIDs(
-            currentText: userText,
-            hasCurrentMedia: hasCurrentMedia,
             exchanges: projection.exchanges,
-            archived: projection.evictedExchanges,
             prunedMediaTurnIDs: watermarks.prunedMediaTurnIDs
         )
         return AgentTurnContextEnvelope(

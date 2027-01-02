@@ -49,8 +49,6 @@ extension ConversationProcessingService {
         let preparedHistory = await prepareHistory(
             excludingTurnID: turnID,
             currentFrameCount: media.frames.count,
-            currentText: userMessage.text,
-            hasCurrentMedia: !media.attachments.isEmpty,
             selectedHistoricalTurnIDs: job.contextSnapshot?.envelope?
                 .selectedHistoricalTurnIDs,
             context: context,

@@ -171,29 +171,9 @@ extension AIService {
         )
     }
 
-    func route(
-        text: String,
-        hasMedia: Bool,
-        hasVideo: Bool
-    ) -> AIModelRoute {
-        let standard = modelRoute(for: .standard, reason: "标准模型兜底")
-        let small = modelRoute(
-            for: .small,
-            reason: "短文本、无媒体且无业务写入意图"
-        )
-        guard isTierEnabled(.small),
-              !apiKey(for: small.provider, tier: .small).isEmpty,
-              !small.baseURL.isEmpty,
-              !small.model.isEmpty,
-              !requiresStandardModel(
-                  text: text,
-                  hasMedia: hasMedia,
-                  hasVideo: hasVideo
-              )
-        else {
-            return standard
-        }
-        return small
+    /// ADR 0176：教练对话固定使用标准模型；小模型只用于会话压缩和工具推荐。
+    func route() -> AIModelRoute {
+        modelRoute(for: .standard, reason: "教练对话使用标准模型")
     }
 
     var selectedModelMultimodalSupport: MultimodalSupport {
@@ -264,17 +244,8 @@ extension AIService {
             .isEmpty
     }
 
-    func resolvedRoute(
-        requested: AIModelRoute?,
-        text: String,
-        hasMedia: Bool,
-        hasVideo: Bool
-    ) throws -> (route: AIModelRoute, apiKey: String) {
-        let selected = requested ?? route(
-            text: text,
-            hasMedia: hasMedia,
-            hasVideo: hasVideo
-        )
+    func resolvedRoute(requested: AIModelRoute?) throws -> (route: AIModelRoute, apiKey: String) {
+        let selected = requested ?? route()
         let key = apiKey(for: selected.provider, tier: selected.tier)
         guard !key.isEmpty else {
             throw AIServiceError.missingAPIKey(selected.provider.displayName)
@@ -294,22 +265,6 @@ extension AIService {
             model: model(for: provider, tier: tier),
             reason: reason
         )
-    }
-
-    private func requiresStandardModel(
-        text: String,
-        hasMedia: Bool,
-        hasVideo: Bool
-    ) -> Bool {
-        let normalized = text.lowercased()
-        return hasMedia
-            || hasVideo
-            || text.count > 280
-            || [
-                "分析", "比较", "计划", "纠正", "更正", "为什么", "风险",
-                "疼", "痛", "受伤", "删除", "更新", "记录", "训练", "饮食",
-                "analyze", "compare", "plan", "update", "delete"
-            ].contains(where: normalized.contains)
     }
 
     private func providerDefaultsKey(for tier: AIModelTier) -> String {

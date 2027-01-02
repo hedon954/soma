@@ -4,6 +4,7 @@
 - 发现日期：2026-11-28
 - 影响范围：同一会话里，发过图片或视频后用不带附件的下一句继续追问
 - 修订自：[BUG 0011](0011-meal-correction-misattributed-media.md)（模型上下文恢复窗口内历史画面；当前消息自带附件时仍不回放旧画面，记录归属不变）
+- 后续修订：[ADR 0176](../adr/0176-model-judged-intent.md)（窗口外图片改由模型按需读取）
 - 下游落地：[ADR 0000](../adr/0000-origin-through-0.0.11.md)、[PRD 000](../prd/000-origin-through-0.0.11.md)
 
 ## 症状

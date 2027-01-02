@@ -1,5 +1,6 @@
 # Soma ReAct Agent 运行时与上下文管理
 
+- 后续修订：[ADR 0176](adr/0176-model-judged-intent.md)（移除跨 Turn 去重与关键词回补）
 - 后续修订：[ADR 0175](adr/0175-clarification-continuation.md)（澄清续接）
 - 后续修订：[ADR 0174](adr/0174-expanded-sectioned-coach-context.md)（业务快照分段去重）
 - 后续修订：[ADR 0000](adr/0000-origin-through-0.0.11.md)（100 轮 / 200k 上下文窗口、追加式 Prefix Cache 去重、超限自动减半恢复，以及压缩窗口内历史画面留在原消息上）
@@ -303,7 +304,7 @@ flowchart TD
 ### 4.3 数据真实性、校验与安全不变量
 
 - **参数自修复而非崩溃**：已知工具遇到参数类型错误时，无单位数字字符串可按注册 Schema 安全归一化；仍不合法时必须先形成原生 `assistant / tool` 配对，返回带稳定 `code / field / expected / retryable` 的 `invalid_tool_arguments` 让模型在下一步修正。
-- **幂等与防重复**：同一 Turn 内的相同成功写入由包含最终 `occurred_at` 与业务 ID 的 `AgentMutationReceipt`（`pending → committed`）保证只执行一次；失败回执不阻挡同键重试；跨 Turn 命中业务键返回疑似重复而不静默合并；已成功写入的数据不因后续最终回复失败而回滚。
+- **幂等与防重复**：同一 Turn 内的相同成功写入由包含最终 `occurred_at` 与业务 ID 的 `AgentMutationReceipt`（`pending → committed`）保证只执行一次；失败回执不阻挡同键重试；跨 Turn 是否重复由模型判断；已成功写入的数据不因后续最终回复失败而回滚。
 - **受控提问（`ask_user_questions`）**：调用成功后立即结束本轮推理，在教练页渲染固定问题、选项与自定义输入。普通单选选项可绑定完整确定性工具参数，点击后通过本机确定性 Job 直接落盘；带 `selection` 的多题卡片改为逐题点选后一次发送。同会话发送新消息后旧问题自动收起失效。
 - **可信时间冻结**：Session 保存 `businessDate` 与 IANA 时区；Job 创建时冻结原始发送时间、`TrustedTurnContext` 与 `defaultOccurredAt`。业务创建/更新省略 `occurred_at` 时复用该稳定默认值，保证排队、跨午夜和人工重试仍记录真实原始时间。
 - **缺省即为空**：用户未提供的重量、间歇、时长、评分等字段一律保存为 `nil`，不用常见值补齐；删除工具仅支持明确指定单条 `record_id`；不提供账户、云同步或任意代码执行工具。
@@ -375,3 +376,4 @@ flowchart LR
 ## 七、0.0.43 运行时补充
 
 - `AgentTurnContinuation` 随 Job 快照保存澄清链，作为单轮上下文注入；明确续接继承业务日、工具范围和原附件（ADR 0175）。
+- 本机不再用关键词或阈值判断意图；默认业务日为会话业务日，教练对话固定使用标准模型，窗口外图片由 `read_session_media` 按需读取（ADR 0176）。

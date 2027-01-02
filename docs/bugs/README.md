@@ -16,18 +16,18 @@
 | [0094](0094-incline-walk-creates-duplicate-exercise.md) | 已修复，真实模型待复验 | 记录爬坡走时忽略已有动作并重复建档 | 唯一已有动作复用原 ID，多候选不新建 |
 | [0093](0093-first-meal-skips-food-profile-cards.md) | 已修复，真实模型待复验 | 同一餐首次记录多款包装食品时漏掉标品确认卡 | 未建档标品当轮逐款推荐，同一规格只留一张卡 |
 | [0092](0092-missing-meal-calories-unlabeled-subtotal.md) | 已修复 | 一项大卡为空或为零时进展页不显示热量差 | 每项大卡必填，0 可保存，热量差继续显示 |
-| [0091](0091-weight-overwrite-before-anomaly-confirm.md) | 已修复 | 体重异常变动先覆盖记录再提示 | 未确认不写入，确认后只更新原记录 |
+| [0091](0091-weight-overwrite-before-anomaly-confirm.md) | 已由 ADR 0176 修订 | 体重异常变动先覆盖记录再提示 | 异常体重由模型在写入前确认 |
 | [0090](0090-weight-without-unit-assumed-pounds.md) | 已修复，真实模型待复验 | 体重未写单位时被按磅换算保存 | 提示词按斤或 kg 结合语境判断，禁止理解成磅 |
 | [0089](0089-food-profile-serving-creates-new-card.md) | 已修复，真实模型待复验 | 补充常吃标品单份容量时重新生成建档卡 | 同规格只留最新确认卡，已保存则更新原档案 |
 | [0088](0088-composer-attachment-hides-suggestions.md) | 已修复 | 附图后输入区联想被附件条替换 | 附件与联想同时可见，点选只替换末尾片段 |
 | [0087](0087-coach-markdown-table-collapsed.md) | 已修复 | 教练回复中的 Markdown 表格连成正文 | 表头与数据列对应，重进会话排版一致 |
-| [0086](0086-coach-claims-save-without-write.md) | 已修复 | 未执行饮食写入时教练仍回复已记下 | 无成功写入时改写保存声称、成功写入保持原回执 |
+| [0086](0086-coach-claims-save-without-write.md) | 已由 ADR 0176 修订 | 未执行饮食写入时教练仍回复已记下 | 回复原样展示，写入以记录卡为准 |
 | [0085](0085-settings-feedback-keyboard-covers-send.md) | 已修复，真机中文输入法待复验 | 设置页反馈附图后键盘遮住发送按钮 | 浅深色附图键盘下发送可点 |
 | [0084](0084-nutrition-correction-skips-profile-card.md) | 已修复，真实模型待复验 | 跨轮纠正营养表后没有标品保存卡 | 后一次同规格草稿替换前一次 |
 | [0083](0083-workout-card-cannot-correct-sets.md) | 已修复 | 训练记录卡上的 ×N 不能直接改组数 | 可编辑 ×N，3 改成 4 后详情重读 |
 | [0082](0082-workout-plus-set-undercount.md) | 已修复，真实模型待复验 | 「N×M组 + 末组」被收成 M 组 | 四组入参原样落盘 |
 | [0081](0081-coach-exercise-suggestion-misses-latest-record.md) | 已修复，真机待复验 | 教练动作联想漏匹配、点选草稿过细或为空 | 双向索引 `.last` 直取、全量多级模糊匹配、紧凑摘要、性能门禁 |
-| [0080](0080-image-context-lost-on-next-turn.md) | 已修复，真机待复验 | 下一句不带附件时读不到窗口内的历史图片 | 窗口内回读、新附件不回放、缺原件不阻断文字 |
+| [0080](0080-image-context-lost-on-next-turn.md) | 已修复，真机待复验 | 下一句不带附件时读不到窗口内的历史图片 | 窗口内媒体保留、缺原件不阻断文字；窗口外由模型按需读取（ADR 0176） |
 | [0079](0079-feedback-composer-visibility-and-success.md) | 已修复，真机待复验 | 键盘挡住逐回复反馈的发送按钮，设置反馈确认层无法自动退出 | 双主题多行输入直接发送、设置页连续发送 |
 | [0078](0078-exercise-muscle-map-missing.md) | 已修复 | 新动作缺少受力标注时，训练详情和分享只有轮廓 | ID 校验、旧库补齐、有效标注保护、分享汇总 |
 | [0077](0077-meal-backfill-dismissal-lifetime.md) | 已修复 | 同一天重新进入教练后仍隐藏缺餐提醒 | 关闭、跨 Tab 和前后台重进、处理全部待补餐次 |

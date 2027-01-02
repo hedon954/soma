@@ -42,7 +42,7 @@ extension AIService {
             model: model(for: provider, tier: tier),
             reason: reason
         )
-        let resolved = try resolvedRoute(requested: requested, text: user, hasMedia: false, hasVideo: false)
+        let resolved = try resolvedRoute(requested: requested)
         var messages = [
             ChatCompletionParameters.Message(
                 role: .system,

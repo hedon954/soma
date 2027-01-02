@@ -154,11 +154,9 @@ final class ConversationProcessingService {
             : text
         let submittedAt = Date.now
         let turnID = UUID()
-        let businessDate = inherited?.businessDate ?? context.businessDate(for: text, turnSentAt: submittedAt)
+        let businessDate = inherited?.businessDate ?? context.businessDate
         let contextEnvelope = AgentTurnContextBuilder.build(
             turnID: turnID,
-            userText: text,
-            hasCurrentMedia: !persistedAttachments.isEmpty,
             turnSentAt: submittedAt,
             businessSummary: context.structuredContext(
                 for: businessDate,

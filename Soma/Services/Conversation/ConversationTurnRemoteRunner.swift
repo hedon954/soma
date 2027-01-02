@@ -495,11 +495,7 @@ extension ConversationProcessingService {
                 trace: trace,
                 responseMessage: responseMessage
             )
-            let presentedAnswer = RecordWriteClaimGuard.presentedAnswer(
-                answer: answer,
-                userText: userMessage.text,
-                turnItems: responseMessage.agentTurnItems
-            )
+            let presentedAnswer = answer
             job.responseTextSnapshot = presentedAnswer
             responseMessage.replaceFinalAnswerText(presentedAnswer)
             responseMessage.agentStatus = .succeeded

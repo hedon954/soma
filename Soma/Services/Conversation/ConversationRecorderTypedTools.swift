@@ -22,7 +22,7 @@ extension ConversationRecorder {
         switch call.name {
         case .searchExercises, .createExercise, .updateExercise,
              .archiveExercise, .mergeExercises:
-            executeExerciseTool(call, sourceText: source.text, in: context)
+            executeExerciseTool(call, in: context)
         case .listWorkouts, .getWorkout, .getTrainingSummary, .createWorkout,
              .updateWorkout, .deleteWorkout:
             executeWorkoutTool(
@@ -54,13 +54,12 @@ extension ConversationRecorder {
 
     private static func executeExerciseTool(
         _ call: AgentToolCall,
-        sourceText: String,
         in context: ModelContext
     ) -> AgentToolResult {
         switch call.name {
         case .searchExercises: searchExercises(call.arguments, in: context)
         case .createExercise: createExercise(call.arguments, in: context)
-        case .updateExercise: updateExercise(call.arguments, sourceText: sourceText, in: context)
+        case .updateExercise: updateExercise(call.arguments, in: context)
         case .archiveExercise: archiveExercise(call.arguments, in: context)
         case .mergeExercises: mergeExercises(call.arguments, in: context)
         default: .failure("动作 Tool 路由异常。", code: "internal_error")
@@ -106,7 +105,7 @@ extension ConversationRecorder {
                 in: context
             )
         case .deleteWorkout:
-            typedDelete(type: "workout", arguments: call.arguments, sourceText: source.text, in: context)
+            typedDelete(type: "workout", arguments: call.arguments, in: context)
         default:
             .failure("训练 Tool 路由异常。", code: "internal_error")
         }
@@ -146,7 +145,7 @@ extension ConversationRecorder {
                 in: context
             )
         case .deleteMeal:
-            typedDelete(type: "meal", arguments: call.arguments, sourceText: source.text, in: context)
+            typedDelete(type: "meal", arguments: call.arguments, in: context)
         case .searchFoodProfiles:
             searchFoodProfiles(call.arguments, in: context)
         case .proposeFoodProfile:
@@ -195,7 +194,7 @@ extension ConversationRecorder {
                 in: context
             )
         case .deleteBodyEntry:
-            typedDelete(type: "body", arguments: call.arguments, sourceText: source.text, in: context)
+            typedDelete(type: "body", arguments: call.arguments, in: context)
         default:
             .failure("身体 Tool 路由异常。", code: "internal_error")
         }
@@ -370,12 +369,11 @@ extension ConversationRecorder {
     static func typedDelete(
         type: String,
         arguments: AgentToolArguments,
-        sourceText: String,
         in context: ModelContext
     ) -> AgentToolResult {
         var routed = arguments
         routed.recordType = type
-        return deleteRecord(routed, sourceText: sourceText, in: context)
+        return deleteRecord(routed, in: context)
     }
 
     static func searchExercises(
@@ -407,7 +405,8 @@ extension ConversationRecorder {
                 "name": .string(match.exercise.canonicalName),
                 "target_kind": .string(match.exercise.targetKind.rawValue),
                 "laterality": .string(match.exercise.laterality.rawValue),
-                "match_kind": .string(String(describing: match.kind))
+                "match_kind": .string(String(describing: match.kind)),
+                "workout_count": .number(Double(match.exercise.workoutEntryIDs.count))
             ])
         }
         let definitions = ExerciseLibraryStore.activeDefinitions(in: context)
@@ -562,7 +561,6 @@ extension ConversationRecorder {
 
     static func updateExercise(
         _ arguments: AgentToolArguments,
-        sourceText: String,
         in context: ModelContext
     ) -> AgentToolResult {
         guard let id = arguments.exerciseID else {
@@ -587,17 +585,6 @@ extension ConversationRecorder {
                 in: context
             )
             if let name {
-                guard name == exercise.canonicalName || ExerciseRenamePolicy.allowsRename(
-                    sourceText: sourceText,
-                    linkedWorkoutCount: exercise.workoutEntryIDs.count
-                ) else {
-                    return .failure(
-                        "「\(exercise.canonicalName)」已有 \(exercise.workoutEntryIDs.count) 条训练记录，改名会改变所有历史记录。"
-                            + "如果用户在纠正某条训练做的是另一个动作，请用 update_workout 改 exercise_id（库里没有就先 create_exercise），不要改动作库名称。",
-                        code: "rename_requires_library_intent",
-                        field: "exercise_name"
-                    )
-                }
                 try ExerciseLibraryStore.rename(exercise, to: name, in: context)
             }
             if let targetKind = arguments.targetKind {

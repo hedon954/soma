@@ -64,7 +64,7 @@ final class ConversationContextProjectionTests: XCTestCase {
         }
     }
 
-    func testHistoricalMediaRequiresExplicitReferenceAndCapsComparisonAtTwo() {
+    func testHistoricalMediaKeepsLiveTurnsExceptPruned() {
         let exchanges = (0 ..< 3).map { index in
             ConversationContextProjection.Exchange(
                 turnID: UUID(),
@@ -76,83 +76,12 @@ final class ConversationContextProjectionTests: XCTestCase {
             )
         }
 
+        let plain = ConversationContextProjection.Exchange(turnID: UUID(), userText: "纯文字", mediaAttachments: [])
+        XCTAssertEqual(HistoricalMediaSelectionPolicy.selectedTurnIDs(exchanges: exchanges + [plain]), exchanges.map(\.turnID))
         XCTAssertEqual(HistoricalMediaSelectionPolicy.selectedTurnIDs(
-            currentText: "继续聊饮食",
-            hasCurrentMedia: false,
-            exchanges: exchanges
-        ), exchanges.map(\.turnID))
-        XCTAssertTrue(HistoricalMediaSelectionPolicy.explicitTurnIDs(
-            currentText: "继续聊饮食",
-            hasCurrentMedia: false,
-            exchanges: exchanges
-        ).isEmpty)
-        XCTAssertEqual(HistoricalMediaSelectionPolicy.selectedTurnIDs(
-            currentText: "看看上一张",
-            hasCurrentMedia: false,
-            exchanges: exchanges
-        ), exchanges.map(\.turnID))
-        XCTAssertEqual(HistoricalMediaSelectionPolicy.selectedTurnIDs(
-            currentText: "比较这几张",
-            hasCurrentMedia: false,
-            exchanges: exchanges
-        ), exchanges.map(\.turnID))
-        XCTAssertEqual(HistoricalMediaSelectionPolicy.selectedTurnIDs(
-            currentText: "比较上一张",
-            hasCurrentMedia: true,
-            exchanges: exchanges
-        ), exchanges.map(\.turnID))
-        XCTAssertEqual(HistoricalMediaSelectionPolicy.selectedTurnIDs(
-            currentText: "比较这两张新照片",
-            hasCurrentMedia: true,
-            exchanges: exchanges
-        ), exchanges.map(\.turnID))
-        XCTAssertEqual(HistoricalMediaSelectionPolicy.selectedTurnIDs(
-            currentText: "比较这两张新照片",
-            hasCurrentMedia: true,
             exchanges: exchanges,
             prunedMediaTurnIDs: [exchanges[0].turnID, exchanges[1].turnID]
         ), [exchanges[2].turnID])
-    }
-
-    func testAdjacentImageTurnStaysReadableUntilTheConversationMovesOn() {
-        let photo = ConversationContextProjection.Exchange(
-            turnID: UUID(),
-            userText: "帮我记录早餐：牛奶 185ml",
-            mediaAttachments: [
-                .init(kind: .image, path: "milk.jpg"),
-                .init(kind: .image, path: "bread.jpg")
-            ]
-        )
-        let later = ConversationContextProjection.Exchange(
-            turnID: UUID(),
-            userText: "先记下牛奶",
-            mediaAttachments: []
-        )
-
-        XCTAssertEqual(HistoricalMediaSelectionPolicy.selectedTurnIDs(
-            currentText: "那两个面包也是",
-            hasCurrentMedia: false,
-            exchanges: [photo]
-        ), [photo.turnID])
-        XCTAssertEqual(
-            HistoricalMediaSelectionPolicy.imagePositionIndex(count: photo.imageAttachmentCount),
-            "图片位置索引：第 1 张、第 2 张。"
-        )
-        XCTAssertEqual(HistoricalMediaSelectionPolicy.selectedTurnIDs(
-            currentText: "那两个面包也是",
-            hasCurrentMedia: true,
-            exchanges: [photo]
-        ), [photo.turnID])
-        XCTAssertEqual(HistoricalMediaSelectionPolicy.selectedTurnIDs(
-            currentText: "那两个面包也是",
-            hasCurrentMedia: false,
-            exchanges: [photo, later]
-        ), [photo.turnID])
-        XCTAssertTrue(HistoricalMediaSelectionPolicy.explicitTurnIDs(
-            currentText: "那两个面包也是",
-            hasCurrentMedia: false,
-            exchanges: [photo]
-        ).isEmpty)
     }
 
     @MainActor
@@ -166,22 +95,11 @@ final class ConversationContextProjectionTests: XCTestCase {
         let relaxed = await service.prepareAgentHistory(
             [missing],
             selectedTurnIDs: [missing.turnID],
-            frameLimit: 4,
-            currentText: "那两个面包也是",
-            requiredTurnIDs: []
+            frameLimit: 4
         )
         XCTAssertNil(relaxed.first?.mediaPreparationFailure)
         XCTAssertEqual(relaxed.first?.images.count, 0)
         XCTAssertEqual(relaxed.first?.imageAttachmentCount, 1)
-
-        let required = await service.prepareAgentHistory(
-            [missing],
-            selectedTurnIDs: [missing.turnID],
-            frameLimit: 4,
-            currentText: "上一张",
-            requiredTurnIDs: [missing.turnID]
-        )
-        XCTAssertEqual(required.first?.mediaPreparationFailure, .historicalAttachmentUnavailable)
     }
 
     @MainActor
@@ -449,48 +367,6 @@ final class ConversationContextProjectionTests: XCTestCase {
         XCTAssertTrue(
             projection.exchanges.first?.assistantText?
                 .contains("4组8次60kg") == true
-        )
-    }
-
-    func testArchivedMediaIsRecoveredOnNaturalPhotoFollowUpsOnly() {
-        let receipt1 = ConversationContextProjection.Exchange(
-            turnID: UUID(),
-            date: Date(timeIntervalSince1970: 100),
-            userText: "这是两人份，我吃一半",
-            mediaAttachments: [.init(kind: .image, path: "receipt-1.jpg")]
-        )
-        let receipt2 = ConversationContextProjection.Exchange(
-            turnID: UUID(),
-            date: Date(timeIntervalSince1970: 200),
-            userText: "嫩肉两份",
-            mediaAttachments: [.init(kind: .image, path: "receipt-2.jpg")]
-        )
-        let recentText = ConversationContextProjection.Exchange(
-            turnID: UUID(),
-            date: Date(timeIntervalSince1970: 300),
-            userText: "今晚散步了",
-            mediaAttachments: []
-        )
-
-        for query in ["我刚刚给你发过什么照片", "那张小票的信息你还能读到吗", "重新看一下图片"] {
-            XCTAssertEqual(
-                HistoricalMediaSelectionPolicy.selectedTurnIDs(
-                    currentText: query,
-                    hasCurrentMedia: false,
-                    exchanges: [recentText],
-                    archived: [receipt1, receipt2]
-                ),
-                [receipt1.turnID, receipt2.turnID],
-                query
-            )
-        }
-        XCTAssertTrue(
-            HistoricalMediaSelectionPolicy.selectedTurnIDs(
-                currentText: "明天练背怎么安排",
-                hasCurrentMedia: false,
-                exchanges: [recentText],
-                archived: [receipt1, receipt2]
-            ).isEmpty
         )
     }
 

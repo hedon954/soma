@@ -1104,20 +1104,12 @@ extension CoachSessionView {
         if !remoteExecutionEnabled || composer.useLocalForNextMessage,
            composer.attachments.contains(where: { $0.kind == .video })
         {
-            let route = ai.route(text: composer.trimmedDraft, hasMedia: true, hasVideo: true)
+            let route = ai.route()
             let capability = ai.modelMultimodalAssessment(provider: route.provider, baseURL: route.baseURL, model: route.model)
             if capability.support == .unsupported || capability.directVideoSupport == false {
                 showsVideoUnsupported = true
                 return
             }
-        }
-        if composer.speechInput?.isListening != true, composer.attachments.isEmpty,
-           let read = DeviceCoachRead.matching(composer.trimmedDraft)
-        {
-            if submitDeviceRead(read, text: composer.trimmedDraft) {
-                composer.clearAfterSubmission()
-            }
-            return
         }
         guard locationPreference != .unasked else {
             composer.stopVoice()

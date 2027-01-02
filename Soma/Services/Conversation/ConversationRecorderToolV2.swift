@@ -27,7 +27,7 @@ extension ConversationRecorder {
             guard arguments.payload == nil else {
                 return .failure("delete 不接受 payload。")
             }
-            return deleteRecord(arguments, sourceText: sourceText, in: context)
+            return deleteRecord(arguments, in: context)
         }
         guard let payload = arguments.payload else {
             return .failure("create/update 必须提供与 record_type 对应的 payload。")

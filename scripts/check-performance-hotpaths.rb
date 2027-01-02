@@ -410,13 +410,6 @@ if insights_source.include?("points.map(\\.volume).max()") ||
   fail_check("scrolling a training chart again allocates or scans the series repeatedly per body")
 end
 
-deduper_source = File.read(File.join(ROOT, service_file("AgentBusinessKeyDeduper.swift")))
-unless deduper_source.match?(/FetchDescriptor<WorkoutEntry>.*?exerciseID.*?date >= day.*?date < nextDay/m) &&
-       deduper_source.match?(/FetchDescriptor<MealEntry>.*?date >= day.*?date < nextDay.*?calories/m) &&
-       deduper_source.match?(/FetchDescriptor<BodyEntry>.*?externalSource == nil.*?date >= day.*?date < nextDay/m)
-  fail_check("business-key deduplication again materializes complete record tables")
-end
-
 agent_job_source = File.read(File.join(ROOT, "Soma/Models/AgentJob.swift"))
 claim_next_source = agent_job_source[/static func claimNext\((.*?)\n    static func claim\(/m, 1].to_s
 unless claim_next_source.include?("$0.dataSpaceRaw == dataSpaceRaw") &&

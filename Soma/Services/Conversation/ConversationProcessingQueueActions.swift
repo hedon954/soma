@@ -12,11 +12,9 @@ extension ConversationProcessingService {
     ) -> Bool {
         let submittedAt = Date.now
         let turnID = UUID()
-        let businessDate = context.businessDate(for: text, turnSentAt: submittedAt)
+        let businessDate = context.businessDate
         let contextEnvelope = AgentTurnContextBuilder.build(
             turnID: turnID,
-            userText: text,
-            hasCurrentMedia: false,
             turnSentAt: submittedAt,
             businessSummary: context.structuredContext(for: businessDate),
             effectiveBusinessDate: businessDate,
@@ -133,14 +131,9 @@ extension ConversationProcessingService {
         let retryTurnID = userMessage.turnID ?? UUID()
         let previousJob = existingJobs.first { $0.userMessageID == userMessage.id }
         let continuation = previousJob?.continuation
-        let businessDate = (continuation?.isExplicit == true ? continuation?.businessDate : nil) ?? context.businessDate(
-            for: userMessage.text,
-            turnSentAt: userMessage.date
-        )
+        let businessDate = (continuation?.isExplicit == true ? continuation?.businessDate : nil) ?? context.businessDate
         let contextEnvelope = AgentTurnContextBuilder.build(
             turnID: retryTurnID,
-            userText: userMessage.text,
-            hasCurrentMedia: !userMessage.mediaAttachments.isEmpty,
             turnSentAt: userMessage.date,
             businessSummary: context.structuredContext(
                 for: businessDate,

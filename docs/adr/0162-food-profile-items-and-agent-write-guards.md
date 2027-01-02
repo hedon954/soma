@@ -5,6 +5,7 @@
 - 版本：0.0.41
 - 维护者：Soma maintainers
 - 修订自：[ADR 0160](0160-local-food-profile-and-progress-grid.md)（标品命中后由模型按比例缩放写入）、[ADR 0000](0000-origin-through-0.0.11.md)（记录删除只认显式删除字样；`update_exercise` 可无条件改名）
+- 后续修订：[ADR 0176](0176-model-judged-intent.md)（第 5–6 项删除与改名关键词检查）
 - 后续替代：暂无
 - 上游依据：[PRD 086](../prd/086-food-profile-logging-and-body-sources.md)
 - 下游落地：[Agent Tool 目录](../engineering/agent-tool-catalog.md)

@@ -20,10 +20,10 @@ final class CoachTabBehaviorUITests: XCTestCase {
 
     func testNextActionsStayInTheirSessionAndSendOneExecutableRequest() throws {
         for (appearance, id, prompt, result) in [
-            ("light", "coach-next-action-trainingSummary", "帮我总结今天这次训练", "已记录 1 项训练 · 3 组"),
+            ("light", "coach-next-action-trainingSummary", "帮我总结今天这次训练", "已记录 2 项训练 · 5 组"),
             ("dark", "coach-next-action-dailyEnergy", "帮我看看今天还能摄入多少热量", "仍可摄入")
         ] {
-            let app = launchNextActions(appearance == "light" ? "available" : "habitual", appearance: appearance)
+            let app = launchNextActions("habitual", appearance: appearance)
             let summary = app.buttons["coach-next-action-trainingSummary"]
             let energy = app.buttons["coach-next-action-dailyEnergy"]
             XCTAssertTrue(summary.waitForExistence(timeout: 12))

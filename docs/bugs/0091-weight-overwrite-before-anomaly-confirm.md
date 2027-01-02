@@ -3,6 +3,7 @@
 - 状态：已修复
 - 发现日期：2026-12-23
 - 影响范围：`create_body_entry`、`update_body`
+- 后续修订：[ADR 0176](../adr/0176-model-judged-intent.md)（异常体重确认交给模型）
 - 上游依据：[ADR 0169](../adr/0169-body-weight-default-kg-and-large-change-confirm.md)、[PRD 087](../prd/087-coach-reply-tables-composer-and-record-corrections.md)
 - 下游落地：暂无
 

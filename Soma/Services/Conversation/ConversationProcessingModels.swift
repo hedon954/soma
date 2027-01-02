@@ -61,13 +61,9 @@ enum ConversationMediaMetrics {
 }
 
 extension ConversationProcessingContext {
-    func businessDate(for text: String, turnSentAt: Date) -> Date {
-        BusinessDateResolver.turnBusinessDate(
-            in: text,
-            sessionBusinessDate: session.effectiveBusinessDate,
-            turnSentAt: turnSentAt,
-            timeZone: session.businessTimeZone
-        )
+    /// ADR 0176：默认业务日固定为会话业务日，其他日期由模型填写 occurred_at。
+    var businessDate: Date {
+        BusinessDateResolver.startOfDay(session.effectiveBusinessDate, in: session.businessTimeZone)
     }
 
     @MainActor
