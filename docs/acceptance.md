@@ -598,3 +598,4 @@ DailyActivityUITests 在 iPhone 17 Pro、iPhone 16e 和 iPad Pro 11-inch 各 2 �
 - #60 澄清回答继承原业务日、工具范围和附件，多轮追问保持同一根；输入框续接需显式声明才带原附件（`AgentTurnContinuationTests`）。
 - 移除本地意图规则：删除、改名、体重、日期、跨 Turn 重复由模型判断；健康导入身体记录只读；手动选择的会话跨日失效（`AgentWriteGuardTests`、`ConversationSessionLifecycleTests`）。
 - #62 `merge_meals` 一次合并多条饮食，合计不变、失败全部回滚、重放不重复（`MealMergeTests`）。
+- #65 只有同名复用动作；搜索召回词序不同的候选；改绑保留原组次并返回实际动作名（`ExerciseReuseTests`）。

@@ -82,7 +82,8 @@ enum AgentContextPackBuilder {
                 earlierWorkouts, budget: 2000, tool: "list_workouts"
             )),
             .init(name: "相近时段饮食", body: block("更早在相近钟点的饮食：", similar, budget: 800, tool: "list_meals")),
-            .init(name: "身体", body: block("近期手动身体记录：", bodies.prefix(5).compactMap { bodyRow($0, clock: clock) }, budget: 300, tool: "list_body_entries")),
+            .init(name: "身体", body: block("近期手动身体记录：", bodies.prefix(5).compactMap { bodyRow($0, clock: clock) }, budget: 300, tool: "list_body_entries"))
+        ] + extraSections(dayEnd: dayEnd, calendar: calendar, in: context) + [
             .init(name: AgentContextSections.todayName, body: joined(today))
         ])
     }

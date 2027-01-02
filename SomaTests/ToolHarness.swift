@@ -35,6 +35,24 @@ final class ToolHarness {
         )
     }
 
+    func exercise(_ name: String) throws -> ExerciseDefinition {
+        try ExerciseLibraryStore.resolveOrCreateExact(canonicalName: name, in: context)
+    }
+
+    nonisolated static func sets(_ count: Int = 3, reps: Int = 8, weight: Double = 40, rest: Int = 60) -> [[String: Any]] {
+        (1 ... count).map {
+            ["logical_set_index": $0, "side": "none", "target_kind": "repetitions", "reps": reps, "external_weight_kg": weight, "rest_seconds": rest]
+        }
+    }
+
+    @discardableResult
+    func logWorkout(_ exercise: ExerciseDefinition, date: Date = .now, sets: [[String: Any]] = ToolHarness.sets()) throws -> WorkoutEntry {
+        let id = try XCTUnwrap(exercise.businessID)
+        let result = try run(.createWorkout, ["workouts": [["exercise_id": id, "target_kind": "repetitions", "laterality": "none", "set_entries": sets]]], date: date)
+        let recordID = try XCTUnwrap(result.recordRefs?.first?.recordID)
+        return try XCTUnwrap(ConversationRecorder.workout(businessID: recordID, in: context))
+    }
+
     func all<T: PersistentModel>(_ type: T.Type) throws -> [T] {
         try context.fetch(FetchDescriptor<T>())
     }
@@ -57,6 +75,13 @@ extension AgentJSONValue {
 
     var stringValue: String? {
         if case let .string(value) = self {
+            return value
+        }
+        return nil
+    }
+
+    var boolValue: Bool? {
+        if case let .bool(value) = self {
             return value
         }
         return nil

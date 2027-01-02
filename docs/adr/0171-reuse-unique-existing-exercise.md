@@ -1,11 +1,11 @@
 # ADR 0171 · 唯一已有动作在创建时复用原 ID
 
-- 状态：已采纳
+- 状态：已替代
 - 日期：2026-12-25
 - 版本：0.0.42
 - 维护者：Soma maintainers
 - 修订自：[ADR 0161](0161-exercise-workout-bidirectional-index.md)（动作搜索原先只做规范名、目录别名和简单包含）
-- 后续替代：暂无
+- 后续替代：[ADR 0177](0177-model-judged-exercise-identity.md)（取消自动复用相近动作）
 - 上游依据：[PRD 087](../prd/087-coach-reply-tables-composer-and-record-corrections.md)
 - 下游落地：[BUG 0094](../bugs/0094-incline-walk-creates-duplicate-exercise.md)、[Agent Tool 目录](../engineering/agent-tool-catalog.md)
 

@@ -298,6 +298,7 @@ extension ConversationRecorder {
         }
         var messages: [String] = []
         var refs: [AgentRecordReference] = []
+        var saved: [AgentJSONValue] = []
         for (index, item) in items.enumerated() {
             let result = recordWorkout(
                 item.toolArguments(),
@@ -317,6 +318,9 @@ extension ConversationRecorder {
             }
             messages.append(result.message)
             refs.append(contentsOf: result.recordRefs ?? [])
+            if let data = result.data {
+                saved.append(data)
+            }
         }
         do {
             if context.hasChanges {
@@ -331,6 +335,7 @@ extension ConversationRecorder {
             : "已记录 \(messages.count) 条训练。\n" + messages.joined(separator: "\n")
         return .success(
             message,
+            data: .object(["items": .array(saved)]),
             recordRefs: refs.isEmpty ? nil : refs,
             recordType: .workout
         )
@@ -374,52 +379,6 @@ extension ConversationRecorder {
         var routed = arguments
         routed.recordType = type
         return deleteRecord(routed, in: context)
-    }
-
-    static func searchExercises(
-        _ arguments: AgentToolArguments,
-        in context: ModelContext
-    ) -> AgentToolResult {
-        guard let query = arguments.query?.trimmingCharacters(
-            in: .whitespacesAndNewlines
-        ), !query.isEmpty else {
-            return .failure(
-                "query 不能为空。",
-                code: "invalid_argument",
-                field: "query",
-                expected: "non-empty exercise name"
-            )
-        }
-        let limit = min(max(arguments.limit ?? 10, 1), 20)
-        let queryKey = ExerciseLibraryStore.canonicalNameKey(query)
-        let catalogNames = BundledExerciseCatalog.entries.filter { entry in
-            ExerciseLibraryStore.canonicalNameKey(entry.canonicalName) == queryKey
-                || entry.aliases.contains { ExerciseLibraryStore.canonicalNameKey($0) == queryKey }
-        }.map(\.canonicalName)
-        let matches = ExerciseNameMatcher.matches(query: query, in: context)
-        let items: [AgentJSONValue] = matches.prefix(limit).map { match in
-            .object([
-                "exercise_id": match.exercise.businessID.map {
-                    .number(Double($0))
-                } ?? .null,
-                "name": .string(match.exercise.canonicalName),
-                "target_kind": .string(match.exercise.targetKind.rawValue),
-                "laterality": .string(match.exercise.laterality.rawValue),
-                "match_kind": .string(String(describing: match.kind)),
-                "workout_count": .number(Double(match.exercise.workoutEntryIDs.count))
-            ])
-        }
-        let definitions = ExerciseLibraryStore.activeDefinitions(in: context)
-        let activeKeys = Set(definitions.map(\.canonicalNameKey))
-        let catalogCandidates = catalogNames.filter { !activeKeys.contains(ExerciseLibraryStore.canonicalNameKey($0)) }
-        return .success(
-            items.isEmpty ? "没有匹配动作。" : "找到 \(items.count) 个动作。",
-            data: .object([
-                "items": .array(items),
-                "has_more": .bool(matches.count > limit),
-                "catalog_names": .array(catalogCandidates.map(AgentJSONValue.string))
-            ])
-        )
     }
 
     static func createExercise(
@@ -475,47 +434,31 @@ extension ConversationRecorder {
             var items: [AgentJSONValue] = []
             var summaries: [String] = []
             for item in unique {
-                let exercise: ExerciseDefinition
-                switch try resolveExerciseForCreate(named: item.name, in: context) {
-                case let .existing(existing):
-                    exercise = existing
-                    if let muscles = item.muscles {
-                        existing.fillMissingMuscleMap(
-                            primary: muscles.primary,
-                            secondary: muscles.secondary
-                        )
-                    }
-                case .create:
-                    exercise = try ExerciseLibraryStore.resolveOrCreateExact(
-                        canonicalName: item.name,
-                        saveChanges: false,
-                        muscleIDs: item.muscles,
-                        in: context
-                    )
+                let key = ExerciseLibraryStore.canonicalNameKey(item.name)
+                let existed = ExerciseLibraryStore.activeDefinitions(in: context).contains { $0.canonicalNameKey == key }
+                let exercise = try ExerciseLibraryStore.resolveOrCreateExact(
+                    canonicalName: item.name,
+                    saveChanges: false,
+                    muscleIDs: item.muscles,
+                    in: context
+                )
+                if !existed {
                     if let targetKind = item.targetKind {
                         exercise.targetKind = targetKind
                     }
                     if let laterality = item.laterality {
                         exercise.laterality = laterality
                     }
-                case let .ambiguous(candidates):
-                    context.rollback()
-                    let names = candidates.map(\.canonicalName).joined(separator: "、")
-                    return .failure(
-                        "「\(item.name)」对应多个已有动作：\(names)。请先确认要复用哪一个，不要新建。",
-                        code: "ambiguous_exercise",
-                        field: "exercise_name",
-                        expected: "existing exercise_id or a distinct new name"
-                    )
                 }
                 let id = exercise.businessID ?? 0
                 items.append(.object([
                     "exercise_id": .number(Double(id)),
                     "name": .string(exercise.canonicalName),
                     "target_kind": .string(exercise.targetKind.rawValue),
-                    "laterality": .string(exercise.laterality.rawValue)
+                    "laterality": .string(exercise.laterality.rawValue),
+                    "created": .bool(!existed)
                 ]))
-                summaries.append("[exercise_id:\(id)]：\(exercise.canonicalName)")
+                summaries.append("[exercise_id:\(id)]：\(exercise.canonicalName)" + (existed ? "（已存在）" : ""))
             }
             try context.save()
             let message = unique.count == 1
@@ -529,34 +472,6 @@ extension ConversationRecorder {
             context.rollback()
             return .failure(error.localizedDescription)
         }
-    }
-
-    private enum CreateExerciseResolution {
-        case existing(ExerciseDefinition)
-        case create
-        case ambiguous([ExerciseDefinition])
-    }
-
-    private static func resolveExerciseForCreate(
-        named name: String,
-        in context: ModelContext
-    ) throws -> CreateExerciseResolution {
-        let key = ExerciseLibraryStore.canonicalNameKey(name)
-        if let exact = ExerciseLibraryStore.activeDefinitions(in: context).first(where: { $0.canonicalNameKey == key }) {
-            return .existing(exact)
-        }
-        let matches = ExerciseNameMatcher.matches(query: name, in: context)
-            .filter { match in
-                match.kind != .related
-                    || ExerciseNameMatcher.compact(name).count >= 2
-            }
-        if matches.count == 1 {
-            return .existing(matches[0].exercise)
-        }
-        if matches.count > 1 {
-            return .ambiguous(matches.map(\.exercise))
-        }
-        return .create
     }
 
     static func updateExercise(

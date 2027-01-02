@@ -32,12 +32,11 @@ extension AgentToolName {
         case .proposeTrainingSchedule:
             "提交尚未保存的可组合训练计划草稿。每天 contents 可混排 exercise、course、plan。动作直接带逐组参数，不必先建课程；未知参数留空。用户没说开始日就省略。嵌套计划保留休息日，展开最多14天。"
         case .searchExercises:
-            "按名称或内置别名搜索未归档动作。查询可含时长等口语，本机会匹配已有规范名。"
-                + "返回 exercise_id、规范名、target_kind、laterality、match_kind 和已有训练次数 workout_count。"
-                + "记录训练或课程前使用；唯一命中时复用该 ID，存在歧义时先问用户。"
+            "按名称、别名和相近写法召回动作候选。返回 exercise_id、规范名、target_kind、laterality、match_kind、主练肌群、别名、要点、已练次数 workout_count 和最近训练日。"
+                + "候选只供参考：按器械、姿势、握法判断是否同一动作，候选数量不决定结果。具体变式与候选不同就直接新建；用户说得笼统、分不清指哪一个时才问。"
         case .createExercise:
-            "仅在动作库没有语义等价项时批量创建标准动作，传完成方式、侧别和肌群受力块 ID。"
-                + "若已有动作可唯一确定，返回原 exercise_id，不新建。多个合理候选时先向用户确认。"
+            "确认是动作库里没有的新动作后批量创建，传完成方式、侧别和肌群受力块 ID。"
+                + "只有完全同名才返回已有动作（created=false），本机不会合并近义名称，创建前先查常练动作和搜索候选。用户只是描述了已有动作本来的器械或姿势时复用该动作，不要拼出近义新名字。"
         case .updateExercise:
             "按 Int64 exercise_id 修正动作库里的动作名称、完成方式或侧别；只提交有明确用户或本次训练证据的字段。改名会影响该动作的全部历史记录（数量见 search_exercises 的 workout_count），"
                 + "只在用户要修改动作库本身时使用。用户纠正某条训练做的是另一个动作时，改用 update_workout 的 exercise_id。"
@@ -110,7 +109,8 @@ extension AgentToolName {
         case .readSessionMedia:
             "按 turn_id 重新读取当前会话历史消息中的原始图片（用于查看已被压缩进摘要、超出首轮额度或本轮未附带的历史照片）。仅读取当前会话内已保存图片，原图会在下一步推理中提供。"
         case .updateWorkout:
-            "按 record_id 更新一条训练并复述明确 target_kind/laterality；左右 evidence 与侧别冲突会返回字段错误。"
+            "按 record_id 更新一条训练。纠正动作时传新的 exercise_id 改绑，target_kind、laterality 按原记录填写，省略 set_entries 即保留原组次，用户没提组次、重量或侧别时直接改绑，不要追问。"
+                + "结果返回实际保存的 exercise_name。左右 evidence 与侧别冲突会返回字段错误。"
         case .updateMeal:
             "按 list_meals 或 get_meal 返回的 Int64 record_id 更新一条饮食记录，并把本次新媒体合并到原记录。"
                 + "用户纠正食材、餐名或营养估算时优先使用；改用常吃标品数据时在菜品里传 food_profile_id。"
@@ -345,7 +345,7 @@ extension AgentToolName {
             object([
                 "record_id": integer("训练记录 Int64 ID"),
                 "occurred_at": string("仅在用户明确纠正时间时提供的 ISO-8601 发生时间"),
-                "exercise_id": integer("修正后动作 Int64 ID"),
+                "exercise_id": integer("改绑到的动作 Int64 ID；不改动作时省略"),
                 "target_kind": string(
                     "本次记录的明确完成方式",
                     values: WorkoutTargetKind.allCases.map(\.rawValue)
@@ -482,7 +482,7 @@ extension AgentToolName {
                     )
                 ].merging(includesMuscles ? muscleIDFields : [:]) { existing, _ in existing },
                 required: ["exercise_name", "target_kind", "laterality"] + (includesMuscles ? muscleIDFields.keys.sorted() : [])),
-                description: "一次创建 1 到 20 个动作；已存在名称返回原 exercise_id 并以明确证据更新完成方式与侧别"
+                description: "一次创建 1 到 20 个动作；完全同名时返回原 exercise_id"
             )
         ], required: ["exercises"])
     }

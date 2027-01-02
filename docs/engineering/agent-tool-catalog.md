@@ -1,5 +1,6 @@
 # Agent Tool 目录
 
+- 后续修订：[ADR 0177](../adr/0177-model-judged-exercise-identity.md)（create_exercise 只认同名）
 - 后续修订：[ADR 0176](../adr/0176-model-judged-intent.md)（移除本地意图检查）
 - 后续修订：[ADR 0175](../adr/0175-clarification-continuation.md)（澄清续接与 attach_original_media）
 - 后续修订：[ADR 0171](../adr/0171-reuse-unique-existing-exercise.md)（`create_exercise` 遇到唯一已有候选时复用原 ID，多候选返回 `ambiguous_exercise`）
@@ -70,9 +71,9 @@ Prompt 不声明 Tool 名称或 Schema。判断发生在 ReAct Loop 开始时，
 - 业务 `record_id`、`exercise_id`、`program_id`、`schedule_id`、计划动作 ID 均为正 `Int64`；UUID 只留给
   Session、Turn、Job、Trace、Event、媒体、外部来源和旧备份映射。
 - 训练记录 Tool 使用 Schema v4，`create_exercise` 使用 v5。`search_exercises` 返回动作 ID、规范名、`target_kind`、`laterality` 与
-  `match_kind`（`canonical`、`alias`、`related`）。`has_more` 标明结果是否被截断，`catalog_names`
+  `match_kind`（`canonical`、`alias`、`related`、`similar`），以及肌群、别名、要点、`workout_count`、`last_trained_on`。`has_more` 标明结果是否被截断，`catalog_names`
   是命中内置目录但尚未入库的规范名。动作
-  不存在时先搜索，确认无语义等价项后一次 `create_exercise(exercises)`。唯一已有候选时返回原 `exercise_id`；多个合理候选返回 `ambiguous_exercise`。每项显式提供名称、目标
+  不存在时先搜索，确认无语义等价项后一次 `create_exercise(exercises)`。只有完全同名返回原 `exercise_id`，结果带 `created`。每项显式提供名称、目标
   类型、侧别、`primary_muscle_ids` 和 `secondary_muscle_ids`，再一次 `create_workout(workouts)`。两组 ID 来自受力块枚举，主要至少一项，两组内外均不重复。旧工具版本仍支持恢复。新建训练记录不要传 `record_id`。
 - 计划的每个动作也必须绑定动作库 `exercise_id`。用户要求把当日原始训练总结为计划时，
   `create_program` 同时传唯一、同日的 `source_workout_record_ids`；设备组装一次完成 Session，原始
@@ -108,6 +109,7 @@ Prompt 不声明 Tool 名称或 Schema。判断发生在 ReAct Loop 开始时，
 - `update_exercise` 改名影响全部历史；`search_exercises` 返回 `workout_count`。`update_gym`、`switch_gym` 只按同名匹配。
 
 - 训练、饮食、身体的 create/update 与 `update_gym` 接受可选 `attach_original_media`，仅用于从输入框续接时继承原请求附件。
+- `create_workout`、`update_workout` 的结果 `data` 返回落库后的 `exercise_id` 与 `exercise_name`。
 
 ## 结果与错误
 

@@ -168,6 +168,7 @@ extension ConversationRecorder {
         }()
         return .success(
             "已记录训练：\(summary.joined(separator: "，"))\(calorieSummary)。",
+            data: workoutResultData(entry),
             recordRefs: [workoutReference(entry)],
             recordType: .workout
         )
@@ -433,9 +434,15 @@ extension ConversationRecorder {
                 in: context
             )
         }
-        try? context.save()
+        do {
+            try context.save()
+        } catch {
+            context.rollback()
+            return .failure("训练记录未更新，请重试。", code: "save_failed")
+        }
         return .success(
             "已更新训练\(AgentFacingRecordID.trailing(entry.businessID))：\(workoutSummary(entry))。",
+            data: workoutResultData(entry),
             recordRefs: [workoutReference(entry)],
             recordType: .workout
         )

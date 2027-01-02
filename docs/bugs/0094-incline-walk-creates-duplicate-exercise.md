@@ -3,6 +3,7 @@
 - 状态：已修复，真实模型待复验
 - 发现日期：2026-12-25
 - 影响范围：`search_exercises`、`create_exercise`
+- 后续修订：[ADR 0177](../adr/0177-model-judged-exercise-identity.md)（改为由模型结合常练动作和候选判断）
 - 上游依据：[ADR 0171](../adr/0171-reuse-unique-existing-exercise.md)、[PRD 087](../prd/087-coach-reply-tables-composer-and-record-corrections.md)
 - 下游落地：暂无
 
