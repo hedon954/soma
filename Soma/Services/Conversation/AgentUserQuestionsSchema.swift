@@ -18,7 +18,7 @@ enum AgentUserQuestionsSchema {
                             "action": object([
                                 "tool_name": JSONSchema(
                                     type: .string,
-                                    description: "可选绑定一个本轮已开放的确定性工具；参数必须已明确，不能依赖回答后的模型判断",
+                                    description: "默认省略，回答会交回给你继续处理。仅当这一次写入调用就能办完整个请求时才绑定；不要绑定搜索或查询工具",
                                     enum: AgentQuestionAction.allowedTools.map(\.rawValue)
                                 ),
                                 "arguments_json": string("该工具的完整 JSON 参数对象字符串，严格遵守对应工具 Schema，最多 32768 UTF-8 字节")

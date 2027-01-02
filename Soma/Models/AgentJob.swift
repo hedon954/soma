@@ -152,6 +152,7 @@ struct AgentJobContextSnapshot: Codable, Equatable, Sendable {
     var configuration: AgentPromptConfiguration? = nil
     var executionContext: String? = nil
     var executionObservedAt: Date? = nil
+    var continuation: AgentTurnContinuation? = nil
 
     init(
         structuredContext: String,

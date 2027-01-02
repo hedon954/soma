@@ -47,6 +47,9 @@ private struct AgentToolSignatureArguments {
             values["questions"] = object
         }
         appendScalarArguments(arguments)
+        if arguments.attachOriginalMedia == true {
+            values["attach_original_media"] = true
+        }
         appendFields(arguments.fields)
         appendPayload(arguments.payload)
         appendSetEntries(arguments.setEntries)

@@ -132,7 +132,8 @@ extension ConversationProcessingService {
         let submittedAt = Date.now
         let retryTurnID = userMessage.turnID ?? UUID()
         let previousJob = existingJobs.first { $0.userMessageID == userMessage.id }
-        let businessDate = context.businessDate(
+        let continuation = previousJob?.continuation
+        let businessDate = (continuation?.isExplicit == true ? continuation?.businessDate : nil) ?? context.businessDate(
             for: userMessage.text,
             turnSentAt: userMessage.date
         )
@@ -179,6 +180,7 @@ extension ConversationProcessingService {
             snapshot?.configuration = configuration
             job.contextSnapshot = snapshot
         }
+        job.apply(continuation)
         if previousJob?.executionKind == .deterministicQuestion {
             job.backend = .local
             job.executionKind = .deterministicQuestion

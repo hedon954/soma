@@ -84,7 +84,7 @@ extension CoachSessionView {
                 )
             },
             onComposeAnswer: { text in
-                try submitComposedAnswer(text)
+                try submitComposedAnswer(text, from: message)
             },
             onRetry: { retry(message) },
             onDiscardPending: message.turnID.map(

@@ -1,5 +1,6 @@
 # Agent Tool 目录
 
+- 后续修订：[ADR 0175](../adr/0175-clarification-continuation.md)（澄清续接与 attach_original_media）
 - 后续修订：[ADR 0171](../adr/0171-reuse-unique-existing-exercise.md)（`create_exercise` 遇到唯一已有候选时复用原 ID，多候选返回 `ambiguous_exercise`）
 - 后续修订：[ADR 0170](../adr/0170-meal-known-calorie-subtotal-and-missing-items.md)（饮食菜品必须带 calories，0 有效）
 - 后续修订：[ADR 0169](../adr/0169-body-weight-default-kg-and-large-change-confirm.md)（体重 `weight` 仍为 kg；未写单位由提示词按斤或 kg 判断；大幅变动先确认）
@@ -63,7 +64,7 @@ Prompt 不声明 Tool 名称或 Schema。判断发生在 ReAct Loop 开始时，
 
 - `ask_user_questions` Schema v1 接收 1–3 个问题，每题最多 6 个选项。可选 `selection` 为 `single` 或 `multiple`；设置后 `allows_custom_input` 必须为 true，选项不能绑定 action，点按只改变选中（多选组装回答仅在属于训练计划提问时附加 `关于这份训练计划：` 前缀，非训练计划问答不附加该前缀）。`text` 是用户口吻的完整句子；
   可选 `action` 绑定当前已开放工具及完整 `arguments_json`，`allows_custom_input` 控制自由输入。
-  提问不执行绑定操作；用户点击后重新校验并执行，不需要模型续跑。递归提问、Skill 加载、反馈外发和媒体复盘不能绑定。
+  提问不执行绑定操作；用户点击后重新校验并执行，不需要模型续跑。默认不绑定，回答交回模型继续原请求。递归提问、Skill 加载、反馈外发、媒体复盘和 `create_exercise` 不能绑定。
 - 业务 `record_id`、`exercise_id`、`program_id`、`schedule_id`、计划动作 ID 均为正 `Int64`；UUID 只留给
   Session、Turn、Job、Trace、Event、媒体、外部来源和旧备份映射。
 - 训练记录 Tool 使用 Schema v4，`create_exercise` 使用 v5。`search_exercises` 返回动作 ID、规范名、`target_kind`、`laterality` 与
@@ -105,6 +106,7 @@ Prompt 不声明 Tool 名称或 Schema。判断发生在 ReAct Loop 开始时，
   视为对被合并记录的删除授权；饮食合并保留最早一条写入全部菜品，再删除其余记录。
 - `update_exercise` 改名受守卫：动作已有训练记录且当前消息没有提到动作库、改名或重命名时返回
   `rename_requires_library_intent`，模型应改用 `update_workout` 的 `exercise_id` 改绑记录。
+- 训练、饮食、身体的 create/update 与 `update_gym` 接受可选 `attach_original_media`，仅用于从输入框续接时继承原请求附件。
 
 ## 结果与错误
 

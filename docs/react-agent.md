@@ -1,5 +1,6 @@
 # Soma ReAct Agent 运行时与上下文管理
 
+- 后续修订：[ADR 0175](adr/0175-clarification-continuation.md)（澄清续接）
 - 后续修订：[ADR 0174](adr/0174-expanded-sectioned-coach-context.md)（业务快照分段去重）
 - 后续修订：[ADR 0000](adr/0000-origin-through-0.0.11.md)（100 轮 / 200k 上下文窗口、追加式 Prefix Cache 去重、超限自动减半恢复，以及压缩窗口内历史画面留在原消息上）
 - 后续修订：[ADR 0152](archive/0.0.37/adr/0152-coach-progress-reliability.md)（完整视频门槛与本机部分保存检查点恢复）
@@ -368,3 +369,9 @@ flowchart LR
 | 持久 Job、Event 与远程 Backend | `Soma/Models/AgentJob.swift`、`AgentTrace.swift`、`AgentTurnItem.swift`、`CoachMessage.swift`、`Soma/Services/Conversation/ConversationProcessingService.swift`、`RemoteAgentClient.swift`、`Server/` |
 | 教练页与 Trace 详情 UI | `Soma/Views/CoachView.swift`、`AgentTurnTranscript.swift`、`AgentCompactionCardView.swift`、`AgentTraceSpanDetailView.swift`、`AgentTraceStyle.swift` |
 | 诊断日志与崩溃复盘 | `Soma/Services/Settings/DiagnosticsLogStore.swift`、`CrashDiagnosticsCoordinator.swift` |
+
+---
+
+## 七、0.0.43 运行时补充
+
+- `AgentTurnContinuation` 随 Job 快照保存澄清链，作为单轮上下文注入；明确续接继承业务日、工具范围和原附件（ADR 0175）。

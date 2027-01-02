@@ -12,7 +12,8 @@ struct AgentQuestionAction: Codable, Equatable, Sendable {
     }
 
     static var allowedTools: [AgentToolName] {
-        AgentToolName.allCases.filter { $0.isTypedTool || [.updateGym, .switchGym].contains($0) }
+        // create_exercise 几乎总是中间步骤，回答后应交回模型继续原请求。
+        AgentToolName.allCases.filter { ($0.isTypedTool && $0 != .createExercise) || [.updateGym, .switchGym].contains($0) }
     }
 
     func validatedCall(allowedNames: Set<String>) throws -> AgentToolCall {

@@ -11,7 +11,7 @@ extension AgentToolName {
             name: rawValue,
             strict: true,
             description: toolDescription,
-            parameters: self == .createExercise && schemaVersion == 4 ? exerciseCreateParameters(includesMuscles: false) : toolParameters
+            parameters: self == .createExercise && schemaVersion == 4 ? exerciseCreateParameters(includesMuscles: false) : advertisedParameters
         ))
     }
 
@@ -23,7 +23,8 @@ extension AgentToolName {
             "只记录用户明确提供的工作坐/站/走、工时、通勤家务及逐日饮食/训练/携带完整性。不要让用户挑系数，不推测完整性；省略未知项。日期范围最多31日且必须获用户明确确认，生活事实只从范围起日生效，完整性适用于明确范围。可更正同日已有事实；计算留在本机。"
         case .askUserQuestions:
             "需要用户补充事实、选择或确认时提出问题，成功后结束本轮等待回答。每个选项以用户口吻发送；"
-                + "能用已开放工具及确定参数完成的选项绑定 action，否则省略 action 交给下一轮 Agent。"
+                + "默认省略 action：用户回答后会带着原始请求、附件和日期交回给你，由你把原请求做完。"
+                + "只有这一次写入调用就能办完整个请求、之后没有任何步骤时才绑定 action。绑定后不会再回到你这里，所以不要绑定搜索或查询工具，确认动作、餐次这类中间选择一律省略 action。"
                 + "选项不完整时允许自定义输入。排训练计划时每题必须设置 selection 为 single 或 multiple，"
                 + "allows_custom_input 为 true，并且不要绑定 action。"
                 + "不要与依赖回答的写入操作同批调用；不要为已授权且事实明确的操作重复确认。"
@@ -128,6 +129,13 @@ extension AgentToolName {
         case .submitFeedback:
             "向 Soma 维护者提交产品反馈。只有当前用户消息明确要求提交产品反馈时才能调用；发送内容固定为当前消息原文和当前附件，不得用于动作评价、饮食建议、身体观察或一般教练反馈。"
         }
+    }
+
+    private var advertisedParameters: JSONSchema {
+        let base = toolParameters
+        guard AgentTurnContinuation.mediaTools.contains(self), var properties = base.properties else { return base }
+        properties["attach_original_media"] = boolean("仅当上下文的澄清续接提示可用、且你确认在继续原请求时传 true，把原请求的附件存到这条记录；其他情况省略")
+        return object(properties, required: base.required ?? [])
     }
 
     private var toolParameters: JSONSchema {

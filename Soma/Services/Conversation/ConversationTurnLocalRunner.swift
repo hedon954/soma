@@ -470,7 +470,10 @@ extension ConversationProcessingService {
                 observedAt: observedAt,
                 body: businessSnapshotBody
             ),
-            FoodProfileMentionContext.line(for: userMessage.text, in: context.modelContext)
+            continuationContext(for: job),
+            FoodProfileMentionContext.line(
+                for: job.continuation?.sourceText(current: userMessage.text) ?? userMessage.text, in: context.modelContext
+            )
         ].compactMap { $0?.trimmingCharacters(in: .whitespacesAndNewlines) }
             .filter { !$0.isEmpty }.joined(separator: "\n")
         var snapshot = job.contextSnapshot ?? AgentJobContextSnapshot(
@@ -481,6 +484,13 @@ extension ConversationProcessingService {
         job.contextSnapshot = snapshot
         try? context.modelContext.save()
         return snapshotContext
+    }
+
+    private func continuationContext(for job: AgentJob) -> String? {
+        guard let snapshot = job.contextSnapshot, let continuation = snapshot.continuation else { return nil }
+        let skill = continuation.skillID.flatMap { id in snapshot.configuration?.skills.first { $0.id == id }?.content }
+        let timeZone = job.businessTimeZoneIdentifier.flatMap(TimeZone.init(identifier:)) ?? .current
+        return continuation.promptText(currentDefault: job.stableDefaultOccurredAt, timeZone: timeZone, skill: skill)
     }
 
     func turnContext(

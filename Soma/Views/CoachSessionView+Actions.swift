@@ -85,7 +85,7 @@ extension CoachSessionView {
         return accepted
     }
 
-    func submitComposedAnswer(_ text: String) throws -> Bool {
+    func submitComposedAnswer(_ text: String, from message: CoachMessage) throws -> Bool {
         guard !composer.isPersistingSubmission,
               let sessionID = conversationSessions.activeSessionID,
               let context = ConversationProcessingContextFactory.make(
@@ -93,14 +93,12 @@ extension CoachSessionView {
               )
         else { return false }
         visibility.tailScroll.followState.resumeExplicitly()
-        let accepted = processor.submitPersisted(
-            text: text,
-            attachments: [],
+        let accepted = try processor.submitComposedAnswer(
+            text,
+            from: message,
             context: context,
-            includeLocation: locationPreference == .enabled,
             locationService: locationContext,
-            selectedShortcutID: nil,
-            forceLocal: false
+            includeLocation: locationPreference == .enabled
         )
         if accepted {
             scrollRequest = UUID()
@@ -233,7 +231,8 @@ extension CoachSessionView {
                 includeLocation: locationPreference == .enabled,
                 locationService: locationContext,
                 selectedShortcutID: composer.selectedShortcutID,
-                forceLocal: composer.useLocalForNextMessage
+                forceLocal: composer.useLocalForNextMessage,
+                continuesPendingQuestion: true
             )
             composer.isPersistingSubmission = false
             if accepted {

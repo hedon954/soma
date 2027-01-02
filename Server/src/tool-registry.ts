@@ -877,6 +877,18 @@ const definitions: DeviceToolDefinition[] = [
   },
 ];
 
+const mediaTools = new Set([
+  "create_workout", "update_workout", "create_meal", "update_meal", "create_body_entry", "update_body", "update_gym",
+]);
+for (const definition of definitions) {
+  if (mediaTools.has(definition.name)) {
+    definition.parameters = {
+      ...definition.parameters,
+      properties: { ...definition.parameters.properties, attach_original_media: booleanValue },
+    };
+  }
+}
+
 const remoteDefinitions = definitions.filter((definition) => !definition.appDirectOnly);
 
 export const deviceToolRegistry = new Map(

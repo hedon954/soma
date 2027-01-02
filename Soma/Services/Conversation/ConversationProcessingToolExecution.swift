@@ -34,6 +34,8 @@ extension ConversationProcessingService {
             }
         }
 
+        let continuation = AgentTurnContinuationBuilder.job(turnID: turnID, in: context.modelContext)?.continuation
+        let mediaAttachments = continuation?.media(for: call, current: mediaAttachments) ?? mediaAttachments
         return AgentMutationStore.execute(
             call,
             turnID: turnID,
@@ -41,7 +43,7 @@ extension ConversationProcessingService {
         ) {
             ConversationRecorder.executeAgentTool(
                 call,
-                sourceText: userMessage.text,
+                sourceText: continuation?.sourceText(current: userMessage.text) ?? userMessage.text,
                 sourceDate: sourceDate,
                 sourceSessionID: context.session.id,
                 sourceTurnID: turnID,

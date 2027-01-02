@@ -45,12 +45,16 @@ extension ConversationProcessingService {
         guard let question = request.questions.first(where: { $0.id == questionID })
         else { throw AgentQuestionError.expired }
         let text: String
-        let action: AgentQuestionAction?
+        var action: AgentQuestionAction?
         if let optionID {
             guard let option = question.options.first(where: { $0.id == optionID })
             else { throw AgentQuestionError.expired }
             text = option.text
             action = option.action
+            // 升级前展示的选项若绑定了不再允许的中间步骤，按普通回答续接。
+            if let bound = action, !AgentQuestionAction.allowedTools.contains(bound.toolName) {
+                action = nil
+            }
             if let action {
                 _ = try action.validatedCall(allowedNames: Set(AgentQuestionAction.allowedTools.map(\.rawValue)))
             }
@@ -70,7 +74,23 @@ extension ConversationProcessingService {
             locationService: locationService,
             selectedShortcutID: nil,
             forceLocal: action != nil,
-            questionAction: action
+            questionAction: action,
+            continuation: AgentTurnContinuationBuilder.make(from: message, request: request, answer: text, source: .answer, in: context.modelContext)
+        )
+    }
+
+    func submitComposedAnswer(
+        _ text: String,
+        from message: CoachMessage,
+        context: ConversationProcessingContext,
+        locationService: LocationContextService,
+        includeLocation: Bool
+    ) throws -> Bool {
+        let request = try ConversationQuestionAnswers.activeRequest(from: message, sessionID: context.session.id, in: context.modelContext)
+        return submitPersisted(
+            text: text, attachments: [], context: context, includeLocation: includeLocation,
+            locationService: locationService, selectedShortcutID: nil, forceLocal: false,
+            continuation: AgentTurnContinuationBuilder.make(from: message, request: request, answer: text, source: .answer, in: context.modelContext)
         )
     }
 

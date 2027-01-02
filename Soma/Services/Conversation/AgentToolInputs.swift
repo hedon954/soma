@@ -371,6 +371,7 @@ struct AgentToolArguments: Codable, Equatable {
     var sourceImageIndex: Int?
     var sourceTurnID: String?
     var foodProfileID: Int64?
+    var attachOriginalMedia: Bool? = nil
 
     enum CodingKeys: String, CodingKey {
         case caloriesScope = "calories_scope"
@@ -433,6 +434,7 @@ struct AgentToolArguments: Codable, Equatable {
         case kilojoules
         case barcode
         case sourceImageIndex = "source_image_index"
+        case attachOriginalMedia = "attach_original_media"
         case sourceTurnID = "source_turn_id"
         case foodProfileID = "food_profile_id"
     }

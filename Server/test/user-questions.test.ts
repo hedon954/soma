@@ -11,7 +11,7 @@ function question(action?: { tool_name: string; arguments_json: string }) {
   ], allows_custom_input: true };
 }
 
-function validate(questions: unknown[], allowedNames = ["ask_user_questions", "create_body_entry"]) {
+function validate(questions: unknown[], allowedNames = ["ask_user_questions", "create_body_entry", "create_exercise"]) {
   return validateDeviceTool({ name: "ask_user_questions", schemaVersion: 1, arguments: { questions }, allowedNames });
 }
 
@@ -26,6 +26,7 @@ test("questions reject recursive, invalid and unexposed bindings", () => {
   for (const action of [
     { tool_name: "ask_user_questions", arguments_json: '{}' },
     { tool_name: "submit_feedback", arguments_json: '{}' },
+    { tool_name: "create_exercise", arguments_json: '{"exercises":[{"exercise_name":"x","target_kind":"repetitions","laterality":"none","primary_muscle_ids":["chest"],"secondary_muscle_ids":[]}]}' },
     { tool_name: "create_body_entry", arguments_json: '{"weight":"guess"}' },
     { tool_name: "create_body_entry", arguments_json: '{' },
   ]) assert.throws(() => validate([question(action)]));
