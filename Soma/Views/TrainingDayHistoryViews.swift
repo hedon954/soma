@@ -259,6 +259,7 @@ struct TrainingDayIndexScope: ViewModifier {
     private func bind() {
         guard dataSpace.migrationState == .ready else { return }
         let generates = dataSpace.activeSpace == .personal || ScriptedModelFixture.generatesTrainingDays
+        ScriptedCoachDataFixture.seedIfRequested(in: dataSpace.activeContainer.mainContext)
         scheduler.bind(
             context: dataSpace.activeContainer.mainContext,
             complete: generates ? TrainingDayIndexGenerator.completion(ai) : nil,
