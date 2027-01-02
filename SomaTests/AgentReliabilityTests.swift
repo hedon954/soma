@@ -149,7 +149,7 @@ final class AgentReliabilityTests: XCTestCase {
         let turnID = UUID()
         let call = AgentToolCall(
             name: .createMeal,
-            arguments: AgentToolArguments(title: "鸡胸", calories: 300)
+            arguments: AgentToolArguments(mealType: "午餐", title: "鸡胸", calories: 300)
         )
         var attempts = 0
         let first = AgentMutationStore.execute(call, turnID: turnID, in: context) {

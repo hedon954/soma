@@ -153,6 +153,7 @@ struct AgentJobContextSnapshot: Codable, Equatable, Sendable {
     var executionContext: String? = nil
     var executionObservedAt: Date? = nil
     var continuation: AgentTurnContinuation? = nil
+    var mealBackfill: MealBackfillTarget? = nil
 
     init(
         structuredContext: String,

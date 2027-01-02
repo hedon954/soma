@@ -901,9 +901,6 @@ private struct MealRecordEditor: View {
         title = normalizedTitle
         notes = normalizedNotes
         meal.date = date
-        if meal.mealType != mealType {
-            meal.mealTypeConfirmed = true
-        }
         meal.mealType = mealType
         meal.title = normalizedTitle
         let normalizedItems = editedItems
@@ -946,9 +943,7 @@ private struct MealRecordEditor: View {
         }
         meal.notes = normalizedNotes
         do {
-            if meal.mealTypeConfirmed == true {
-                try MealCoverageStore.setSkipped(false, meal: mealType, day: date, in: modelContext, save: false)
-            }
+            try MealCoverageStore.setSkipped(false, meal: mealType, day: date, in: modelContext, save: false)
             if modelContext.hasChanges {
                 try RecordCorrectionReceipt.record(
                     "饮食记录 \(AgentFacingRecordID.correctionToken(meal.businessID)) 已更新，\(meal.mealType.rawValue) · \(meal.title)",

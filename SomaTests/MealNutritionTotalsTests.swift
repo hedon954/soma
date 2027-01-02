@@ -178,6 +178,7 @@ final class MealNutritionTotalsTests: XCTestCase {
             AgentToolCall(
                 name: .createMeal,
                 arguments: AgentToolArguments(
+                    mealType: "加餐",
                     title: "示例加餐",
                     items: [AgentMealItemInput(name: "清水汤", protein: 0, carbs: 0, fat: 0)]
                 )
@@ -194,6 +195,7 @@ final class MealNutritionTotalsTests: XCTestCase {
             AgentToolCall(
                 name: .createMeal,
                 arguments: AgentToolArguments(
+                    mealType: "加餐",
                     title: "示例加餐",
                     items: [AgentMealItemInput(name: "清水汤", calories: 0, protein: 0, carbs: 0, fat: 0)]
                 )

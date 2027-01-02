@@ -34,9 +34,11 @@ extension ConversationProcessingService {
             }
         }
 
-        let continuation = AgentTurnContinuationBuilder.job(turnID: turnID, in: context.modelContext)?.continuation
+        let job = AgentTurnContinuationBuilder.job(turnID: turnID, in: context.modelContext)
+        let continuation = job?.continuation
+        let zone = job?.businessTimeZone ?? context.session.businessTimeZone
         let mediaAttachments = continuation?.media(for: call, current: mediaAttachments) ?? mediaAttachments
-        return AgentMutationStore.execute(
+        return AgentTimestamp.$timeZone.withValue(zone) { AgentMutationStore.execute(
             call,
             turnID: turnID,
             in: context.modelContext
@@ -53,6 +55,6 @@ extension ConversationProcessingService {
                 preferredGymID: preferredGymID,
                 in: context.modelContext
             )
-        }
+        } }
     }
 }

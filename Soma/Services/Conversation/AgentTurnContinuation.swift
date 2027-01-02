@@ -70,9 +70,7 @@ struct AgentTurnContinuation: Codable, Equatable, Sendable {
                 : "原始请求带有 \(attachments.count) 个附件。确认在继续原请求且附件属于这条记录时，在写入工具上传 attach_original_media=true；标品工具用上面的 turn_id 填 source_turn_id。")
         }
         if !isExplicit, abs(currentDefault.timeIntervalSince(defaultOccurredAt)) >= 60 {
-            let formatter = ISO8601DateFormatter()
-            formatter.timeZone = timeZone
-            lines.append("原始请求的默认记录时间是 \(formatter.string(from: defaultOccurredAt))；继续原请求时用它填 occurred_at。")
+            lines.append("原始请求的默认记录时间是 \(AgentTimestamp.string(defaultOccurredAt, in: timeZone))；继续原请求时用它填 occurred_at。")
         }
         if !isExplicit, let skill, !skill.isEmpty {
             lines.append("原始请求使用的 Skill（仅在继续原请求时参考）：\n\(skill)")

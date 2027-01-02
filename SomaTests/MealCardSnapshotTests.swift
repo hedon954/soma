@@ -22,6 +22,7 @@ final class MealCardSnapshotTests: XCTestCase {
             AgentToolCall(
                 name: .createMeal,
                 arguments: AgentToolArguments(
+                    mealType: "早餐",
                     title: "早餐",
                     items: [
                         AgentMealItemInput(

@@ -154,7 +154,10 @@ final class ConversationProcessingService {
             : text
         let submittedAt = Date.now
         let turnID = UUID()
-        let businessDate = inherited?.businessDate ?? context.businessDate
+        let backfill = context.mealBackfill
+            ?? inherited.flatMap { AgentTurnContinuationBuilder.job(turnID: $0.rootTurnID, in: context.modelContext)?.contextSnapshot?.mealBackfill }
+        let businessDate = inherited?.businessDate
+            ?? backfill.map { BusinessDateResolver.startOfDay($0.day, in: context.session.businessTimeZone) } ?? context.businessDate
         let contextEnvelope = AgentTurnContextBuilder.build(
             turnID: turnID,
             turnSentAt: submittedAt,
@@ -209,6 +212,7 @@ final class ConversationProcessingService {
         )
         job.contextSnapshot = frozenContext
         job.apply(continuation)
+        job.apply(backfill: backfill)
 
         if let questionAction {
             job.executionKind = .deterministicQuestion

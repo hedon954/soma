@@ -223,11 +223,13 @@ extension CoachSessionView {
             return
         }
         composer.isPersistingSubmission = true
+        var submission = processingContext
+        submission.mealBackfill = composer.mealBackfill
         Task { @MainActor in
             let accepted = await processor.submitAsync(
                 text: text,
                 attachments: pending,
-                context: processingContext,
+                context: submission,
                 includeLocation: locationPreference == .enabled,
                 locationService: locationContext,
                 selectedShortcutID: composer.selectedShortcutID,

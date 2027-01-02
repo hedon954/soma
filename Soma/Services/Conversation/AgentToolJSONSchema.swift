@@ -317,7 +317,7 @@ extension AgentToolName {
         case .createMeal:
             object([
                 "occurred_at": string("带时区 ISO-8601 发生时间。事情发生在默认记录时间以外的日期或时刻时必填，只知道日期时沿用默认钟点；否则省略"),
-                "meal_type": string("仅在用户明确说出餐次时填写：早餐、午餐、下午点心、晚餐或加餐"),
+                "meal_type": string("必填，由你判断。优先看用户原话或补餐目标，其次看该用户以往相近钟点吃类似东西记成哪餐、当天已记餐次和食物本身，最后参考钟点；拿不准先问", values: MealType.allCases.map(\.rawValue)),
                 "title": string("食物或餐食名称"),
                 "calories": integer("估算千卡"),
                 "protein": number("蛋白质克数"),
@@ -331,7 +331,7 @@ extension AgentToolName {
                 "recommended_eating_order": string("基于实际可见菜品给出简短食用顺序，用箭头连接；证据不足时省略"),
                 "items": mealItemArray(),
                 "note": string("估算依据、不确定性或用户原始补充")
-            ], required: ["title"])
+            ], required: ["title", "meal_type"])
         case .createBodyEntry:
             object([
                 "occurred_at": string("带时区 ISO-8601 发生时间。事情发生在默认记录时间以外的日期或时刻时必填，只知道日期时沿用默认钟点；否则省略"),
@@ -369,7 +369,7 @@ extension AgentToolName {
             object([
                 "record_id": integer("饮食记录 Int64 ID"),
                 "occurred_at": string("仅在用户明确纠正时间时提供的 ISO-8601 发生时间"),
-                "meal_type": string("早餐、午餐、下午点心、晚餐或加餐"),
+                "meal_type": string("修正后的餐次；省略则保持不变，改时间不会自动改餐次", values: MealType.allCases.map(\.rawValue)),
                 "title": string("修正后的食物或餐食名称"),
                 "calories": integer("修正后的估算千卡"),
                 "protein": number("修正后的蛋白质克数"),

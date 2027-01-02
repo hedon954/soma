@@ -12,9 +12,6 @@ extension ConversationRecorder {
         }
         let limit = min(max(arguments.limit ?? 10, 1), 20)
         let matches = ExerciseNameMatcher.matches(query: query, in: context)
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.dateFormat = "yyyy-MM-dd"
         let items: [AgentJSONValue] = matches.prefix(limit).map { match in
             let exercise = match.exercise
             let history = exercise.workoutEntryIDs
@@ -41,7 +38,7 @@ extension ConversationRecorder {
                 var descriptor = FetchDescriptor<WorkoutEntry>(predicate: #Predicate { $0.id == latest })
                 descriptor.fetchLimit = 1
                 if let date = (try? context.fetch(descriptor))?.first?.date {
-                    item["last_trained_on"] = .string(formatter.string(from: date))
+                    item["last_trained_on"] = .string(AgentTimestamp.day(date))
                 }
             }
             return .object(item)

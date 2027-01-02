@@ -3,6 +3,7 @@
 - 状态：已修复
 - 发现日期：2026-08-26
 - 影响范围：饮食餐次与聊天动作卡/训练记录单位
+- 后续修订：[ADR 0178](../adr/0178-model-judged-meal-type.md)（餐次改由模型判断）
 - 上游依据：维护者复现反馈
 - 下游落地：
   - [PRD 046](../archive/0.0.15/prd/046-coach-records-and-goal-directed-progress.md)

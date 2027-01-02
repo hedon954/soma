@@ -10,7 +10,7 @@
   - [PRD 087](087-coach-reply-tables-composer-and-record-corrections.md)（动作复用改由教练判断、取消保存声称守卫、体重异常确认交给教练、组次理解、全天饮食卡沿用快照）
 - 后续修订：暂无
 - 上游依据：[0.0.43 里程碑](https://github.com/hedon954/soma/milestone/1)，Issue #54–#68；维护者 2027-01-02 补充的纠正记忆需求
-- 下游落地：[ADR 0174](../adr/0174-expanded-sectioned-coach-context.md)、[ADR 0175](../adr/0175-clarification-continuation.md)、[ADR 0176](../adr/0176-model-judged-intent.md)、[ADR 0177](../adr/0177-model-judged-exercise-identity.md)
+- 下游落地：[ADR 0174](../adr/0174-expanded-sectioned-coach-context.md)、[ADR 0175](../adr/0175-clarification-continuation.md)、[ADR 0176](../adr/0176-model-judged-intent.md)、[ADR 0177](../adr/0177-model-judged-exercise-identity.md)、[ADR 0178](../adr/0178-model-judged-meal-type.md)
 - 技术设计：[0.0.43 技术方案](../../.codex/plans/2026-12-31-soma-0.0.43.md)
 - 关联决策：见文末「需要新增或修订的决策」，实施前单独成文
 

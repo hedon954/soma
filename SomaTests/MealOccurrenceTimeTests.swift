@@ -2,7 +2,7 @@
 import SwiftData
 import XCTest
 
-/// PRD 033：饮食记录的时间是钟点，不是当天零点；餐次按记录发生时刻推断。
+/// PRD 033：饮食记录的时间是钟点，不是当天零点；餐次由模型决定（ADR 0178）。
 final class MealOccurrenceTimeTests: XCTestCase {
     private let timeZone = TimeZone(identifier: "Asia/Shanghai") ?? .current
 
@@ -48,129 +48,67 @@ final class MealOccurrenceTimeTests: XCTestCase {
         XCTAssertEqual(components.day, 20)
     }
 
-    /// 夜里补记昨天午餐时，钟点跟着业务日，餐次不能被现在的时间带成夜宵。
-    func testBackdatedRecordKeepsClockTimeAndInfersMealTypeFromIt() throws {
-        let turnSentAt = try date(2026, 8, 20, 12, 30)
-        let businessDate = try date(2026, 8, 19, 0, 0)
-
-        let resolved = BusinessDateResolver.defaultOccurredAt(
-            turnSentAt: turnSentAt,
-            businessDate: businessDate,
-            timeZone: timeZone
-        )
-
-        let components = calendar().dateComponents(
-            [.day, .hour, .minute],
-            from: resolved
-        )
-        XCTAssertEqual(components.day, 19)
-        XCTAssertEqual(components.hour, 12)
-        XCTAssertEqual(components.minute, 30)
-    }
-
     @MainActor
-    func testInferredMealTypeFollowsRecordTimeNotWallClock() throws {
-        // 推断使用设备本地时区，样本钟点必须采用相同日历。
-        XCTAssertEqual(
-            try ConversationRecorder.inferredMealType(at: date(2026, 8, 20, 8, 0, in: .current)),
-            .breakfast
-        )
-        XCTAssertEqual(
-            try ConversationRecorder.inferredMealType(at: date(2026, 8, 20, 12, 30, in: .current)),
-            .lunch
-        )
-        XCTAssertEqual(
-            try ConversationRecorder.inferredMealType(at: date(2026, 8, 20, 15, 30, in: .current)),
-            .afternoonSnack
-        )
-        XCTAssertEqual(
-            try ConversationRecorder.inferredMealType(at: date(2026, 8, 20, 19, 15, in: .current)),
-            .dinner
-        )
-        XCTAssertEqual(
-            try ConversationRecorder.inferredMealType(at: date(2026, 8, 20, 23, 40, in: .current)),
-            .snack
-        )
-    }
+    func testMealTypeComesOnlyFromTheArgument() throws {
+        let store = try ToolHarness()
+        let evening = try date(2026, 8, 20, 18, 0)
+        for type in [nil, "夜宵"] {
+            let result = ConversationRecorder.recordMeal(
+                AgentToolArguments(mealType: type, title: "酸奶"), sourceText: "晚饭", sourceDate: evening, mediaKind: .none, mediaPath: nil, in: store.context
+            )
+            XCTAssertEqual(result.code, "invalid_argument")
+        }
+        XCTAssertTrue(try store.all(MealEntry.self).isEmpty)
 
-    @MainActor
-    func testLocalClockInferenceWinsUnlessUserExplicitlyNamesMealType() throws {
-        let suiteName = "MealOccurrenceTimeTests.\(UUID().uuidString)"
-        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
-        defer { defaults.removePersistentDomain(forName: suiteName) }
-        let spaces = DataSpaceController(defaults: defaults, isStoredInMemoryOnly: true)
-        let context = spaces.personalContainer.mainContext
-
-        let inferredDinner = try ConversationRecorder.recordMeal(
-            AgentToolArguments(
-                mealType: MealType.lunch.rawValue,
-                title: "虚构傍晚餐"
-            ),
-            sourceText: "记录刚吃的这份餐",
-            sourceDate: date(2026, 8, 20, 18, 0, in: .current),
-            mediaKind: .none,
-            mediaPath: nil,
-            in: context
-        )
-        let explicitLunch = try ConversationRecorder.recordMeal(
-            AgentToolArguments(
-                mealType: MealType.dinner.rawValue,
-                title: "虚构补记午餐"
-            ),
-            sourceText: "补记今天的午餐",
-            sourceDate: date(2026, 8, 20, 18, 5, in: .current),
-            mediaKind: .none,
-            mediaPath: nil,
-            in: context
-        )
-
-        XCTAssertTrue(inferredDinner.ok)
-        XCTAssertTrue(explicitLunch.ok)
-        let meals = try context.fetch(FetchDescriptor<MealEntry>(
-            sortBy: [SortDescriptor(\.date)]
-        ))
-        XCTAssertEqual(meals.map(\.mealType), [.dinner, .lunch])
-    }
-
-    @MainActor
-    func testColloquialMealTypesAndUpdateMealPersistRequestedMealType() throws {
-        XCTAssertEqual(ConversationRecorder.explicitMealType(in: "早饭吃了两个鸡蛋"), .breakfast)
-        XCTAssertEqual(ConversationRecorder.explicitMealType(in: "中饭点了鸡胸肉沙拉"), .lunch)
-        XCTAssertEqual(ConversationRecorder.explicitMealType(in: "下午4点提前吃晚饭"), .dinner)
-        XCTAssertEqual(ConversationRecorder.explicitMealType(in: "夜宵喝了蛋白粉"), .snack)
-        XCTAssertEqual(ConversationRecorder.explicitMealType(in: "不是下午茶，改成晚饭"), .dinner)
-
-        let container = try ModelContainer(
-            for: Schema(SomaDataSchema.models),
-            configurations: [ModelConfiguration(isStoredInMemoryOnly: true)]
-        )
-        let context = container.mainContext
-        let createdResult = try ConversationRecorder.recordMeal(
-            AgentToolArguments(title: "牛肉面"),
-            sourceText: "刚吃了一碗牛肉面",
-            sourceDate: date(2026, 8, 20, 16, 10, in: .current),
-            mediaKind: .none,
-            mediaPath: nil,
-            in: context
-        )
-        XCTAssertTrue(createdResult.ok)
-        let meal = try XCTUnwrap(context.fetch(FetchDescriptor<MealEntry>()).first)
+        try store.run(.createMeal, ["title": "酸奶", "meal_type": "下午点心"], text: "晚饭前喝了杯酸奶", date: evening)
+        let meal = try XCTUnwrap(store.all(MealEntry.self).first)
         XCTAssertEqual(meal.mealType, .afternoonSnack)
+        let id = try XCTUnwrap(meal.businessID)
+        try store.run(.updateMeal, ["record_id": id, "occurred_at": "2026-08-20T08:00:00+08:00"], text: "早餐那会儿")
+        XCTAssertEqual(meal.mealType, .afternoonSnack)
+        try store.run(.updateMeal, ["record_id": id, "meal_type": "加餐"])
+        XCTAssertEqual(meal.mealType, .snack)
+    }
 
-        // Cross-turn confirmation where sourceText does not repeat the meal type keyword.
-        let updatedResult = ConversationRecorder.updateMeal(
-            AgentToolArguments(
-                mealType: MealType.dinner.rawValue,
-                recordID: meal.businessID
-            ),
-            sourceText: "是的，按刚才说的改",
-            mediaKind: .none,
-            mediaPath: nil,
-            mediaAttachments: [],
-            in: context
-        )
-        XCTAssertTrue(updatedResult.ok)
-        XCTAssertEqual(meal.mealType, .dinner)
-        XCTAssertEqual(meal.mealTypeConfirmed, true)
+    @MainActor
+    func testToolTimestampsCarryLocalOffset() throws {
+        let store = try ToolHarness()
+        let moment = try date(2026, 5, 6, 17, 20)
+        let result = try AgentTimestamp.$timeZone.withValue(timeZone) {
+            try store.run(.createMeal, ["title": "酸奶", "meal_type": "加餐"], date: moment)
+        }
+        XCTAssertEqual(result.data?["date"]?.stringValue, "2026-05-06T17:20:00+08:00")
+        XCTAssertEqual(ConversationRecorder.parsedOccurredAt(AgentTimestamp.string(moment, in: timeZone)), moment)
+    }
+
+    @MainActor
+    func testBackfillTargetSurvivesClarification() async throws {
+        let harness = try ConversationHarness([
+            ConversationHarness.ask(), ConversationHarness.tool("create_meal", ["title": "粥", "meal_type": "早餐"]), .text(["好"])
+        ])
+        let day = Calendar.current.startOfDay(for: Date.now.addingTimeInterval(-3 * 86400))
+        let target = MealBackfillTarget(day: day, meal: .breakfast)
+        var processing = harness.processing
+        processing.mealBackfill = target
+        XCTAssertTrue(harness.processor.submitPersisted(
+            text: "补一下", attachments: [], context: processing, includeLocation: false,
+            locationService: LocationContextService(), selectedShortcutID: nil, forceLocal: true
+        ))
+        try await harness.settle()
+        let job = try await harness.answer("a")
+        XCTAssertEqual(job.contextSnapshot?.mealBackfill, target)
+        let meal = try XCTUnwrap(harness.store.all(MealEntry.self).first)
+        XCTAssertTrue(Calendar.current.isDate(meal.date, inSameDayAs: day))
+    }
+
+    @MainActor
+    func testClearingDraftDropsBackfillTarget() {
+        let composer = CoachComposerState()
+        let target = MealBackfillTarget(day: .now, meal: .lunch)
+        composer.prepareMealBackfill(target)
+        composer.draft += "面"
+        XCTAssertEqual(composer.mealBackfill, target)
+        composer.draft = ""
+        XCTAssertNil(composer.mealBackfill)
     }
 }

@@ -9,6 +9,7 @@ struct ConversationProcessingContext {
     var equipment: [GymEquipment]
     var ai: AIService
     var modelContext: ModelContext
+    var mealBackfill: MealBackfillTarget?
 }
 
 enum ConversationMediaPreparationError: LocalizedError {

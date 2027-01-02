@@ -443,12 +443,12 @@ extension ConversationProcessingService {
         }
         let observedAt = Date.now
         let time = job.contextSnapshot?.envelope?.trustedTime.promptText
-            ?? "发送时间：\(userMessage.date.ISO8601Format())；历史时区信息未知。"
+            ?? "发送时间：\(AgentTimestamp.string(userMessage.date))；历史时区信息未知。"
         let businessDate = job.effectiveBusinessDate ?? context.session.effectiveBusinessDate
         let businessSnapshotBody = AgentContextSections.appending(
-            AgentCrossTurnFactSummary.recentMutationFacts(
-                sessionID: job.sessionID, excludingTurnID: turnID, in: context.modelContext
-            ),
+            AgentTimestamp.$timeZone.withValue(job.businessTimeZone) {
+                AgentCrossTurnFactSummary.recentMutationFacts(sessionID: job.sessionID, excludingTurnID: turnID, in: context.modelContext)
+            },
             to: AgentContextSections.todayName,
             in: context.structuredContext(for: businessDate, referenceTime: job.stableDefaultOccurredAt)
         )
@@ -461,6 +461,7 @@ extension ConversationProcessingService {
                 body: businessSnapshotBody
             ),
             continuationContext(for: job),
+            job.contextSnapshot?.mealBackfill?.contextText(timeZone: job.businessTimeZone),
             FoodProfileMentionContext.line(
                 for: job.continuation?.sourceText(current: userMessage.text) ?? userMessage.text, in: context.modelContext
             )
@@ -479,8 +480,7 @@ extension ConversationProcessingService {
     private func continuationContext(for job: AgentJob) -> String? {
         guard let snapshot = job.contextSnapshot, let continuation = snapshot.continuation else { return nil }
         let skill = continuation.skillID.flatMap { id in snapshot.configuration?.skills.first { $0.id == id }?.content }
-        let timeZone = job.businessTimeZoneIdentifier.flatMap(TimeZone.init(identifier:)) ?? .current
-        return continuation.promptText(currentDefault: job.stableDefaultOccurredAt, timeZone: timeZone, skill: skill)
+        return continuation.promptText(currentDefault: job.stableDefaultOccurredAt, timeZone: job.businessTimeZone, skill: skill)
     }
 
     func turnContext(

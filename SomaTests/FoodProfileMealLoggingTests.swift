@@ -89,6 +89,7 @@ final class FoodProfileMealLoggingTests: XCTestCase {
 
         let result = ConversationRecorder.recordMeal(
             AgentToolArguments(
+                mealType: "加餐",
                 title: "每日坚果 + 希腊酸奶",
                 items: [
                     AgentMealItemInput(name: "坚果", calories: 999, foodProfileID: nutsID),
@@ -114,6 +115,7 @@ final class FoodProfileMealLoggingTests: XCTestCase {
 
         let result = ConversationRecorder.recordMeal(
             AgentToolArguments(
+                mealType: "加餐",
                 title: "坚果",
                 items: [AgentMealItemInput(name: "坚果", foodProfileID: 404)]
             ),

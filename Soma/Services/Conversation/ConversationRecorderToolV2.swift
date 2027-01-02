@@ -317,7 +317,7 @@ extension ConversationRecorder {
             "record_id": businessIDValue(entry.businessID),
             "meal_type": .string(entry.mealType.rawValue),
             "title": .string(entry.title),
-            "date": .string(entry.date.ISO8601Format()),
+            "date": .string(AgentTimestamp.string(entry.date)),
             "calories": entry.calories.map { .number(Double($0)) } ?? .null,
             "protein": entry.protein.map(AgentJSONValue.number) ?? .null,
             "carbs": entry.carbs.map(AgentJSONValue.number) ?? .null,

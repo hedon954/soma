@@ -16,16 +16,6 @@ final class CoachProgressReliabilityTests: XCTestCase {
         XCTAssertFalse(TrainingCompletionEvidence.matchesUsualSession(today: [squat: 3, unrelated: 2], history: history))
     }
 
-    func testBackfillBindsTheSelectedDateAndMealBeforeLaterWords() throws {
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = try XCTUnwrap(TimeZone(identifier: "Asia/Shanghai"))
-        let now = try XCTUnwrap(calendar.date(from: DateComponents(year: 2026, month: 11, day: 19, hour: 12)))
-        let target = try XCTUnwrap(MealBackfillTarget.parse(prompt: "帮我记录2026年11月17日的早餐：和午餐吃的一样", reference: now, calendar: calendar))
-        XCTAssertEqual(target.meal, .breakfast)
-        XCTAssertEqual(calendar.component(.day, from: target.day), 17)
-        XCTAssertNil(MealBackfillTarget.parse(prompt: "帮我记录2026年11月31日的早餐：", reference: now, calendar: calendar))
-    }
-
     func testOnlyMissingMainMealsBecomeDueAtEightAndOnPriorDays() throws {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = try XCTUnwrap(TimeZone(identifier: "Asia/Shanghai"))

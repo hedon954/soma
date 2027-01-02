@@ -1,5 +1,6 @@
 # Agent Tool 目录
 
+- 后续修订：[ADR 0178](../adr/0178-model-judged-meal-type.md)（meal_type 必填与本地时间输出）
 - 后续修订：[ADR 0177](../adr/0177-model-judged-exercise-identity.md)（create_exercise 只认同名）
 - 后续修订：[ADR 0176](../adr/0176-model-judged-intent.md)（移除本地意图检查）
 - 后续修订：[ADR 0175](../adr/0175-clarification-continuation.md)（澄清续接与 attach_original_media）
@@ -81,7 +82,7 @@ Prompt 不声明 Tool 名称或 Schema。判断发生在 ReAct Loop 开始时，
 - 训练、饮食、身体 create/update 都支持可选 `occurred_at`。它是带时区 ISO-8601 时间；
 - 饮食 create/update 不接受总糖；`glycemic_speed` 只接受 `slow|moderate|fast`，并必须与非空
   `glycemic_assessment` 成对出现。该评估描述餐食组成，不代表个体血糖峰值或诊断；修改菜品会
-  清除旧评估。餐次只有用户原文明确说出时才覆盖，否则设备按 `occurred_at` 本地时钟推断。
+  清除旧评估。`create_meal` 的 `meal_type` 必填，由模型判断；`update_meal` 省略时保持不变。
   省略时使用 Job 从原始用户 Turn 冻结的 `defaultOccurredAt`，重试、排队和跨午夜不会漂移。
   `defaultOccurredAt` 保留发送时刻的钟点，固定落在会话业务日。事情发生在其他日期或时刻时由模型填写，否则省略。
 - 饮食 create/update 的菜品可带 `food_profile_id`，以及可选 `amount` 与 `unit`（`g`、`mL`、`serving`
@@ -110,6 +111,7 @@ Prompt 不声明 Tool 名称或 Schema。判断发生在 ReAct Loop 开始时，
 
 - 训练、饮食、身体的 create/update 与 `update_gym` 接受可选 `attach_original_media`，仅用于从输入框续接时继承原请求附件。
 - `create_workout`、`update_workout` 的结果 `data` 返回落库后的 `exercise_id` 与 `exercise_name`。
+- 工具结果中的时间按 Job 时区输出为带偏移的 ISO 8601。
 
 ## 结果与错误
 

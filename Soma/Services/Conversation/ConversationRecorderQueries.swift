@@ -84,7 +84,7 @@ extension ConversationRecorder {
             .map { entry in
                 var value = [
                     "record_id": businessIDValue(entry.businessID),
-                    "date": .string(entry.date.ISO8601Format()),
+                    "date": .string(AgentTimestamp.string(entry.date)),
                     "meal_type": .string(entry.mealType.rawValue),
                     "title": .string(entry.title),
                     "calories": entry.calories.map { .number(Double($0)) } ?? .null
@@ -124,7 +124,7 @@ extension ConversationRecorder {
             .map { entry in
                 var value = [
                     "record_id": businessIDValue(entry.businessID),
-                    "date": .string(entry.date.ISO8601Format()),
+                    "date": .string(AgentTimestamp.string(entry.date)),
                     "weight": entry.weight.map(AgentJSONValue.number) ?? .null,
                     "body_fat": entry.bodyFat.map(AgentJSONValue.number) ?? .null,
                     "waist": entry.waist.map(AgentJSONValue.number) ?? .null
@@ -201,7 +201,7 @@ extension ConversationRecorder {
             .map {
                 [
                     "record_id": businessIDValue($0.businessID),
-                    "date": .string($0.date.ISO8601Format()),
+                    "date": .string(AgentTimestamp.string($0.date)),
                     "exercise_id": .number(Double(businessID)),
                     "summary": .string(WorkoutHistoryFormatter.text(for: $0)),
                     "volume_kg": $0.estimatedVolume.map(AgentJSONValue.number) ?? .null
@@ -254,7 +254,7 @@ extension ConversationRecorder {
 
             var value = [
                 "record_id": businessIDValue(entry.businessID),
-                "date": .string(entry.date.ISO8601Format()),
+                "date": .string(AgentTimestamp.string(entry.date)),
                 "title": .string(entry.exercise),
                 "summary": .string(workoutSummary(entry)),
                 "exercise_id": businessIDValue(definition?.businessID)
@@ -625,9 +625,7 @@ extension ConversationRecorder {
         case (nil, nil):
             FetchDescriptor(sortBy: sort)
         }
-        let mealTypeFilter = arguments.mealType?.trimmed.nilIfEmpty.flatMap { raw in
-            MealType(rawValue: raw) ?? explicitMealType(in: raw)
-        }
+        let mealTypeFilter = arguments.mealType?.trimmed.nilIfEmpty.flatMap(MealType.init(rawValue:))
         let queryFilter = arguments.query?.trimmed.nilIfEmpty
         if arguments.sort == "name" {
             return ((try? context.fetch(descriptor)) ?? []).filter {

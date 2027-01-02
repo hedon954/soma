@@ -20,7 +20,7 @@ enum AgentDailyEnergyRead {
         return .success("这是本次调用时进展页的当日日账。使用返回的额度和状态，缺项保持为缺项。", data: .object([
             "date": .string(String(format: "%04d-%02d-%02d", date.year ?? 0, date.month ?? 0, date.day ?? 0)),
             "time_zone": .string(calendar.timeZone.identifier),
-            "read_at": .string(now.ISO8601Format()),
+            "read_at": .string(AgentTimestamp.string(now)),
             "recorded_intake_kcal": kilocalories(day.intake.value),
             "estimated_total_expenditure_kcal": kilocalories(snapshot.averageEstimate),
             "target_deficit_kcal": number(configuredDeficit),

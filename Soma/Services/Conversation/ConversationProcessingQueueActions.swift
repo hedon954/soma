@@ -131,7 +131,8 @@ extension ConversationProcessingService {
         let retryTurnID = userMessage.turnID ?? UUID()
         let previousJob = existingJobs.first { $0.userMessageID == userMessage.id }
         let continuation = previousJob?.continuation
-        let businessDate = (continuation?.isExplicit == true ? continuation?.businessDate : nil) ?? context.businessDate
+        let backfill = previousJob?.contextSnapshot?.mealBackfill
+        let businessDate = (continuation?.isExplicit == true || backfill != nil ? previousJob?.effectiveBusinessDate : nil) ?? context.businessDate
         let contextEnvelope = AgentTurnContextBuilder.build(
             turnID: retryTurnID,
             turnSentAt: userMessage.date,
@@ -174,6 +175,7 @@ extension ConversationProcessingService {
             job.contextSnapshot = snapshot
         }
         job.apply(continuation)
+        job.apply(backfill: backfill)
         if previousJob?.executionKind == .deterministicQuestion {
             job.backend = .local
             job.executionKind = .deterministicQuestion

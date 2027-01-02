@@ -34,7 +34,7 @@ enum BatchReviewPerformanceFixture {
                 } else if mode == "workout" {
                     [.init(name: .createWorkout, arguments: .init(workouts: ids.enumerated().map { workout(id: $0.element, index: $0.offset) }))]
                 } else {
-                    ids.map { .init(name: .createMeal, arguments: .init(title: "样例饮食\($0)", calories: 100)) }
+                    ids.map { .init(name: .createMeal, arguments: .init(mealType: MealType.lunch.rawValue, title: "样例饮食\($0)", calories: 100)) }
                 }
                 let clock = CACurrentMediaTime()
                 let results = calls.map {

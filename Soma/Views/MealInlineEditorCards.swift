@@ -182,16 +182,11 @@ struct InlineMealCards: View {
         guard !items.isEmpty else { return false }
         let changedType = meal.mealType != mealType
         let changedItems = meal.items != items
-        if changedType {
-            meal.mealTypeConfirmed = true
-        }
         meal.mealType = mealType
         meal.title = MealItemDraft.title(for: items)
         meal.replaceItemsAndDeriveTotals(items)
         do {
-            if meal.mealTypeConfirmed == true {
-                try MealCoverageStore.setSkipped(false, meal: mealType, day: meal.date, in: modelContext, save: false)
-            }
+            try MealCoverageStore.setSkipped(false, meal: mealType, day: meal.date, in: modelContext, save: false)
             if changedType || changedItems {
                 try RecordCorrectionReceipt.record(
                     "饮食记录 \(AgentFacingRecordID.correctionToken(meal.businessID)) 已改为 \(mealType.rawValue)，"

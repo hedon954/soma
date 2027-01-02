@@ -204,12 +204,8 @@ extension ConversationRecorder {
         case let .items(resolved): items = resolved
         case let .failure(result): return result
         }
-        let backfill = MealBackfillTarget.parse(prompt: sourceText, reference: .now)
-        let date = backfill.map { target in
-            BusinessDateResolver.defaultOccurredAt(turnSentAt: sourceDate, businessDate: target.day, timeZone: .current)
-        } ?? sourceDate
-        let explicitType = backfill?.meal ?? explicitMealType(in: sourceText)
-        let mealType = explicitType ?? inferredMealType(at: date)
+        guard let mealType = arguments.mealType.flatMap(MealType.init(rawValue:)) else { return invalidMealType }
+        let date = sourceDate
         let resolvedMedia = resolvedMediaAttachments(
             mediaAttachments,
             legacyKind: mediaKind,
@@ -245,10 +241,7 @@ extension ConversationRecorder {
             .trimmed.prefix(500).description ?? ""
         context.insert(created)
         do {
-            created.mealTypeConfirmed = explicitType != nil
-            if explicitType != nil {
-                try MealCoverageStore.setSkipped(false, meal: mealType, day: date, in: context, save: false)
-            }
+            try MealCoverageStore.setSkipped(false, meal: mealType, day: date, in: context, save: false)
             try BusinessIDAllocator.assign(created, namespace: "meal", in: context)
             try context.save()
             MealCardSnapshotStore.capture(
@@ -477,9 +470,7 @@ extension ConversationRecorder {
         }
         let requestedMealType: MealType?
         if let rawType = arguments.mealType {
-            guard let parsed = MealType(rawValue: rawType) ?? explicitMealType(in: rawType) else {
-                return .failure("meal_type 必须是早餐、午餐、下午点心、晚餐或加餐。")
-            }
+            guard let parsed = MealType(rawValue: rawType) else { return invalidMealType }
             requestedMealType = parsed
         } else {
             requestedMealType = nil
@@ -490,14 +481,8 @@ extension ConversationRecorder {
         if let occurredAt {
             entry.date = occurredAt
         }
-        if let explicitType = explicitMealType(in: sourceText) {
-            entry.mealType = explicitType
-            entry.mealTypeConfirmed = true
-        } else if let requestedMealType {
+        if let requestedMealType {
             entry.mealType = requestedMealType
-            entry.mealTypeConfirmed = true
-        } else if occurredAt != nil, entry.mealTypeConfirmed != true {
-            entry.mealType = inferredMealType(at: entry.date)
         }
         entry.title = arguments.title?.trimmed.nilIfEmpty ?? entry.title
         if arguments.items == nil {
@@ -536,9 +521,7 @@ extension ConversationRecorder {
             )
         )
         do {
-            if entry.mealTypeConfirmed == true {
-                try MealCoverageStore.setSkipped(false, meal: entry.mealType, day: entry.date, in: context, save: false)
-            }
+            try MealCoverageStore.setSkipped(false, meal: entry.mealType, day: entry.date, in: context, save: false)
             try context.save()
             MealCardSnapshotStore.capture(
                 entry,

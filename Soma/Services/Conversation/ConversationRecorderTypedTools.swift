@@ -118,7 +118,8 @@ extension ConversationRecorder {
     ) -> AgentToolResult {
         switch call.name {
         case .listMeals:
-            typedList(scope: "meals", arguments: call.arguments, in: context)
+            call.arguments.mealType.map { MealType(rawValue: $0) == nil } == true
+                ? invalidMealType : typedList(scope: "meals", arguments: call.arguments, in: context)
         case .getMeal:
             typedGet(scope: "meals", arguments: call.arguments, in: context)
         case .createMeal:
