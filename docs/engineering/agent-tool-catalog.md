@@ -60,6 +60,7 @@ Prompt 不声明 Tool 名称或 Schema。判断发生在 ReAct Loop 开始时，
 | gym | `update_gym`、`switch_gym` | 健身房与器械维护、当前场馆切换 |
 | review | `record_performance_analysis` | 保存绑定 Performance 的视频复盘 |
 | feedback | `submit_feedback` | 仅在当前 Turn 明确授权时提交产品反馈 |
+| meals | `merge_meals` | 把 1–10 条饮食一次并入目标记录并删除来源；白名单同时含 `update_meal`、`delete_meal` 时自动附带 |
 
 ## 输入契约
 

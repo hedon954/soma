@@ -48,7 +48,7 @@ extension ConversationRecorder {
              .updateProgram, .archiveProgram, .deleteProgram,
              .startProgram:
             executeProgramTool(call, in: context)
-        default: .failure("不是 v3 单一职责 Tool。", code: "internal_error")
+        default: executeExtendedTool(call, source: source, in: context)
         }
     }
 

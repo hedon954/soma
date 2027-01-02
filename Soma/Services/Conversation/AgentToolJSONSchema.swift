@@ -17,6 +17,7 @@ extension AgentToolName {
 
     private var toolDescription: String {
         switch self {
+        case .mergeMeals: AgentExtendedToolSchema.description(self)
         case .getDailyEnergy:
             "当用户询问今日摄入、消耗、缺口、剩余额度，或要根据今日记录安排饮食时调用。读取调用当下进展页的单日日账，含分项、目标、缺项。报告原值并区分估算与记录；同一轮先记录或更正时，保存完成后再调用。"
         case .recordEnergyContext:
@@ -62,13 +63,13 @@ extension AgentToolName {
         case .getMeal:
             "按 Int64 record_id 读取一条饮食详情。"
         case .createMeal:
-            "创建一餐新记录；同一轮可多次调用，每次都新增。同一条消息里一起提到的食物写成一条记录的多个菜品，"
-                + "只有用户明确说了不同餐次或时间才拆开。命中常吃标品的菜品传 food_profile_id，没说用量按 1 份记录，不要追问。"
+            "同一条消息里的食物默认写成一条记录的多个菜品，只有用户表达的是不同餐或不同时间才拆开。"
+                + "每次调用新增一条记录。命中常吃标品的菜品传 food_profile_id，没说用量按 1 份记录，不要追问。"
                 + "每个菜品必须给 calories，可以是 0，不能省略；宏量未知仍可省略。"
                 + "写入成功后，若本餐有未建档包装标品，同一轮对每一款分别调用 propose_food_profile，全部推荐完成前不要结束。"
                 + "纠正、补图或同一餐新视角必须先读取再用 update_meal，不要用本工具代替更新。"
         case .deleteMeal:
-            "删除指定 Int64 饮食记录。本机不检查用户措辞，删除后无法恢复。仅在用户确实要删除这条记录时使用；对象不明确先问，意图和对象都明确时直接删除。合并时删除已并入保留记录的其余记录，不再追问。"
+            "删除指定 Int64 饮食记录。本机不检查用户措辞，删除后无法恢复。仅在用户确实要删除这条记录时使用；对象不明确先问，意图和对象都明确时直接删除。合并多条饮食用 merge_meals，不要用本工具。"
         case .searchFoodProfiles:
             "按商品名、规格、别名或条码搜索本地常吃标品档案；支持简称、空格分词和带用量的写法（如「金典牛奶」「牛奶 450mL」）。返回 food_profile_id、基准量、单位与营养基准；记录饮食时在菜品里传 food_profile_id 由本机按用量缩放。"
         case .proposeFoodProfile:
@@ -114,7 +115,7 @@ extension AgentToolName {
             "按 list_meals 或 get_meal 返回的 Int64 record_id 更新一条饮食记录，并把本次新媒体合并到原记录。"
                 + "用户纠正食材、餐名或营养估算时优先使用；改用常吃标品数据时在菜品里传 food_profile_id。"
                 + "纠正包装营养表后，若该标品尚未建档，同一轮再用 propose_food_profile 给出确认卡。"
-                + "用户要求把多条饮食合并成一条时，保留最早的一条写入全部菜品，再用 delete_meal 删除其余记录，不要新建第三条。"
+                + "把多条饮食合并成一条时用 merge_meals。"
         case .updateBody:
             "按 list_body_entries 或 get_body_entry 返回的 Int64 record_id 更新一条身体记录，并把本次新媒体合并到原记录。不得补写没有证据的指标。"
         case .updateGym:
@@ -141,6 +142,7 @@ extension AgentToolName {
 
     private var toolParameters: JSONSchema {
         switch self {
+        case .mergeMeals: AgentExtendedToolSchema.parameters(self)
         case .getDailyEnergy: object([:])
         case .recordEnergyContext: AgentEnergyContextSchema.parameters
         case .askUserQuestions:

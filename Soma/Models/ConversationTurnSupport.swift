@@ -103,6 +103,19 @@ enum AgentMutationStore {
         return result
     }
 
+    /// 在调用方的事务里把回执标为已提交，由调用方与业务变更一起保存。
+    static func commitInTransaction(_ call: AgentToolCall, turnID: UUID?, result: AgentToolResult, in context: ModelContext) {
+        guard let turnID else { return }
+        let key = AgentMutationReceipt.key(turnID: turnID, signature: call.signature)
+        let descriptor = FetchDescriptor<AgentMutationReceipt>(predicate: #Predicate { $0.key == key })
+        if let receipt = try? context.fetch(descriptor).first {
+            receipt.status = .committed
+            receipt.result = result
+        } else {
+            context.insert(AgentMutationReceipt(turnID: turnID, signature: call.signature, result: result, status: .committed))
+        }
+    }
+
     static func executeAsync(
         _ call: AgentToolCall,
         turnID: UUID,

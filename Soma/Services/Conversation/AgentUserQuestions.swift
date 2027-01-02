@@ -11,9 +11,11 @@ struct AgentQuestionAction: Codable, Equatable, Sendable {
         case schemaVersion = "schema_version"
     }
 
+    private static let unbindable: Set<AgentToolName> = [.createExercise]
+
     static var allowedTools: [AgentToolName] {
         // create_exercise 几乎总是中间步骤，回答后应交回模型继续原请求。
-        AgentToolName.allCases.filter { ($0.isTypedTool && $0 != .createExercise) || [.updateGym, .switchGym].contains($0) }
+        AgentToolName.allCases.filter { ($0.isTypedTool && !unbindable.contains($0)) || [.updateGym, .switchGym].contains($0) }
     }
 
     func validatedCall(allowedNames: Set<String>) throws -> AgentToolCall {

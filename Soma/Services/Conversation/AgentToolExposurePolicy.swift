@@ -28,7 +28,7 @@ enum AgentToolGroup: String, CaseIterable, Sendable {
         case .workouts:
             [.listWorkouts, .getWorkout, .getTrainingSummary, .createWorkout, .updateWorkout, .deleteWorkout]
         case .meals:
-            [.listMeals, .getMeal, .createMeal, .updateMeal, .deleteMeal, .getDailyEnergy, .searchFoodProfiles, .proposeFoodProfile, .updateFoodProfile]
+            [.listMeals, .getMeal, .createMeal, .updateMeal, .deleteMeal, .mergeMeals, .getDailyEnergy, .searchFoodProfiles, .proposeFoodProfile, .updateFoodProfile]
         case .body:
             [
                 .listBodyEntries,
@@ -94,10 +94,20 @@ enum AgentToolExposurePolicy {
         guard let selectedShortcut else { return orderedTools }
         let selected = Set(selectedShortcut.toolNames)
         guard !selected.isEmpty else { return orderedTools }
-        return orderedTools.filter {
-            selected.contains($0.rawValue) || $0 == .askUserQuestions || $0 == .readSessionMedia
+        var allowed = alwaysExposed.union(selected.compactMap(AgentToolName.init(rawValue:)))
+        for (tool, requirements) in derivedTools where requirements.isSubset(of: allowed) {
+            allowed.insert(tool)
         }
+        return orderedTools.filter(allowed.contains)
     }
+
+    static let alwaysExposed: Set<AgentToolName> = [.askUserQuestions, .readSessionMedia]
+
+    /// 已保存的白名单是显式列表；新增工具在暴露时按依赖推导，不改写用户配置。
+    private static let derivedTools: [(AgentToolName, Set<AgentToolName>)] = [
+        (.mergeMeals, [.updateMeal, .deleteMeal])
+        // derived
+    ]
 
     static func tools(names: [String]) -> [AgentToolName] {
         guard !names.isEmpty else { return orderedTools }

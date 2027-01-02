@@ -122,10 +122,7 @@ final class AgentPromptMigrationRefactorTests: XCTestCase {
             toolNames: AgentToolExposurePolicy.toolNames(for: [.meals])
         )
         let tools = AgentToolExposurePolicy.tools(selectedShortcut: shortcut)
-        XCTAssertEqual(Set(tools), [
-            .listMeals, .getMeal, .createMeal, .updateMeal, .deleteMeal, .getDailyEnergy,
-            .searchFoodProfiles, .proposeFoodProfile, .updateFoodProfile, .readSessionMedia, .askUserQuestions
-        ])
+        XCTAssertEqual(Set(tools), Set(AgentToolGroup.meals.tools).union(AgentToolExposurePolicy.alwaysExposed))
         XCTAssertFalse(tools.contains(.loadSkill))
     }
 

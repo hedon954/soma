@@ -42,6 +42,7 @@ enum AgentToolName: String, Codable, CaseIterable, Equatable, Sendable {
     case submitFeedback = "submit_feedback"
     case recordEnergyContext = "record_energy_context"
     case getDailyEnergy = "get_daily_energy"
+    case mergeMeals = "merge_meals"
 
     var isTypedTool: Bool {
         switch self {
@@ -54,6 +55,7 @@ enum AgentToolName: String, Codable, CaseIterable, Equatable, Sendable {
              .updateBody,
              .listPrograms, .getProgram, .createProgram,
              .updateProgram, .archiveProgram, .deleteProgram,
+             .mergeMeals,
              .startProgram:
             true
         default:
@@ -87,7 +89,8 @@ enum AgentToolName: String, Codable, CaseIterable, Equatable, Sendable {
         switch self {
         case .askUserQuestions, .proposeTrainingSchedule, .recordEnergyContext,
              .getDailyEnergy, .readSessionMedia, .getTrainingSummary,
-             .searchFoodProfiles, .proposeFoodProfile, .updateFoodProfile:
+             .searchFoodProfiles, .mergeMeals,
+             .proposeFoodProfile, .updateFoodProfile:
             1
         case .createExercise:
             5
@@ -187,6 +190,7 @@ enum AgentToolName: String, Codable, CaseIterable, Equatable, Sendable {
         case .submitFeedback: "提交产品反馈"
         case .recordEnergyContext: "记录生活与完整性事实"
         case .getDailyEnergy: "读取今日饮食与能量"
+        case .mergeMeals: "合并饮食记录"
         }
     }
 

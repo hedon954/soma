@@ -50,6 +50,9 @@ private struct AgentToolSignatureArguments {
         if arguments.attachOriginalMedia == true {
             values["attach_original_media"] = true
         }
+        values["target_record_id"] = arguments.targetRecordID
+        values["source_record_ids"] = arguments.sourceRecordIDs?.sorted()
+        // extended
         appendFields(arguments.fields)
         appendPayload(arguments.payload)
         appendSetEntries(arguments.setEntries)

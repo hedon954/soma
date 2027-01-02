@@ -875,6 +875,16 @@ const definitions: DeviceToolDefinition[] = [
     mutation: true,
     parameters: parameters({}),
   },
+  {
+    name: "merge_meals", schemaVersion: 1, mutation: true,
+    parameters: parameters({
+      target_record_id: integerValue,
+      source_record_ids: { type: "array", items: integerValue, minItems: 1, maxItems: 10 },
+      title: stringValue,
+      meal_type: { type: "string", enum: ["早餐", "午餐", "下午点心", "晚餐", "加餐"] },
+      occurred_at: stringValue,
+    }, ["target_record_id", "source_record_ids"]),
+  },
 ];
 
 const mediaTools = new Set([
