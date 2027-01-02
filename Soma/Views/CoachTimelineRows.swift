@@ -74,6 +74,10 @@ extension CoachSessionView {
                 else { return }
                 scrollRequest = UUID()
             },
+            onToolCardExpand: {
+                stopFollowingLiveMessage()
+                withAnimation(.easeOut(duration: 0.25)) { proxy.scrollTo(message.id, anchor: .bottom) }
+            },
             onQuestionAnswer: { questionID, optionID, text in
                 try submitQuestionAnswer(
                     message,

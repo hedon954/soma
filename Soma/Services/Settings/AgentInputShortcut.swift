@@ -128,6 +128,7 @@ enum AgentInputShortcutStore {
                     .listWorkouts,
                     .getWorkout,
                     .listMeals,
+                    .showDailyMeals,
                     .getMeal,
                     .getDailyEnergy,
                     .listBodyEntries,

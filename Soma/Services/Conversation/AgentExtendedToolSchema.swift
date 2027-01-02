@@ -14,6 +14,8 @@ enum AgentExtendedToolSchema {
             "记住用户对你理解方式的纠正，供以后沿用。用户纠正了你，且这条纠正在别的日子仍然适用时（个人叫法、某类食物算哪餐、记录习惯），先完成这次纠正，再调用本工具。一次性口误、手滑不记。目录里已有同一件事就传 memory_id 更新。"
         case .deleteMemory:
             "用户要求忘掉某条记忆时删除它。"
+        case .showDailyMeals:
+            "向用户展示某一天的全天饮食卡片，列出每餐时间、餐次、内容和热量，用户可以直接修改。用户想看看某天吃了什么、或想查看合并修改后的全天结果时调用。只是你自己需要数据来分析或回答问题时用 list_meals，不要调用本工具。调用后用一句话回应即可，不必复述卡片内容。"
         default: ""
         }
     }
@@ -49,6 +51,8 @@ enum AgentExtendedToolSchema {
             ], required: ["conclusion", "user_quote", "corrected_result"])
         case .deleteMemory:
             object(["memory_id": integer("要删除的 memory_id")], required: ["memory_id"])
+        case .showDailyMeals:
+            object(["date": string("yyyy-MM-dd；省略为当前业务日")])
         default: object([:])
         }
     }

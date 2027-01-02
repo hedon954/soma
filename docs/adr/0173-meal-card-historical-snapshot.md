@@ -5,6 +5,7 @@
 - 版本：0.0.42
 - 维护者：Soma maintainers
 - 修订自：[ADR 0159](0159-meal-skip-timeline-events.md)（聊天时间线原先只持久化没吃事件，记录卡始终读取当前 `MealEntry`）
+- 后续修订：[ADR 0180](0180-model-triggered-record-cards.md)（全天饮食卡沿用快照）
 - 后续替代：暂无
 - 上游依据：[PRD 087](../prd/087-coach-reply-tables-composer-and-record-corrections.md)
 - 下游落地：[BUG 0095](../bugs/0095-meal-card-shows-latest-portion.md)、[数据库结构与 ER 图](../engineering/database-schema.md)

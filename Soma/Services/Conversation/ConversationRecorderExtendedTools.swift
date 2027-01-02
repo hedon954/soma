@@ -9,6 +9,7 @@ extension ConversationRecorder {
         case .getMemories: getMemories(call.arguments, in: context)
         case .saveMemory: saveMemory(call.arguments, source: source, in: context)
         case .deleteMemory: deleteMemory(call.arguments, in: context)
+        case .showDailyMeals: showDailyMeals(call.arguments, source: source, in: context)
         default: .failure("Tool 路由异常。", code: "internal_error")
         }
     }

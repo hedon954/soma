@@ -61,6 +61,7 @@ private struct AgentToolSignatureArguments {
         values["user_quote"] = arguments.userQuote
         values["previous_understanding"] = arguments.previousUnderstanding
         values["corrected_result"] = arguments.correctedResult
+        values["date"] = arguments.date
         // extended
         appendFields(arguments.fields)
         appendPayload(arguments.payload)

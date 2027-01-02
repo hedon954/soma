@@ -208,6 +208,7 @@ struct InlineMealCards: View {
         sourceMessage?.recordManualCorrection(
             "饮食记录 \(AgentFacingRecordID.correctionToken(meal.businessID)) 已由用户删除"
         )
+        sourceMessage?.mealCardSnapshots.removeAll { $0.recordID == meal.businessID }
         modelContext.delete(meal)
         try? modelContext.save()
     }

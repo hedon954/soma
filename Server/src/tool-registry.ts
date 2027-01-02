@@ -888,6 +888,7 @@ const definitions: DeviceToolDefinition[] = [
   { name: "get_memories", schemaVersion: 1, mutation: false, parameters: parameters({ memory_ids: { type: "array", items: integerValue, maxItems: 5 }, query: stringValue, include_evidence: booleanValue, cursor: stringValue }) },
   { name: "save_memory", schemaVersion: 1, mutation: true, parameters: parameters({ memory_id: integerValue, topic: stringValue, when_to_use: stringValue, conclusion: stringValue, user_quote: stringValue, previous_understanding: stringValue, corrected_result: stringValue, record_type: { type: "string", enum: ["workout", "meal", "body", "exercise"] }, record_id: integerValue }, ["conclusion", "user_quote", "corrected_result"]) },
   { name: "delete_memory", schemaVersion: 1, mutation: true, parameters: parameters({ memory_id: integerValue }, ["memory_id"]) },
+  { name: "show_daily_meals", schemaVersion: 1, mutation: false, parameters: parameters({ date: stringValue }) },
 ];
 
 const mediaTools = new Set([

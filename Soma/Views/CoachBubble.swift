@@ -15,6 +15,7 @@ struct CoachBubble: View, Equatable {
     var visibleFoodProfileDraftKeys: Set<String>?
     var onSuggestedRead: (DeviceCoachRead) async -> Bool = { _ in false }
     var onSuggestionsWillReveal: () -> Void = {}
+    var onToolCardExpand: () -> Void = {}
     var onQuestionAnswer: (String, String?, String?) throws -> Bool = { _, _, _ in false }
     var onComposeAnswer: (String) throws -> Bool = { _ in false }
     var onRetry: () -> Void = {}
@@ -137,6 +138,9 @@ struct CoachBubble: View, Equatable {
                         onSubmit: onQuestionAnswer,
                         onCompose: onComposeAnswer
                     )
+                }
+                ForEach(payload.toolCards) { card in
+                    CoachToolCardView(card: card, message: message, isEditable: isLatestAssistantMessage && !isLive, onExpand: onToolCardExpand)
                 }
                 if let draft = payload.scheduleDraft {
                     CoachScheduleDraftCard(payload: draft)

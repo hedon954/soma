@@ -603,3 +603,4 @@ DailyActivityUITests 在 iPhone 17 Pro、iPhone 16e 和 iPad Pro 11-inch 各 2 �
 - #57 提示词要求建议须有依据并贴合习惯与时段，记录时默认只回执。
 - #56 训练回执按落库数据输出逐组间歇并合并连续相同的组（`WorkoutReceiptFormatterTests`）。
 - 纠正记忆：同主题冲突、更新追加依据、目录截断、幂等、备份往返与清除（`CoachMemoryTests`）。
+- #64 全天饮食卡按时间列出当天记录，历史卡在记录删除后仍可读（`MealCardSnapshotTests`）。
