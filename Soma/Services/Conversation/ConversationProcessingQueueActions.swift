@@ -143,7 +143,7 @@ extension ConversationProcessingService {
             turnSentAt: userMessage.date,
             businessSummary: context.structuredContext(
                 for: businessDate,
-                selectedSkillID: previousJob?.selectedSkillID
+                referenceTime: userMessage.date
             ),
             effectiveBusinessDate: businessDate,
             sessionID: context.session.id,

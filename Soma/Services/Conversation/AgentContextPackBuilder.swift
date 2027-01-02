@@ -1,31 +1,9 @@
 import Foundation
 import SwiftData
 
-/// ADR 0047：确定性上下文包，替代两行 structuredContext。
-enum AgentContextPackFocus: Sendable {
-    case full
-    case meals
-    case workouts
-    case trends
-
-    init(skillID: String?) {
-        switch skillID {
-        case AgentSkill.nutritionAnalysis.rawValue:
-            self = .meals
-        case AgentSkill.workoutLogging.rawValue:
-            self = .workouts
-        case AgentSkill.trendAnalysis.rawValue:
-            self = .trends
-        default:
-            self = .full
-        }
-    }
-}
-
+/// ADR 0174：确定性分段上下文包。所有入口使用同一份内容。
 @MainActor
 enum AgentContextPackBuilder {
-    static let maximumCharacters = 2800
-
     static func build(
         gyms: [GymProfile],
         equipment: [GymEquipment],
@@ -33,106 +11,140 @@ enum AgentContextPackBuilder {
         sessionID: UUID? = nil,
         businessDate: Date = .now,
         timeZone: TimeZone = .current,
-        focus: AgentContextPackFocus = .full
+        referenceTime: Date? = nil
     ) -> String {
         try? BusinessIDAllocator.assignMissingIDs(in: context)
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = timeZone
+        let clock = ContextClock(calendar: calendar)
         let dayStart = calendar.startOfDay(for: businessDate)
-        let dayEnd = calendar.date(byAdding: .day, value: 1, to: dayStart)
-            ?? businessDate
+        func day(_ offset: Int) -> Date {
+            calendar.date(byAdding: .day, value: offset, to: dayStart) ?? dayStart
+        }
+        let dayEnd = day(1)
+        let recentStart = day(-AgentContextSelection.recentDays)
 
-        let workouts = fetchRecentWorkouts(
-            before: dayEnd,
-            limit: 40,
-            in: context
+        let workouts = fetchWorkouts(from: recentStart, to: dayEnd, in: context)
+        let meals = fetchMeals(from: recentStart, to: dayEnd, limit: 120, in: context)
+        let olderMeals = fetchMeals(
+            from: day(-AgentContextSelection.olderDays), to: recentStart, limit: 400, in: context
         )
-        let meals = fetchRecentMeals(
-            before: dayEnd,
-            limit: 40,
-            in: context
-        )
-        let bodies = fetchRecentManualBodies(
-            before: dayEnd,
-            limit: 14,
-            in: context
-        )
+        let bodies = fetchRecentManualBodies(before: dayEnd, limit: 14, in: context)
         let latestWeightBody = latestRecordedWeight(before: dayEnd, in: context)
-        let profiles = fetchRecent(
-            UserProfile.self,
-            sort: \UserProfile.updatedAt,
-            limit: 1,
-            in: context
-        )
+        let profiles = fetchRecent(UserProfile.self, sort: \UserProfile.updatedAt, limit: 1, in: context)
         var programDescriptor = FetchDescriptor<TrainingProgram>(
             predicate: #Predicate { $0.statusRaw == "active" },
             sortBy: [SortDescriptor(\.updatedAt, order: .reverse)]
         )
         programDescriptor.fetchLimit = 10
         let programs = (try? context.fetch(programDescriptor)) ?? []
-        let sessions = fetchRecentSessions(
-            before: dayEnd,
-            limit: 8,
-            in: context
-        )
-        let definitions = exerciseDefinitions(
-            for: workouts,
-            in: context
+        let sessions = fetchRecentSessions(before: dayEnd, limit: 8, in: context)
+        let exerciseIDs = Dictionary(
+            exerciseDefinitions(for: workouts, in: context).compactMap { definition in
+                definition.businessID.map { (definition.id, $0) }
+            },
+            uniquingKeysWith: { first, _ in first }
         )
 
-        var sections: [String] = []
-        sections.append(profileLine(profiles.first, latestBody: latestWeightBody))
-        sections.append(EnergyContextPrompt.userFacts(in: context, date: businessDate, calendar: calendar))
-        if focus == .full || focus == .workouts {
-            sections.append(gymLine(gyms: gyms, equipment: equipment))
-            sections.append(dayWorkoutLine(
-                workouts: workouts,
-                businessDate: businessDate,
-                calendar: calendar,
-                definitions: definitions
-            ))
-        }
-        if focus == .full || focus == .meals || focus == .trends {
-            sections.append(dayMealLine(
-                meals: meals,
-                businessDate: businessDate,
-                calendar: calendar
-            ))
-        }
-        if focus == .full || focus == .workouts || focus == .trends {
-            if let recentDays = recentTrainingDays(
-                workouts: workouts,
-                calendar: calendar,
-                limit: 3
-            ) {
-                sections.append(recentDays)
-            }
-        }
-        if focus == .full || focus == .trends {
-            if let weight = weightTrendLine(bodies: bodies) {
-                sections.append(weight)
-            }
-        }
-        if focus == .full || focus == .workouts {
-            if let plan = activePlanLine(programs: programs, sessions: sessions, in: context) {
-                sections.append(plan)
-            }
-            if let guided = activeGuidedLine(sessions: sessions) {
-                sections.append(guided)
-            }
-        }
-        if let sessionID,
-           let writes = recentSessionWrites(
-               sessionID: sessionID,
-               workouts: workouts,
-               meals: meals,
-               bodies: bodies
-           )
-        {
-            sections.append(writes)
+        let personal = [
+            profileLine(profiles.first, latestBody: latestWeightBody),
+            EnergyContextPrompt.userFacts(in: context, date: businessDate, calendar: calendar),
+            gymLine(gyms: gyms, equipment: equipment),
+            activePlanLine(programs: programs, sessions: sessions, in: context) ?? ""
+        ]
+        let earlierMeals = meals.filter { $0.date < dayStart }.compactMap { mealRow($0, clock: clock, showsDay: true) }
+        let earlierWorkouts = workouts.filter { $0.date < dayStart }
+            .compactMap { workoutRow($0, exerciseIDs: exerciseIDs, day: clock.day($0.date)) }
+        let similar = AgentContextSelection.similarTime(
+            olderMeals, around: referenceTime ?? .now, calendar: calendar, date: \.date
+        ).compactMap { mealRow($0, clock: clock, showsDay: true) }
+
+        var today: [String] = []
+        let todayWorkouts = workouts.filter { $0.date >= dayStart }
+            .compactMap { workoutRow($0, exerciseIDs: exerciseIDs, day: nil) }
+        let todayMeals = meals.filter { $0.date >= dayStart }.compactMap { mealRow($0, clock: clock, showsDay: false) }
+        today.append(block("Session 业务日训练：", todayWorkouts, budget: 700, tool: "list_workouts"))
+        today.append(block("Session 业务日饮食：", todayMeals, budget: 600, tool: "list_meals"))
+        today.append(activeGuidedLine(sessions: sessions) ?? "")
+        if let sessionID {
+            let sessionWorkouts = workouts + fetchSessionWorkouts(sessionID, before: recentStart, in: context)
+            let sessionMeals = meals + olderMeals.filter { $0.sourceSessionID == sessionID }
+            today.append(recentSessionWrites(
+                sessionID: sessionID, workouts: sessionWorkouts, meals: sessionMeals, bodies: bodies
+            ) ?? "")
         }
 
-        return truncate(sections.filter { !$0.isEmpty }.joined(separator: "\n"))
+        return AgentContextSections.render([
+            .init(name: "个人", body: joined(personal)),
+            .init(name: "近期饮食", body: block("前 6 天饮食：", earlierMeals, budget: 2400, tool: "list_meals")),
+            .init(name: "近期训练", body: block(
+                "前 6 天训练（更早记录或周期统计用 list_workouts / get_training_summary）：",
+                earlierWorkouts, budget: 2000, tool: "list_workouts"
+            )),
+            .init(name: "相近时段饮食", body: block("更早在相近钟点的饮食：", similar, budget: 800, tool: "list_meals")),
+            .init(name: "身体", body: block("近期手动身体记录：", bodies.prefix(5).compactMap { bodyRow($0, clock: clock) }, budget: 300, tool: "list_body_entries")),
+            .init(name: AgentContextSections.todayName, body: joined(today))
+        ])
+    }
+
+    static func joined(_ parts: [String]) -> String {
+        parts.filter { !$0.isEmpty }.joined(separator: "\n")
+    }
+
+    /// `rows` 由新到旧传入，输出按时间正序。
+    static func block(_ title: String, _ rows: [String], budget: Int, tool: String) -> String {
+        guard !rows.isEmpty else { return "" }
+        let fitted = AgentContextSelection.fit(rows, budget: budget)
+        var lines = [title] + fitted.kept.reversed().map { "- " + $0 }
+        if fitted.omitted > 0 {
+            lines.append("另有 \(fitted.omitted) 条未列出，可用 \(tool) 查询。")
+        }
+        return lines.joined(separator: "\n")
+    }
+
+    private static func number(_ value: Double) -> String {
+        value.formatted(.number.precision(.fractionLength(0 ... 1)))
+    }
+
+    private static func mealRow(_ meal: MealEntry, clock: ContextClock, showsDay: Bool) -> String? {
+        guard let recordID = meal.businessID else { return nil }
+        let items = meal.items
+        let content = items.isEmpty ? meal.title : items.prefix(8).map { item in
+            [item.name, item.portionDescription].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " ")
+        }.joined(separator: "、") + (items.count > 8 ? " 等\(items.count)项" : "")
+        var facts: [String] = []
+        if let calories = meal.calories ?? MealNutritionTotals.derive(from: items).knownCalories {
+            facts.append("\(calories)kcal")
+        }
+        if let protein = meal.protein {
+            facts.append("蛋白\(number(protein))g")
+        }
+        facts.append("record_id: \(recordID)")
+        let when = (showsDay ? clock.day(meal.date) + " " : "") + clock.time(meal.date)
+        return "\(when) \(meal.mealType.rawValue) \(content.replacingOccurrences(of: "\n", with: " "))（\(facts.joined(separator: "，"))）"
+    }
+
+    private static func workoutRow(_ workout: WorkoutEntry, exerciseIDs: [UUID: Int64], day: String?) -> String? {
+        guard let recordID = workout.businessID else { return nil }
+        let entries = workout.setEntries
+        let detail = entries.isEmpty
+            ? (workout.setEvidenceSummary ?? workout.durationMinutes.map { "\($0)分钟" } ?? "仅动作")
+            : WorkoutHistoryFormatter.text(for: entries, fallbackRestSeconds: workout.restSeconds)
+        let exercisePart = workout.exerciseID.flatMap { exerciseIDs[$0] }.map { "，exercise_id: \($0)" } ?? ""
+        return (day.map { $0 + " " } ?? "") + "\(workout.exercise) \(detail)（record_id: \(recordID)\(exercisePart)）"
+    }
+
+    private static func bodyRow(_ body: BodyEntry, clock: ContextClock) -> String? {
+        var facts: [String] = []
+        if let weight = body.weight {
+            facts.append("体重：\(number(weight))kg")
+        }
+        if let fat = body.bodyFat {
+            facts.append("体脂：\(number(fat))%")
+        }
+        guard !facts.isEmpty else { return nil }
+        let id = body.businessID.map { "（record_id: \($0)）" } ?? ""
+        return "\(clock.day(body.date)) \(facts.joined(separator: "，"))\(id)"
     }
 
     private static func exerciseDefinitions(
@@ -172,7 +184,11 @@ enum AgentContextPackBuilder {
         _ profile: UserProfile?,
         latestBody: BodyEntry?
     ) -> String {
-        guard let profile else { return "" }
+        guard let profile else {
+            guard let latestBody, let weight = latestBody.weight, weight > 0 else { return "" }
+            return "身体信息：最新体重 \(weight.formatted(.number.precision(.fractionLength(0 ... 1))))kg"
+                + "（\(latestBody.date.formatted(date: .numeric, time: .omitted))）"
+        }
         var parts: [String] = []
         if !profile.displayName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             parts.append(profile.displayName)
@@ -216,85 +232,6 @@ enum AgentContextPackBuilder {
         return "当前健身房：\(current.name)\(gearText)"
     }
 
-    private static func dayWorkoutLine(
-        workouts: [WorkoutEntry],
-        businessDate: Date,
-        calendar: Calendar,
-        definitions: [ExerciseDefinition]
-    ) -> String {
-        let values = workouts.filter {
-            calendar.isDate($0.date, inSameDayAs: businessDate)
-        }
-        guard !values.isEmpty else { return "" }
-        let exerciseBusinessIDs = Dictionary(
-            uniqueKeysWithValues: definitions.compactMap { definition in
-                definition.businessID.map { (definition.id, $0) }
-            }
-        )
-        let rows = values.prefix(12).compactMap { workout -> String? in
-            guard let recordID = workout.businessID else { return nil }
-            let detail = workout.setEvidenceSummary
-                ?? workout.durationMinutes.map { "\($0)分钟" }
-                ?? "仅动作"
-            let exercisePart = workout.exerciseID
-                .flatMap { exerciseBusinessIDs[$0] }
-                .map { "，exercise_id: \($0)" } ?? ""
-            return "\(workout.exercise)（\(detail)，record_id: \(recordID)\(exercisePart)）"
-        }
-        return "Session 业务日训练：\(rows.joined(separator: "；"))"
-    }
-
-    private static func dayMealLine(
-        meals: [MealEntry],
-        businessDate: Date,
-        calendar: Calendar
-    ) -> String {
-        let values = meals.filter {
-            calendar.isDate($0.date, inSameDayAs: businessDate)
-        }
-        guard !values.isEmpty else { return "" }
-        let rows = values.prefix(12).compactMap { meal -> String? in
-            guard let recordID = meal.businessID else { return nil }
-            let calories = meal.calories.map { "\($0)kcal，" } ?? ""
-            let time = clockText(meal.date, calendar: calendar)
-            return "\(meal.mealType) \(meal.title)（\(calories)record_id: \(recordID)，\(time)）"
-        }
-        return "Session 业务日饮食：\(rows.joined(separator: "；"))"
-    }
-
-    private static func recentTrainingDays(
-        workouts: [WorkoutEntry],
-        calendar: Calendar,
-        limit: Int
-    ) -> String? {
-        let local = workouts.filter { $0.externalSource == nil && !$0.isDailyActivity }
-        let grouped = Dictionary(grouping: local) {
-            calendar.startOfDay(for: $0.date)
-        }
-        let days = grouped.keys.sorted(by: >).prefix(limit)
-        guard !days.isEmpty else { return nil }
-        let formatter = DateFormatter()
-        formatter.calendar = calendar
-        formatter.timeZone = calendar.timeZone
-        formatter.locale = Locale(identifier: "zh_CN")
-        formatter.dateFormat = "M/d"
-        let lines = days.compactMap { day -> String? in
-            let dayWorkouts = grouped[day] ?? []
-            let items = dayWorkouts.prefix(4).compactMap { workout -> String? in
-                guard let recordID = workout.businessID else { return nil }
-                let weight = workout.representativeWeight
-                    .map { " \($0.formatted(.number.precision(.fractionLength(0 ... 1))))kg" }
-                    ?? ""
-                return "\(workout.exercise)\(weight) record_id:\(recordID)"
-            }
-            guard !items.isEmpty else { return nil }
-            let extra = dayWorkouts.count > 4 ? " 等\(dayWorkouts.count)项" : ""
-            return "\(formatter.string(from: day)) \(items.joined(separator: "、"))\(extra)"
-        }
-        guard !lines.isEmpty else { return nil }
-        return "最近训练日索引：\(lines.joined(separator: "；"))（完整周期统计或更早记录请调用 get_training_summary / list_workouts）"
-    }
-
     private static func activePlanLine(
         programs: [TrainingProgram],
         sessions: [WorkoutSession],
@@ -322,17 +259,6 @@ enum AgentContextPackBuilder {
         let name = active.programNameSnapshot ?? "未命名课程"
         guard let sessionID = active.businessID else { return nil }
         return "进行中带练：\(name) [session_id:\(sessionID)]"
-    }
-
-    private static func weightTrendLine(bodies: [BodyEntry]) -> String? {
-        let weights = bodies.compactMap(\.weight).prefix(5)
-        guard let latest = weights.first else { return nil }
-        if weights.count >= 2, let oldest = weights.last {
-            let delta = latest - oldest
-            let sign = delta >= 0 ? "+" : ""
-            return "体重：\(latest.formatted(.number.precision(.fractionLength(0 ... 1))))kg（近测 \(sign)\(delta.formatted(.number.precision(.fractionLength(0 ... 1))))kg）"
-        }
-        return "体重：\(latest.formatted(.number.precision(.fractionLength(0 ... 1))))kg"
     }
 
     private static func recentSessionWrites(
@@ -367,40 +293,28 @@ enum AgentContextPackBuilder {
         return "本会话近期写入：\(items.joined(separator: "；"))"
     }
 
-    private static func clockText(_ date: Date, calendar: Calendar) -> String {
-        var style = Date.FormatStyle(date: .omitted, time: .shortened)
-            .locale(Locale(identifier: "zh_CN"))
-        style.timeZone = calendar.timeZone
-        return date.formatted(style)
-    }
-
-    private static func truncate(_ text: String) -> String {
-        guard text.count > maximumCharacters else { return text }
-        let end = text.index(text.startIndex, offsetBy: maximumCharacters)
-        return String(text[..<end]) + "…"
-    }
-
-    private static func fetchRecentWorkouts(
-        before dayEnd: Date,
-        limit: Int,
-        in context: ModelContext
-    ) -> [WorkoutEntry] {
+    private static func fetchWorkouts(from start: Date, to end: Date, in context: ModelContext) -> [WorkoutEntry] {
         var descriptor = FetchDescriptor<WorkoutEntry>(
-            predicate: #Predicate { $0.dailyActivityData == nil && $0.date < dayEnd },
+            predicate: #Predicate { $0.externalSource == nil && $0.dailyActivityData == nil && $0.date >= start && $0.date < end },
             sortBy: [SortDescriptor(\.date, order: .reverse)]
         )
-        descriptor.fetchLimit = limit * 2
-        let rows = ((try? context.fetch(descriptor)) ?? []).filter { !$0.isDailyActivity }
-        return Array(rows.prefix(limit))
+        descriptor.fetchLimit = 150
+        return ((try? context.fetch(descriptor)) ?? []).filter { !$0.isDailyActivity }
     }
 
-    private static func fetchRecentMeals(
-        before dayEnd: Date,
-        limit: Int,
-        in context: ModelContext
-    ) -> [MealEntry] {
+    private static func fetchSessionWorkouts(_ sessionID: UUID, before end: Date, in context: ModelContext) -> [WorkoutEntry] {
+        let target: UUID? = sessionID
+        var descriptor = FetchDescriptor<WorkoutEntry>(
+            predicate: #Predicate { $0.sourceSessionID == target && $0.date < end },
+            sortBy: [SortDescriptor(\.date, order: .reverse)]
+        )
+        descriptor.fetchLimit = 5
+        return (try? context.fetch(descriptor)) ?? []
+    }
+
+    private static func fetchMeals(from start: Date, to end: Date, limit: Int, in context: ModelContext) -> [MealEntry] {
         var descriptor = FetchDescriptor<MealEntry>(
-            predicate: #Predicate { $0.date < dayEnd },
+            predicate: #Predicate { $0.date >= start && $0.date < end },
             sortBy: [SortDescriptor(\.date, order: .reverse)]
         )
         descriptor.fetchLimit = limit
@@ -444,5 +358,27 @@ enum AgentContextPackBuilder {
         )
         descriptor.fetchLimit = limit
         return (try? context.fetch(descriptor)) ?? []
+    }
+}
+
+private struct ContextClock {
+    private let dayFormatter = DateFormatter()
+    private let timeFormatter = DateFormatter()
+
+    init(calendar: Calendar) {
+        for (formatter, format) in [(dayFormatter, "M/d EEE"), (timeFormatter, "HH:mm")] {
+            formatter.calendar = calendar
+            formatter.timeZone = calendar.timeZone
+            formatter.locale = Locale(identifier: "zh_CN")
+            formatter.dateFormat = format
+        }
+    }
+
+    func day(_ date: Date) -> String {
+        dayFormatter.string(from: date)
+    }
+
+    func time(_ date: Date) -> String {
+        timeFormatter.string(from: date)
     }
 }

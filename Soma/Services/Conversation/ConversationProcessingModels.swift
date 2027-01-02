@@ -71,7 +71,7 @@ extension ConversationProcessingContext {
     }
 
     @MainActor
-    func structuredContext(for businessDate: Date, selectedSkillID: String? = nil) -> String {
+    func structuredContext(for businessDate: Date, referenceTime: Date? = nil) -> String {
         AgentContextPackBuilder.build(
             gyms: gyms,
             equipment: equipment,
@@ -79,7 +79,7 @@ extension ConversationProcessingContext {
             sessionID: session.id,
             businessDate: businessDate,
             timeZone: session.businessTimeZone,
-            focus: AgentContextPackFocus(skillID: selectedSkillID)
+            referenceTime: referenceTime
         )
     }
 }

@@ -455,16 +455,13 @@ extension ConversationProcessingService {
         let time = job.contextSnapshot?.envelope?.trustedTime.promptText
             ?? "发送时间：\(userMessage.date.ISO8601Format())；历史时区信息未知。"
         let businessDate = job.effectiveBusinessDate ?? context.session.effectiveBusinessDate
-        let businessSnapshotBody = [
-            context.structuredContext(for: businessDate, selectedSkillID: job.selectedSkillID),
-            FoodProfileMentionContext.line(for: userMessage.text, in: context.modelContext),
+        let businessSnapshotBody = AgentContextSections.appending(
             AgentCrossTurnFactSummary.recentMutationFacts(
                 sessionID: job.sessionID, excludingTurnID: turnID, in: context.modelContext
-            )
-        ]
-        .compactMap { $0?.trimmingCharacters(in: .whitespacesAndNewlines) }
-        .filter { !$0.isEmpty }
-        .joined(separator: "\n")
+            ),
+            to: AgentContextSections.todayName,
+            in: context.structuredContext(for: businessDate, referenceTime: job.stableDefaultOccurredAt)
+        )
         let snapshotContext = [
             "[TURN \(turnID.uuidString.lowercased())]",
             time,
@@ -472,7 +469,8 @@ extension ConversationProcessingService {
             AgentPromptPrefixDeduplicator.formatBusinessSnapshot(
                 observedAt: observedAt,
                 body: businessSnapshotBody
-            )
+            ),
+            FoodProfileMentionContext.line(for: userMessage.text, in: context.modelContext)
         ].compactMap { $0?.trimmingCharacters(in: .whitespacesAndNewlines) }
             .filter { !$0.isEmpty }.joined(separator: "\n")
         var snapshot = job.contextSnapshot ?? AgentJobContextSnapshot(

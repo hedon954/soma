@@ -43,7 +43,7 @@ extension AgentToolName {
         case .mergeExercises:
             "把重复动作合并到目标动作，并重绑已有训练与课程关系。"
         case .listWorkouts:
-            "按可选日期范围、动作或肌群分页读取训练摘要，返回 exercise_id、肌群与课程信息；支持 cursor 翻页。已预加载的当日记录无需重复读取。"
+            "按可选日期范围、动作或肌群分页读取训练摘要，返回 exercise_id、肌群与课程信息；支持 cursor 翻页。上下文已注入的近 7 天记录无需重复读取。"
         case .getWorkout:
             "按 Int64 record_id 读取一条训练详情。"
         case .getTrainingSummary:
@@ -56,7 +56,7 @@ extension AgentToolName {
         case .deleteWorkout:
             "删除指定 Int64 训练记录；仅在当前用户消息明确授权删除时使用。"
         case .listMeals:
-            "按可选日期范围、餐次或关键词分页读取饮食摘要，支持 cursor 翻页与 include_items 直接返回菜品明细；已预加载的当日记录无需重复读取。"
+            "按可选日期范围、餐次或关键词分页读取饮食摘要，支持 cursor 翻页与 include_items 直接返回菜品明细；只看概况时上下文已注入的近 7 天记录无需重复读取。"
         case .getMeal:
             "按 Int64 record_id 读取一条饮食详情。"
         case .createMeal:

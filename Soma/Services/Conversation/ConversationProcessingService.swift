@@ -155,7 +155,7 @@ final class ConversationProcessingService {
             turnSentAt: submittedAt,
             businessSummary: context.structuredContext(
                 for: businessDate,
-                selectedSkillID: selectedShortcut?.skillID
+                referenceTime: submittedAt
             ),
             effectiveBusinessDate: businessDate,
             sessionID: context.session.id,
